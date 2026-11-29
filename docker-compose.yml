@@ -1,0 +1,104 @@
+# The whole Lumière stack: Postgres, Redis, the Go API and the Next.js app.
+#
+#   cp .env.example .env   # set SECRET_KEY (and TMDB_API_KEY, ADMIN_EMAILS)
+#   docker compose up --build
+#
+# Web: http://localhost:3000   API: http://localhost:8000
+
+name: lumiere
+
+services:
+  postgres:
+    image: postgres:17.12
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lumiere
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-lumiere}
+      POSTGRES_DB: lumiere_db
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lumiere -d lumiere_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks: [backend]
+
+  redis:
+    image: redis:8.12.0
+    restart: unless-stopped
+    # Everything in Redis can be recomputed, so no persistence; a bounded
+    # memory budget with LRU eviction keeps it from growing without limit.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [backend]
+
+  api:
+    build:
+      context: ./services/api
+      args:
+        VERSION: ${VERSION:-local}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (openssl rand -base64 48)}
+      DATABASE_URL: postgres://lumiere:${POSTGRES_PASSWORD:-lumiere}@postgres:5432/lumiere_db
+      REDIS_URL: redis://redis:6379/0
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # Only the web container may vouch for a client IP. Its address is
+      # pinned below; requests arriving through the published port come from
+      # the bridge gateway and can't spoof X-Forwarded-For.
+      TRUSTED_PROXY_CIDRS: 172.28.0.10/32
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "${API_PORT:-8000}:8000"
+    networks:
+      backend: {}
+      edge: { ipv4_address: 172.28.0.20 }
+
+  web:
+    build:
+      context: ./apps/web
+      args:
+        # Inlined into the browser bundle, so it must be the public address.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8000/api/v1}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment:
+      # Server actions reach the API over the internal network.
+      API_URL: http://api:8000/api/v1
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    networks:
+      edge: { ipv4_address: 172.28.0.10 }
+
+networks:
+  backend: {}
+  edge:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  pgdata:
+  uploads:

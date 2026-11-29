@@ -26,5 +26,6 @@ export const config = {
     "/profile/:path*",
     "/social/:path*",
     "/ai/:path*",
+    "/admin/:path*",
   ],
 };

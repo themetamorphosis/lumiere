@@ -193,10 +193,11 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 		f, av := uuid.NewString(), uuid.NewString()
 		family, version = &f, &av
 	}
+	// A registration that opens a session counts as a sign-in.
 	u, err := models.ScanUser(s.DB.QueryRow(r.Context(), `INSERT INTO "User"
-		(id, email, password, name, image, role, token_family, auth_version)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING `+models.UserColumns,
-		uuid.NewString(), email, hash, in.Name, in.Image, s.roleFor(email), family, version))
+		(id, email, password, name, image, role, token_family, auth_version, "lastLoginAt")
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, CASE WHEN $9::bool THEN now() END) RETURNING `+models.UserColumns,
+		uuid.NewString(), email, hash, in.Name, in.Image, s.roleFor(email), family, version, createSession))
 	if db.IsUniqueViolation(err) {
 		httpx.Error(w, 400, duplicate)
 		return
@@ -236,6 +237,15 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !v.OK() {
 		v.Write(w)
 		return
+	}
+
+	// Per-account limit on top of the per-IP one: rotating source addresses
+	// must not allow unlimited guesses against a single account.
+	if !s.Cfg.DisableRateLimiting {
+		if ok, retry := s.Cache.Allow(r.Context(), "login:account:"+strings.ToLower(strings.TrimSpace(username)), 20, 15*time.Minute); !ok {
+			s.tooMany(w, retry)
+			return
+		}
 	}
 
 	var user *models.User

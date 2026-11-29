@@ -33,18 +33,17 @@ lumiere/
 │   ├── cmd/api/              main: serve, migrate, promote-admin
 │   ├── internal/config/      env parsing + production guards
 │   ├── internal/db/          pgx pool, embedded SQL migrations
-│   ├── internal/cache/       Redis client, JSON cache helpers
-│   ├── internal/ratelimit/   Redis fixed-window limiter (fails open)
-│   ├── internal/auth/        JWT, bcrypt, middleware, role checks
+│   ├── internal/cache/       Redis: JSON cache, counters, fixed-window limiter (fails open)
+│   ├── internal/auth/        JWT issue/verify, bcrypt
 │   ├── internal/media/       TMDB/TVMaze/Jikan clients, MediaCache
-│   ├── internal/store/       SQL for each aggregate
+│   ├── internal/models/      row types, scanners, public projections
+│   ├── internal/validate/    handle, slug, password, email rules
 │   ├── internal/httpx/       JSON/error helpers (FastAPI-compatible shape)
-│   ├── internal/handlers/    one file per resource, incl. admin
+│   ├── internal/handlers/    routing, middleware, one file per resource incl. admin
 │   └── internal/mail/        SMTP reset mail
-├── deploy/                   docker-compose for the full stack
-├── docs/                     this plan, API reference
-├── legacy/api-python/        removed after parity; still in git history
-└── Makefile                  one entry point: make up / test / dev
+├── docs/                     this plan
+├── docker-compose.yml        Postgres, Redis, API, web
+└── Makefile                  one entry point: make up / test
 ```
 
 ### Backend stack (Go)
@@ -128,6 +127,11 @@ discoverable.
 
 ## 4. Other improvements
 
+* **Rate limits now apply per visitor.** Next's server actions call the API
+  from the Next server, so every user shared one IP bucket (five bad sign-ins
+  by anyone would block login for everyone). The web app now forwards the
+  visitor IP, the API trusts it only from `TRUSTED_PROXY_CIDRS`, and login is
+  additionally limited per account (20 / 15 min).
 * Single `docker-compose.yml` (Postgres, Redis, API, web) with healthchecks.
 * Avatars removed from git and ignored; uploads live in a volume.
 * Bounded enrichment worker pool instead of unbounded background tasks.

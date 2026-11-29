@@ -71,8 +71,27 @@ async function performRefresh(refreshToken: string): Promise<RefreshResult> {
   }
 }
 
-function buildHeaders(options: RequestInit, token?: string): Headers {
+/**
+ * The visitor's IP, forwarded so the API's per-IP rate limits apply to the
+ * person rather than to this server. Without it every user shares one bucket
+ * (the Next.js server's address), so five failed sign-ins by anyone lock
+ * everyone out. The API only honours the header from TRUSTED_PROXY_CIDRS.
+ */
+async function clientIp(): Promise<string | undefined> {
+  try {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+    return forwarded || h.get("x-real-ip") || undefined;
+  } catch {
+    // Outside a request scope (tests, build-time rendering).
+    return undefined;
+  }
+}
+
+function buildHeaders(options: RequestInit, token?: string, ip?: string): Headers {
   const headers = new Headers(options.headers || {});
+  if (ip && !headers.has("X-Forwarded-For")) headers.set("X-Forwarded-For", ip);
 
   if (
     options.method &&
@@ -102,10 +121,11 @@ export async function publicFetch(
   options: RequestInit = {},
 ): Promise<Response> {
   const url = endpoint.startsWith("http") ? endpoint : `${SERVER_API_BASE}${endpoint}`;
+  const ip = await clientIp();
   return fetch(url, {
     signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
     ...options,
-    headers: buildHeaders(options),
+    headers: buildHeaders(options, undefined, ip),
   });
 }
 
@@ -124,12 +144,13 @@ export async function fetchWithSession(
   const requestStarted = performance.now();
   const url = endpoint.startsWith("http") ? endpoint : `${SERVER_API_BASE}${endpoint}`;
   const token = await getAccessToken();
+  const ip = await clientIp();
 
   const send = (t?: string) =>
     fetch(url, {
       signal: AbortSignal.timeout(DEFAULT_TIMEOUT_MS),
       ...options,
-      headers: buildHeaders(options, t),
+      headers: buildHeaders(options, t, ip),
     });
 
   const res = await send(token);

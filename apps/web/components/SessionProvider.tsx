@@ -16,6 +16,8 @@ export type User = {
   image: string | null;
   /** Public identity for /social. Null until the user claims one. */
   handle?: string | null;
+  /** "admin" unlocks /admin. Missing on sessions from older API versions. */
+  role?: "user" | "admin";
 };
 
 export type Session = {

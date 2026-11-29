@@ -22,6 +22,7 @@ import {
   Terminal,
   Monitor,
   Scan,
+  Shield,
 } from "lucide-react";
 import { useSession, signOut } from "@/components/SessionProvider";
 import { useRetroTheme } from "./RetroThemeContext";
@@ -505,6 +506,15 @@ export default function TopNavBar() {
                           >
                             <User className="h-3.5 w-3.5" />[ PROFILE ]
                           </Link>
+                          {session.user?.role === "admin" && (
+                            <Link
+                              href="/admin"
+                              className="flex items-center gap-2 w-full px-3 py-2 text-nav-text hover:text-nav-hover-text hover:bg-nav-hover-bg transition-colors font-mono"
+                              onClick={() => setProfileOpen(false)}
+                            >
+                              <Shield className="h-3.5 w-3.5" />[ ADMIN ]
+                            </Link>
+                          )}
                           <button
                             className="flex items-center gap-2 w-full px-3 py-2 text-[#ff8585] hover:text-white hover:bg-nav-hover-bg transition-colors text-left font-mono cursor-pointer"
                             onClick={() => {
@@ -533,6 +543,16 @@ export default function TopNavBar() {
                             <User className="h-4 w-4" />
                             <span>Profile</span>
                           </Link>
+                          {session.user?.role === "admin" && (
+                            <Link
+                              href="/admin"
+                              className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-tui-text-muted hover:text-tui-text hover:bg-tui-input/50 transition-colors"
+                              onClick={() => setProfileOpen(false)}
+                            >
+                              <Shield className="h-4 w-4" />
+                              <span>Admin</span>
+                            </Link>
+                          )}
                           <button
                             className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-tui-red hover:bg-tui-red/10 transition-colors text-left cursor-pointer"
                             onClick={() => {
@@ -729,6 +749,20 @@ export default function TopNavBar() {
                         <User className="h-4 w-4" />
                         <span>{isRetro ? "[ PROFILE ]" : "Profile"}</span>
                       </Link>
+                      {session.user?.role === "admin" && (
+                        <Link
+                          href="/admin"
+                          onClick={() => setMobileNavOpen(false)}
+                          className={
+                            isRetro
+                              ? "flex items-center gap-3 px-4 py-3 text-nav-text hover:text-nav-hover-text hover:bg-nav-hover-bg transition-colors"
+                              : "flex items-center gap-3 px-4 py-3 rounded-xl text-tui-text-muted hover:text-tui-text hover:bg-tui-input/50 transition-colors"
+                          }
+                        >
+                          <Shield className="h-4 w-4" />
+                          <span>{isRetro ? "[ ADMIN ]" : "Admin"}</span>
+                        </Link>
+                      )}
                       <button
                         onClick={() => {
                           setMobileNavOpen(false);

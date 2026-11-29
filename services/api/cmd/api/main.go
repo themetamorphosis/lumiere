@@ -29,14 +29,14 @@ import (
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})))
-	cmd := "serve"
+	cmd, args := "serve", []string(nil)
 	if len(os.Args) > 1 {
-		cmd = os.Args[1]
+		cmd, args = os.Args[1], os.Args[2:]
 	}
 	if cmd == "healthcheck" {
 		os.Exit(healthcheck())
 	}
-	if err := run(cmd, os.Args[2:]); err != nil {
+	if err := run(cmd, args); err != nil {
 		slog.Error("fatal", "err", err)
 		os.Exit(1)
 	}

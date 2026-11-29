@@ -59,6 +59,7 @@ export async function login(prevState: unknown, formData: FormData) {
 
     if (!res.ok) {
       if ([400, 401].includes(res.status)) return { error: "Invalid email or password." };
+      if (res.status === 403) return { error: "This account has been suspended. Contact support if you think this is a mistake." };
       if (res.status === 429) return { error: "Too many attempts. Try again in a minute." };
       return { error: "Sign-in is temporarily unavailable. Please try again." };
     }

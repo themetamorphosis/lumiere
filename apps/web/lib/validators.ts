@@ -164,6 +164,8 @@ export const UserSchema = z.object({
     email: z.string().email(),
     name: z.string().nullable().optional(),
     image: z.string().nullable().optional(),
+    handle: z.string().nullable().optional(),
+    role: z.enum(["user", "admin"]).optional(),
     emailVerified: z.string().nullable().optional(),
     createdAt: z.string().nullable().optional(),
     updatedAt: z.string().nullable().optional(),

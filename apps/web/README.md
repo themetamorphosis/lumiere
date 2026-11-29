@@ -1,40 +1,20 @@
 # Lumière frontend
 
 Lumière (Watch Vault) tracks movies, TV, and anime. The frontend uses Next.js
-16, React 19, TypeScript, and Tailwind CSS 4. The FastAPI backend stores
+16, React 19, TypeScript, and Tailwind CSS 4. The Go API (`services/api`) stores
 accounts, libraries, and share links in PostgreSQL.
 
 ## Run locally
 
-Keep the frontend and backend checkouts as sibling directories. Use Node from
-`.node-version` with npm, Python 3.11, and PostgreSQL 16.
+See the [repository README](../../README.md): `make up` starts Postgres,
+Redis, the Go API and this app together. To run only this app against an API
+that is already up:
 
-1. Create a PostgreSQL database and user. In the backend, copy `.env.example`
-   to `.env`. Set `DATABASE_URL`, generate a unique `SECRET_KEY`, and use
-   `http://localhost:3000` for `FRONTEND_URL`. Set `TMDB_API_KEY` to enable
-   title search and discovery. Registration and manual library entries also
-   work with the example placeholder.
-2. From the backend checkout, install dependencies, apply migrations, and
-   start the API.
-
-   ```bash
-   python3.11 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   alembic upgrade head
-   uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-
-3. From the frontend checkout, copy `.env.example` to `.env.local`, install
-   from the lockfile, and start Next.js.
-
-   ```bash
-   cp .env.example .env.local
-   npm ci
-   npm run dev
-   ```
-
-Open [Lumière locally](http://localhost:3000).
+```bash
+cp .env.example .env.local
+npm ci
+npm run dev
+```
 
 ### Password recovery
 

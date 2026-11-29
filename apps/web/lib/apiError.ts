@@ -2,7 +2,8 @@
 export const SESSION_EXPIRED = "Your session expired. Sign in again to continue.";
 
 /**
- * Pull a human-readable message out of a FastAPI error body.
+ * Pull a human-readable message out of an API error body (FastAPI-shaped;
+ * the Go API keeps the same format).
  *
  * `detail` is a string for our own HTTPExceptions but an array of error objects
  * for Pydantic validation failures — and the rules users trip over most (slug
