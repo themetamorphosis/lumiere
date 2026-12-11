@@ -24,7 +24,12 @@ ktlint {
 }
 
 dependencies {
+    implementation(libs.sqlite.bundled)
+    implementation(libs.serialization.json)
+    implementation(libs.coroutines.core)
+
     testImplementation(libs.junit)
+    testImplementation(libs.coroutines.test)
 }
 
 // Pure logic: every line and every branch is tested.
