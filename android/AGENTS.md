@@ -6,8 +6,8 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf and editor state), `auth/BeamMood` (the stage's moods), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite, **100% lines and branches** |
-| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`), `ui/theme`, `ui/common` (glass, stage, building blocks), `ui/welcome` (mode choice), `ui/shell` (pill bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (the add and edit sheet) | Robolectric + Compose UI tests, **100% lines** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite, **100% lines and branches** |
+| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet) | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
 
@@ -29,19 +29,18 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 
 ## Design
 
-Lumière's own look; the ticket app's patterns, not its colours.
+Cool slate, one frosted white, Apple-style Liquid Glass, and artwork for colour. The mockups it was built from are the reference for new screens.
 
-- **Colours**: midnight `#0B0B0F` page and `#15151C` cards in the dark scheme (the default); warm paper `#F5F2EC` and white cards in the light. Amber `#F0A500` is the one accent: a fill under midnight text, or an icon. On the light page amber shows as `accentInk` (`#B87800`), and never as small text. Status dots: watched green, watching amber, wishlist violet, always beside the word. Never hard-code a colour in a screen: M3's roles, then `MaterialTheme.lumiere` (`page`, `hero`, `onHero`, `onHeroMuted`, `accent`, `onAccent`, `accentInk`, `watched`, `watching`, `wishlist`, `scrim`, `track`). The stage's artwork colours (`StageNight`, `PosterWall`) live in `ui/theme/Colors.kt`. `ThemeTest` checks every text pairing at 4.5:1.
-- **Type**: Geist (variable, `res/font/geist.ttf`, OFL in `android/licenses/`), tabular figures in display and headline styles. `WordmarkStyle` for the name.
-- **Shapes**: 12 / 20 / 28 / 36 dp; posters 16 dp (`PosterShape`); buttons, chips and tabs are pills.
-- **Glass floats, content is solid**: `Modifier.liquidGlass` (Kyant `backdrop`) only on floating controls (the pill bar today). The shell records its pages (`layerBackdrop`) so the bar bends what scrolls under it. Below Android 12 only the tint shows, so every tint must read on its own.
-- **The stage** (`ui/common/Stage.kt`): a projector beam over a drifting wall of blurred posters. Its mood comes from `BeamMood` in `:core`; `rememberReducedMotion()` holds it still. Tests read it through the `Beam` and `StageMoving` semantics keys.
-- **Building blocks** (`ui/common/Pieces.kt`): `PosterCard` (title card when there is no poster), `StatusChip`, `PillChip`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
+- **Colours**: slate `#1A2025` page in the dark scheme (the default), mist `#E9EEF0` in the light. There is no accent colour: the main action is solid frost `#DCE3E6` in the dark and ink `#151A1D` in the light. Never hard-code a colour in a screen: M3's roles, then `MaterialTheme.lumiere` (`paper`, `onPaper`, `onPaperMuted` for the solid card on Home; `glass`, `glassLine` for glass; `onArt`, `artGlass` over artwork). `ThemeTest` checks every text pairing at 4.5:1.
+- **Type**: Manrope (variable, `res/font/manrope.ttf`, OFL in `android/licenses/`). Headings pair a light lead-in with a bold name ("Your **Library**"). `WordmarkStyle` for the name.
+- **Shapes**: 12 / 18 / 22 / 26 / 40 dp; posters 26 dp (`PosterShape`); buttons, chips, segments and the tab bar are capsules.
+- **Glass**: `Scene(title)` draws a screen's scenery, a soft wash of the title's colour, and records it. `Modifier.glass()` inside it blurs and bends that scenery. A glass element must never be inside the layer it samples. The tab bar samples the pages (`layerBackdrop` in `Shell`), the title page's top buttons sample its artwork. Below Android 12 only the tint shows, so every tint must read on its own.
+- **Artwork** (`ui/common/Art.kt`): until posters are downloaded (Phase 3), `PosterArt` paints each title its own dusk landscape.
+- **Building blocks** (`ui/common/Pieces.kt`): `PosterCard`, `GlassButton`, `Segments` (one of a few), `PillChip` (a filter), `Panel`, `PageTitle`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
 - **Icons**: Material Symbols Rounded vector drawables, `ic_<name>` and `ic_<name>_fill`, mapped in `ui/shell/Icons.kt`. Lint fails on an unused one.
-- **Navigation**: `Shell` keeps a Navigation 3 back stack of `Place`s (saved by name). Choosing a place restarts from Home; places under More stack on it. A page's content is kept once built, so pass changing values in as readers (`theme: () -> ThemeMode`), not plain values.
+- **Navigation**: `Shell` keeps a Navigation 3 back stack of `Place`s (saved by name). The bar has four places; More opens from its button on Home. Choosing a place restarts from Home. A title's page covers the shell. A page's content is kept once built, so pass changing values in as readers (`theme: () -> ThemeMode`), not plain values.
 - **Writes** (settings and library) run in `AppGraph.scope` (process-long, off the main thread), never in a composition's scope, so a choice made just before a rotation is still saved.
-- **State that must survive process death** (shelf filters, the open sheet and what is typed in it) goes through `rememberSaveable` with a saver (`ShelfViewSaver`, `EditingSaver`, `FormSaver`).
-- **Label the extended FAB** with `contentDescription`: Material hides its text from accessibility.
+- **State that must survive process death** (shelf filters, the open title, the open sheet and what is typed in it) goes through `rememberSaveable` (with `ShelfViewSaver`, `EditingSaver`, `FormSaver`).
 
 ## Commands (from the repo root, all in the pinned `infra/android/Dockerfile` image)
 

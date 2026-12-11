@@ -71,6 +71,12 @@ Choices made while building it:
   them before Phase 3.
 - Editing keeps a title's type and catalogue ID, as the server does.
 
+**Redesign** (2026-12-11): the first look was replaced by the one in section
+3.2, with a new Home and a page for each title. The projector-beam stage,
+`BeamMood`, Geist, the amber accent and the pill bar that Phase 1 describes are
+gone. Not shown yet, because nothing fetches them before Phase 3: real posters
+and cast.
+
 ---
 
 ## 1. Decisions
@@ -105,7 +111,7 @@ Every web feature has a home in the app. **L** = works in Local mode, **A** = Ac
 
 | Web (route / component) | App screen | L | A |
 |---|---|---|---|
-| `/login`, `/register`, `/forgot-password`, `/reset-password` | Welcome stage → *Use on this phone* or *Sign in / Create account / Forgot password*; the reset link opens the app (App Link) | – | ✓ |
+| `/login`, `/register`, `/forgot-password`, `/reset-password` | Welcome → *Use on this phone* or *Sign in / Create account / Forgot password*; the reset link opens the app (App Link) | – | ✓ |
 | `/dashboard` (`SpotlightHero`, `DashboardStats`, `ActivityHeatmap`, `GenreChart`, `MediaDistribution`, `FavoritesDeck`, `ContinueWatchingRow`, `ActivityFeed`, `QuickAddModal`) | **Home**: spotlight hero, bento stats, heatmap, genre bars, type split, favourites deck, continue watching, recent activity, quick add | ✓ | ✓ |
 | `/library/{movies,tv,anime}` (watched / pending) | **Library**: a type segmented row, a status pill (Watched / Watching), search, sort (recently updated, title, year, runtime), grid or list, favourite filter | ✓ | ✓ |
 | `/wishlist/{movies,tv,anime}` | **Wishlist**: the same list component with status `wishlist`; swipe or button to *Start watching* | ✓ | ✓ |
@@ -142,22 +148,23 @@ Every web feature has a home in the app. **L** = works in Local mode, **A** = Ac
 **Rules that come out of this research:**
 
 1. Posters are the colour. The chrome stays quiet so artwork carries each screen.
-2. Glass floats; content is solid. Glass goes on the pill bar, top bar on scroll, sheets' grab area, search field, hero overlay and filter chips. Lists, text and forms sit on solid cards.
+2. Glass is for what floats over scenery or artwork: the tab bar, buttons, segmented controls and panes. Text on it must stay readable with the blur off.
 3. One job per screen and one main action, as in the ticket app.
 4. Offline is a normal state, not an error. Show a calm banner and keep working.
 5. Never show a blank screen. Use skeleton posters while loading and an icon + line + action when empty.
 
-### 3.2 Lumière's own look (not the ticket app's charcoal + lime)
+### 3.2 Lumière's own look
 
-- **Palette: "Midnight + amber".** Midnight `#0B0B0F` page, `#15151C` cards, amber `#F0A500` as the single accent (taken from the web's `--accent-amber`). Light theme: warm paper `#F5F2EC` page (from the web's light theme), white cards, with the amber deepened to `#B87800` so it stays readable. Status colours: Watched green `#3DBA6E`, Watching amber, Wishlist violet `#A78BFA` (from the web). The default is **dark**, since it is a cinema app; Light and System are kept. Like the ticket app's lime, amber is only ever a fill under dark text or an icon, never small text on a light card. Colours M3 has no role for come from `MaterialTheme.lumiere` (`hero`, `onHero`, `accent`, `onAccent`, `watched`, `watching`, `wishlist`, `scrim`).
-- **Type: Geist** (SIL OFL, one variable font in `res/font`, licence in `android/licenses/`), the web's own family, with tabular figures for counts and runtimes.
-- **Shapes**: 12 / 20 / 28 / 36 dp, as in the ticket app. Posters use 16 dp corners; pills for buttons, chips and tabs.
-- **Glass**: port `ui/common/Glass.kt` from the ticket app (`Modifier.liquidGlass`, `pressSwell`, `LocalGlassBackdrop`, `LocalBarSpace`). The shell records the pages (`layerBackdrop`), so the floating bar bends the posters that scroll under it. Refraction needs Android 13, blur Android 12; on older phones only the tint shows, so every tint must be readable by itself.
-- **Hero**: the spotlight title's backdrop, blurred under a glass card that holds its title, year and one action. On Home it rotates through favourites.
-- **Pill bar** (phones): Home · Library · Discover · Social (Account mode) or Wishlist (Local mode) · More. The chosen place opens into an amber capsule with its name. Tablets get a rail.
-- **Stage** (welcome, sign-in, first load), the counterpart of the ticket app's turtle stage: a **projector beam** (the name *Lumière* is a nod to the Lumière brothers) shines across a slowly drifting wall of blurred posters. The beam reacts like the turtle's light: it flickers on at start, dims while a hidden password is typed, comes half up when it is shown, sweeps while signing in, and flashes red and shakes at a refusal. The mood rules are plain Kotlin in `:core` (`core/auth/BeamMood.kt`), and `rememberReducedMotion()` holds everything still.
+- **Palette: cool slate and frost.** Slate `#1A2025` page, with no accent colour: artwork brings the colour, and the main action is solid frost `#DCE3E6`. The light theme is mist `#E9EEF0` with ink `#151A1D`. The default is **dark**; Light and System are kept.
+- **Type: Manrope** (SIL OFL), as in the ticket app. Headings pair a light lead-in with a bold name.
+- **Shapes**: large and round. Posters use 26 dp corners, the Home card 40 dp, and controls are capsules.
+- **Liquid Glass** after Apple's: blur, a bent edge, a bright hairline and a soft shadow (Kyant `backdrop`). Refraction needs Android 13, blur Android 12; on older phones only the tint shows, so every tint must be readable by itself.
+- **Home**: one title at a time, large, on a solid card with one action; swipe for the next. The scenery takes its colour.
+- **A title's page**: its artwork full width fading into the page, then name, facts, status and notes.
+- **Tab bar** (phones): Home · Library · Discover · Social (Account mode) or Wishlist (Local mode), each with icon and name, a drop of glass sliding under the chosen one. More opens from Home. Tablets get a rail.
+- **Welcome**: a cinema marquee photograph filling the screen, with the name and the two choices on a pane of glass.
 - **Icons**: Material Symbols Rounded vector drawables (`ic_<name>`, `ic_<name>_fill` for selected), mapped in `ui/shell/Icons.kt`.
-- **Building blocks**: `PosterCard`, `PosterGrid`, `SpotlightHero`, `StatBento`, `Heatmap`, `GenreBars`, `TypeSplit`, `StatusChip`, `PillChip`, `GlassSearchField`, `ItemSheet`, `EmptyState`, `OfflineBanner`, `PrimaryButton`. Charts are drawn on Compose `Canvas` with the numbers written beside them, with no chart library, as in the ticket app.
+- **Building blocks**: see `android/AGENTS.md`. Charts (Phase 4) are drawn on Compose `Canvas` with the numbers written beside them, with no chart library, as in the ticket app.
 - **TMDB attribution**: the About screen shows TMDB's logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", which TMDB's terms require.
 
 Never hard-code a colour in a screen. The design gets its own `android/AGENTS.md` section, in the same way as the ticket app.
@@ -220,12 +227,12 @@ android/
 │       ├── importer/           CSV / JSON / TXT parser (a port of lib/libraryImport.ts and its test cases)
 │       ├── dash/               stats, heatmap buckets, genre counts, continue-watching rules
 │       ├── social/ share/ ai/ admin/   view state and rules for those screens
-│       └── auth/               SignInModel, BeamMood
+│       └── auth/               SignInModel
 └── app/                        Android, 100% lines
     └── src/main/kotlin/app/lumiere/
         ├── AppGraph.kt         hand-wired dependencies
         ├── data/               TokenVault (Keystore), Prefs (DataStore), SafFiles, AutoBackupWorker, Connectivity
-        └── ui/                 theme/, common/ (Glass, Stage, pieces), shell/ (PillBar, pages), home/, library/,
+        └── ui/                 theme/, common/ (Glass, Art, pieces), shell/ (TabBar, pages), home/, library/,
                                 discover/, item/, data/ (import, backup), account/, share/, social/, ai/, admin/
 ```
 
@@ -348,7 +355,7 @@ Each phase is a vertical slice that ends with an APK you can install and use.
 
 - `:core/api`: `LumiereApi` for auth (`register?create_session=true`, `login` form, `refresh`, `logout`, password reset request and confirm, `me` / `PATCH me`), watchlist (list, create, batch, update, toggle favourite, delete), and upload. `TokenRefresher` refreshes once on a 401, then signs out. Error shapes follow the API's FastAPI-compatible `{"detail": …}` and field errors.
 - `RemoteLibrary` with the read cache; `ModeSwitch` both ways, with progress and result counts.
-- `:app`: `TokenVault` (Keystore AES-GCM), sign in / create account / forgot password on the stage, an App Link for `/reset-password?token=…`, the **Profile** sheet (name, handle, avatar), the server URL setting (debug builds default to `http://10.0.2.2:8000/api/v1`; release builds to your server).
+- `:app`: `TokenVault` (Keystore AES-GCM), sign in / create account / forgot password from the welcome, an App Link for `/reset-password?token=…`, the **Profile** sheet (name, handle, avatar), the server URL setting (debug builds default to `http://10.0.2.2:8000/api/v1`; release builds to your server).
 - Suspended accounts (403) show the server's message and sign out.
 
 **Tests first**: each API call against MockWebServer (success, validation errors, 401 → refresh → retry once, refresh rotation, a concurrent refresh happens only once, 403 suspended, 429 with Retry-After, offline); the vault round trip under Robolectric; Local → Account with 250 items (3 chunks), with duplicates counted; offline in Account mode reads the cache and refuses writes politely.
