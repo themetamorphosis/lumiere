@@ -38,6 +38,7 @@ import androidx.navigation3.ui.NavDisplay
 import app.lumiere.AppGraph
 import app.lumiere.Notice
 import app.lumiere.core.library.SaveResult
+import app.lumiere.core.library.ShelfView
 import app.lumiere.core.media.CatalogueTitle
 import app.lumiere.core.media.draft
 import app.lumiere.core.model.Item
@@ -179,6 +180,13 @@ fun Shell(
         if (place != Place.Home) stack.add(place)
     }
 
+    // The shelf behind one of Home's numbers.
+    fun show(view: ShelfView) {
+        val wished = view.status == Status.WISHLIST
+        (if (wished) wishlistView else libraryView).value = view
+        select(if (wished) Place.Wishlist else Place.Library)
+    }
+
     val open = viewing
     Box(Modifier.fillMaxSize()) {
         if (open == null) {
@@ -217,7 +225,7 @@ fun Shell(
                                                 if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
                                             when (place) {
                                                 Place.Home -> {
-                                                    HomePage(graph.library, { online }, home)
+                                                    HomePage(graph.library, { online }, home, ::show)
                                                 }
 
                                                 Place.Library -> {
