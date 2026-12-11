@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
+import app.lumiere.core.backup.BackupKind
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
@@ -42,6 +43,7 @@ import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.theme.LumiereTheme
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -101,6 +103,66 @@ class ScreenshotTest {
         ui.waitForText("Heat · 1995")
         ui.mainClock.advanceTimeBy(2_000)
         shoot("sheet-search-light", ui.onNode(hasTestTag("sheet")))
+    }
+
+    @Test
+    fun dataDark() = data("data-dark", ThemeMode.Dark)
+
+    @Test
+    fun dataLight() = data("data-light", ThemeMode.Light)
+
+    private fun data(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        openData(stocked(theme), FakePicker())
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    @Test
+    fun restoreDark() {
+        val documents = fakeDocuments()
+        val picker = FakePicker()
+        val file = documents.document("theirs.lumiere")
+        val other = testGraph(AppMode.Local)
+        other.seed(movie("Heat", 1995), movie("Alien", 1979), movie("Arrival", 2016))
+        runBlocking { other.files.backUp(file, BackupKind.FULL) }
+        openData(stocked(ThemeMode.Dark), picker)
+        picker.next = file
+        activate("Restore a backup")
+        ui.waitForText("This file holds 3 titles.")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("restore-dark", ui.onNode(hasTestTag("restore-sheet")))
+    }
+
+    @Test
+    fun importLight() {
+        openData(stocked(ThemeMode.Light), FakePicker())
+        activate("Import a list")
+        ui.waitForText("Paste titles")
+        ui
+            .onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("import-sheet")))
+            .performTextInput("Heat (1995)\nSicario (2015)\nDark (2017–2020)")
+        ui.waitForText("3 ready to import · 0 can't be read")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("import-light", ui.onNode(hasTestTag("import-sheet")))
+    }
+
+    private fun openData(
+        graph: AppGraph,
+        picker: FakePicker,
+    ) {
+        ui.setContent { picker.Around { LumiereApp(graph) } }
+        ui.waitForHome()
+        ui.goTo("More")
+        activate("Your data")
+        ui.waitForText("Back up everything")
+    }
+
+    private fun activate(text: String) {
+        ui.waitForText(text)
+        ui.onNode(hasText(text)).performSemanticsAction(SemanticsActions.OnClick)
     }
 
     private fun discover(

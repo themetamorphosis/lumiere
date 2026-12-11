@@ -47,6 +47,7 @@ import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
 import app.lumiere.ui.home.HomeActions
 import app.lumiere.ui.home.HomePage
@@ -232,6 +233,10 @@ fun Shell(
                                                     MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain, back) {
                                                         CatalogueSettings(graph.prefs, graph.scope)
                                                     }
+                                                }
+
+                                                Place.Data -> {
+                                                    DataPage(graph, back)
                                                 }
 
                                                 Place.Discover -> {

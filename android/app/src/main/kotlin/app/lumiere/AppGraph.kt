@@ -100,6 +100,22 @@ class AppGraph(
     /** What the foot of the screen has to say next, if anything. */
     val notice = MutableStateFlow<Notice?>(null)
 
+    /** What is being done with a file, while it is: "Restoring…". */
+    val working = MutableStateFlow<String?>(null)
+
+    /** Does a slow [job] with a file in the background, then says how it went. */
+    fun work(
+        label: String,
+        job: suspend () -> String,
+    ) {
+        working.value = label
+        scope.launch {
+            val said = job()
+            working.value = null
+            notice.value = Notice(said)
+        }
+    }
+
     private var enriching: Job? = null
 
     /**

@@ -11,6 +11,7 @@ enum class Place(
     Discover("Discover"),
     Social("Social"),
     Wishlist("Wishlist"),
+    Data("Your data"),
     More("More"),
     ;
 
@@ -22,6 +23,6 @@ enum class Place(
         fun bar(mode: AppMode): List<Place> = listOf(Home, Library, Discover, if (mode == AppMode.Account) Social else Wishlist)
 
         /** The places listed under More because the bar has no room for them. */
-        fun underMore(mode: AppMode): List<Place> = listOf(Wishlist) - bar(mode).toSet()
+        fun underMore(mode: AppMode): List<Place> = listOf(Wishlist, Data) - bar(mode).toSet()
     }
 }
