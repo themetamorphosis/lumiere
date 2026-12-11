@@ -14,7 +14,7 @@ fun animeRuntime(
     duration: String,
     episodes: Int?,
 ): Int {
-    val minutes = MINUTES.find(duration)?.groupValues?.get(1)?.toInt()
+    val minutes = MINUTES.find(duration)?.let { it.groupValues[1].toInt() }
     val each =
         if ("hr" in duration) {
             HOURS.find(duration)?.let { it.groupValues[1].toInt() * 60 + (minutes ?: 0) }

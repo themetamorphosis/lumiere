@@ -27,9 +27,12 @@ dependencies {
     implementation(libs.sqlite.bundled)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.core)
+    // api: the app hands in the client's settings.
+    api(libs.okhttp)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
 }
 
 // Pure logic: every line and every branch is tested.
