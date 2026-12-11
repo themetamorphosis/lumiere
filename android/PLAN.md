@@ -485,6 +485,8 @@ Each phase is a vertical slice that ends with an APK you can install and use.
 
 ### Phase 7: Share links
 
+**Built** (2026-12-12, on `android/phase-7`, based on `android/phase-6`, so without Phase 5's Home): `make verify` passes. Share links sit under More with an account (`Place.Share`). The list viewer reads without a session. The web serves `/.well-known/assetlinks.json` from `ANDROID_CERT_SHA256`, which you must set to the release certificate's SHA-256 before App Links verify. Not yet done: the second-phone walk and the offline matrix on a device. The editor shows the filter in words, not a live count of matching titles.
+
 - `:core/share` plus API calls (list, create, update, delete, the public watchlist by slug).
 - `:app`: the **Share links** screen (filters by status, type and favourites only; copy and share), the public list viewer, and App Links for `https://<your host>/share/{slug}` (needs `assetlinks.json` served by the web app).
 
