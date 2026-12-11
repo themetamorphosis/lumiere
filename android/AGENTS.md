@@ -6,8 +6,8 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
-| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover` | Robolectric + Compose UI tests, **100% lines** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `backup/` (the backup file, its reader and writer, restoring, backups left in a folder), `importer/` (CSV, JSON and text lists), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
+| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`, `LibraryFiles` for picked files, `SafFolder`, `AutoBackupWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover`, `ui/data` (Your data: back up, restore, import) | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
 
@@ -25,6 +25,14 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Filling in** (`EnrichQueue`) only fills blanks and is not an edit. It runs while the app is open whenever the network, the library or these settings change; `EnrichWorker` finishes the job once there is a network again.
 - **TMDB key**: typed under More, or `TMDB_API_KEY` in the environment or the root `.env` at build time.
 - **Tests never go online**: Robolectric runs `TestApplication`, whose catalogue addresses lead nowhere; point `testGraph(web, …)` at a MockWebServer.
+
+## Backup and import
+
+- **The web reads and writes the same file.** Both test suites use `apps/web/__tests__/fixtures/web-export.json` and `phone-export.json` (here `WebContractTest`), so a changed field has to change on both sides. A new layout raises `BACKUP_VERSION` in `core/backup/Format.kt` and `apps/web/lib/libraryExport.ts`; older apps then refuse the file.
+- **The importer is a port** of `apps/web/lib/libraryImport.ts`: change the two together, with the same test cases.
+- **Restoring is one transaction**, and the preview is the same code rolled back (`Db.rehearsal`), so they cannot disagree.
+- **Slow file work** goes through `AppGraph.work`, which shows its label and then says how it went.
+- **File tests** use `FakeDocuments` (a real `DocumentsProvider`) and `FakePicker` (the system picker). A documents provider only answers the `query(uri, projection, null, null)` form.
 
 ## Rules
 

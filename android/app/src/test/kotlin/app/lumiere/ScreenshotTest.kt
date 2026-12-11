@@ -121,24 +121,40 @@ class ScreenshotTest {
     }
 
     @Test
-    fun restoreDark() {
+    fun restoreDark() = restore("restore-dark", ThemeMode.Dark)
+
+    @Test
+    fun restoreLight() = restore("restore-light", ThemeMode.Light)
+
+    private fun restore(
+        name: String,
+        theme: ThemeMode,
+    ) {
         val documents = fakeDocuments()
         val picker = FakePicker()
         val file = documents.document("theirs.lumiere")
         val other = testGraph(AppMode.Local)
         other.seed(movie("Heat", 1995), movie("Alien", 1979), movie("Arrival", 2016))
         runBlocking { other.files.backUp(file, BackupKind.FULL) }
-        openData(stocked(ThemeMode.Dark), picker)
+        openData(stocked(theme), picker)
         picker.next = file
         activate("Restore a backup")
         ui.waitForText("This file holds 3 titles.")
         ui.mainClock.advanceTimeBy(2_000)
-        shoot("restore-dark", ui.onNode(hasTestTag("restore-sheet")))
+        shoot(name, ui.onNode(hasTestTag("restore-sheet")))
     }
 
     @Test
-    fun importLight() {
-        openData(stocked(ThemeMode.Light), FakePicker())
+    fun importDark() = importing("import-dark", ThemeMode.Dark)
+
+    @Test
+    fun importLight() = importing("import-light", ThemeMode.Light)
+
+    private fun importing(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        openData(stocked(theme), FakePicker())
         activate("Import a list")
         ui.waitForText("Paste titles")
         ui
@@ -146,7 +162,7 @@ class ScreenshotTest {
             .performTextInput("Heat (1995)\nSicario (2015)\nDark (2017–2020)")
         ui.waitForText("3 ready to import · 0 can't be read")
         ui.mainClock.advanceTimeBy(2_000)
-        shoot("import-light", ui.onNode(hasTestTag("import-sheet")))
+        shoot(name, ui.onNode(hasTestTag("import-sheet")))
     }
 
     private fun openData(

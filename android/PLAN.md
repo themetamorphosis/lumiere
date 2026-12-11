@@ -11,9 +11,10 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). **Phases 1, 2 and 3 are done** (2026-12-11),
-except their walks on a real phone, and Phase 3's check against the real TMDB.
-Next: Phase 4. Phases run in order. A phase starts only when the one before it
+**Phase 0 is done** (2026-12-11). **Phases 1 to 4 are done** (2026-12-11),
+except their walks on a real phone, Phase 3's check against the real TMDB, and
+Phase 4's backup through Google Drive from one phone to another.
+Next: Phase 5. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
@@ -106,6 +107,37 @@ Choices made while building it:
 `BeamMood`, Geist, the amber accent and the pill bar that Phase 1 describes are
 gone. Not shown yet, because nothing fetches them before Phase 3: real posters
 and cast.
+
+Phase 4 results: `make verify` passes (`:core` 100% lines and branches, `:app`
+100% lines, the new web files fully covered); screenshots of Your data, the
+restore preview and the import sheet were reviewed, light and dark. On the
+Android 16 emulator, with a test-signed minified release build, mostly in
+airplane mode: a backup with posters was restored; the app's own backup,
+restored after its data was wiped, brought back every title and poster;
+choosing a folder wrote the first automatic backup at once; a CSV file was
+previewed and imported, with one row skipped and one already there; an open
+import came back after the process was killed, and a restore preview and its
+choice with "Don't keep activities" on; Replace asked first, then replaced. The
+web importer read the JSON file the emulator exported. **Not done: the walk on a
+real phone; saving to Google Drive on one phone and restoring on another; a
+daily or weekly run waited for in real time (tests cover the schedule); the
+web's Export button in a real browser (tests only).**
+
+Choices made while building it:
+
+- The backup is under More → Your data, with import beside it.
+- Merge is the default, and the newer `updatedAt` wins. The file's settings are
+  applied only on Replace, and its server address only if the phone has none.
+- A backup holds titles, settings and posters, not the activity history.
+  Replace starts the history again.
+- Automatic backups are full ones named `lumiere-auto-<date>-<time>.lumiere`.
+  The newest five are kept and no other file in the folder is touched. Choosing
+  a folder turns on Daily.
+- The web reads the phone's `.json` export, not the `.lumiere` zip. A web export
+  holds cover addresses rather than pictures, so the phone fetches the posters
+  once it is online.
+- The web's **Export library** waits until the whole library has loaded, so a
+  file never holds only part of it.
 
 ---
 
