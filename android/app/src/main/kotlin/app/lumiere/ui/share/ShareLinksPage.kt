@@ -105,7 +105,11 @@ fun ShareLinksPage(
                     shown.forEachIndexed { i, link ->
                         if (i > 0) HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         ListItem(
-                            supportingContent = { Text(listOfNotNull(link.slug.takeIf { link.label != null }, link.filter.describe()).joinToString(" · ")) },
+                            supportingContent = {
+                                Text(
+                                    listOfNotNull(link.slug.takeIf { link.label != null }, link.filter.describe()).joinToString(" · "),
+                                )
+                            },
                             trailingContent = {
                                 LinkActions(
                                     link,
