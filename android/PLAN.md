@@ -11,10 +11,13 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). **Phases 1 to 4 are done** (2026-12-11),
-except their walks on a real phone, Phase 3's check against the real TMDB, and
-Phase 4's backup through Google Drive from one phone to another.
-Next: Phase 5. Phases run in order. A phase starts only when the one before it
+**Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
+except their walks on a real phone, Phase 3's check against the real TMDB,
+Phase 4's backup through Google Drive from one phone to another, and Phase 5's
+offline check on a device. Phases 4 and 5 were built side by side and are now
+merged on `android/plan`: `make verify` passes on the merged code, which has not
+yet been run on an emulator or a phone.
+Next: Phase 6. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
@@ -138,6 +141,23 @@ Choices made while building it:
   once it is online.
 - The web's **Export library** waits until the whole library has loaded, so a
   file never holds only part of it.
+
+Phase 5 results (built beside Phase 4, on `android/phase-5`): `make verify`
+passes (`:core` 100% lines and branches, `:app` 100% lines); screenshots of the
+whole of Home (light, dark, 500 titles) and the shared stats card were reviewed.
+On an Android 16 emulator: two titles added, the sections filled, Share my stats
+opened the share sheet with the picture, the Watched tile opened its shelf, and
+Home came back at the same place with "Don't keep activities" on. **Not done:
+the walk on a real phone; Account mode and offline on a device.** Found on the
+way, older than this phase and not fixed: the debug key is made afresh inside
+each build container, so a new debug APK cannot be installed over an old one.
+
+Choices made while building it:
+
+- The spotlight is the card Home already had; the dashboard sits below it.
+- Genres and hours count watched titles only, as on the web.
+- A number that spans several shelves opens the one holding most of it.
+- Share my stats makes the picture on the phone. Uploading it waits for Phase 6.
 
 ---
 
