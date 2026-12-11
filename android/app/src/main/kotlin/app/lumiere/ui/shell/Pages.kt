@@ -45,6 +45,7 @@ import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.IconBadge
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.SectionTitle
 
 /**
@@ -68,36 +69,35 @@ fun Page(
             ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "title") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (onBack != null) {
-                    IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), "Back")
-                    }
-                }
-                Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
-            }
-        }
+        item(key = "title") { PageTitle(title, onBack) }
         content()
     }
 }
 
-/** What an empty place says until its feature arrives: (icon, title, line). */
+/** A page's name, large, with a back arrow when the page was opened from another. */
+@Composable
+fun PageTitle(
+    title: String,
+    onBack: (() -> Unit)?,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            IconButton(onClick = onBack, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+            }
+        }
+        Text(title, style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
+    }
+}
+
+/** What a place says until its feature arrives: (icon, title, line). */
 private fun Place.empty(): Triple<Int, String, String> =
     when (this) {
         Place.Home -> {
             Triple(
                 R.drawable.ic_movie,
-                "Your Home is empty",
-                "Add a film, series or anime and your stats, favourites and recent activity show up here.",
-            )
-        }
-
-        Place.Library -> {
-            Triple(
-                R.drawable.ic_video_library,
-                "Nothing in your library yet",
-                "Titles you've watched or are watching live here, ready offline.",
+                "Your stats are on their way",
+                "Favourites, recent activity and what you've watched arrive here in a coming update. Your titles are in the Library.",
             )
         }
 
@@ -105,13 +105,9 @@ private fun Place.empty(): Triple<Int, String, String> =
             Triple(R.drawable.ic_explore, "Discover is on its way", "Trending, popular and top-rated titles arrive in a coming update.")
         }
 
-        Place.Social -> {
-            Triple(R.drawable.ic_group, "Friends and chats", "Add friends, chat and send each other titles. Coming in a later update.")
-        }
-
-        // The wishlist: More has its own page and never asks.
+        // Social: the library, the wishlist and More have pages of their own.
         else -> {
-            Triple(R.drawable.ic_bookmark, "Your wishlist is empty", "Save the titles you want to watch next.")
+            Triple(R.drawable.ic_group, "Friends and chats", "Add friends, chat and send each other titles. Coming in a later update.")
         }
     }
 
@@ -119,10 +115,12 @@ private fun Place.empty(): Triple<Int, String, String> =
 @Composable
 fun EmptyPlacePage(
     place: Place,
+    online: () -> Boolean,
     onBack: (() -> Unit)?,
 ) {
     val (icon, title, line) = place.empty()
     Page(place.title, onBack) {
+        if (!online()) item(key = "offline") { OfflineBanner() }
         item(key = "empty") { EmptyState(icon, title, line, Modifier.padding(top = 72.dp)) }
     }
 }

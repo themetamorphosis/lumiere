@@ -55,6 +55,7 @@ fun LumiereApp(graph: AppGraph) {
                     WelcomeScreen { scope.launch { graph.prefs.setMode(it) } }
                 } else {
                     Shell(
+                        graph = graph,
                         mode = mode,
                         theme = { theme },
                         onTheme = { scope.launch { graph.prefs.setTheme(it) } },

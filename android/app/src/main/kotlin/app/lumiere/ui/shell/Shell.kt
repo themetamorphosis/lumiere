@@ -18,7 +18,9 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -27,14 +29,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import app.lumiere.AppGraph
+import app.lumiere.Notice
+import app.lumiere.core.model.Status
 import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.library.ShelfActions
+import app.lumiere.ui.library.ShelfPage
+import app.lumiere.ui.library.rememberShelfView
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlinx.coroutines.launch
 
 // Pages cross-fade both ways, and a back swipe fades too (never the shrinking card).
 private const val FADE_MS = 220
@@ -60,6 +70,7 @@ private val StackSaver =
  */
 @Composable
 fun Shell(
+    graph: AppGraph,
     mode: AppMode,
     theme: () -> ThemeMode,
     onTheme: (ThemeMode) -> Unit,
@@ -70,6 +81,23 @@ fun Shell(
     val layout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
     val phone = layout == NavigationSuiteType.NavigationBar
     val top = stack.last { it in bar }
+    val libraryView = rememberShelfView(Status.WATCHED)
+    val wishlistView = rememberShelfView(Status.WISHLIST)
+    val online by graph.online.collectAsStateWithLifecycle(true)
+    val actions =
+        remember(graph) {
+            ShelfActions(
+                add = {},
+                open = {},
+                favorite = { graph.scope.launch { graph.library.toggleFavorite(it.id) } },
+                startWatching = {
+                    graph.scope.launch {
+                        graph.library.setStatus(it.id, Status.WATCHING)
+                        graph.notice.value = Notice("${it.title} moved to Watching")
+                    }
+                },
+            )
+        }
 
     fun select(place: Place) {
         stack.clear()
@@ -107,16 +135,37 @@ fun Shell(
                             NavEntry(place) {
                                 // Opened from More rather than the bar, so it can go back there.
                                 val back: (() -> Unit)? = if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
-                                if (place == Place.More) {
-                                    MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain)
-                                } else {
-                                    EmptyPlacePage(place, back)
+                                when (place) {
+                                    Place.Library -> {
+                                        ShelfPage(place.title, libraryView, graph.library, { online }, actions, back)
+                                    }
+
+                                    Place.Wishlist -> {
+                                        ShelfPage(place.title, wishlistView, graph.library, { online }, actions, back)
+                                    }
+
+                                    Place.More -> {
+                                        MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain)
+                                    }
+
+                                    else -> {
+                                        EmptyPlacePage(place, { online }, back)
+                                    }
                                 }
                             }
                         },
                     )
                 }
             }
+            Notices(
+                graph.notice,
+                onUndo = { graph.scope.launch { graph.library.restore(it) } },
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    // Above the bar and the Add button.
+                    .padding(bottom = (if (phone) BAR_SPACE else 0.dp) + 72.dp),
+            )
             if (phone) {
                 FloatingPillBar(
                     bar.map { place -> PillItem(place.title, place.icon(), place.icon(true), place == top) { select(place) } },

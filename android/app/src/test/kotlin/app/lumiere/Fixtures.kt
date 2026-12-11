@@ -7,8 +7,14 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
+import app.lumiere.core.library.SaveResult
+import app.lumiere.core.model.Item
+import app.lumiere.core.model.ItemDraft
+import app.lumiere.core.model.MediaType
+import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -47,3 +53,20 @@ fun ComposeContentTestRule.waitForSelected(text: String) =
 
 /** Waits for text to go. */
 fun ComposeContentTestRule.waitForNoText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+fun movie(
+    title: String,
+    year: Int? = null,
+    status: Status = Status.WATCHED,
+    type: MediaType = MediaType.MOVIE,
+) = ItemDraft(title, type, status, year = year)
+
+/** Puts titles in the library, in order, so the last is the most recent. */
+fun AppGraph.seed(vararg drafts: ItemDraft): List<Item> = runBlocking { drafts.map { (library.add(it) as SaveResult.Saved).item } }
+
+/** Waits for something described as [description] to appear: the library is read off the main thread. */
+fun ComposeContentTestRule.waitForDescription(description: String) =
+    waitUntil(10_000) { onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty() }
+
+fun ComposeContentTestRule.waitForNoDescription(description: String) =
+    waitUntil(10_000) { onAllNodesWithContentDescription(description).fetchSemanticsNodes().isEmpty() }

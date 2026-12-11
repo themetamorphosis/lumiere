@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * The app's parts, wired by hand. [prefsFile] names the settings file and
@@ -29,4 +30,7 @@ class AppGraph(
 ) {
     val prefs = Prefs(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(prefsFile) })
     val library: Library = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath(databaseName).path)
+
+    /** What the foot of the screen has to say next, if anything. */
+    val notice = MutableStateFlow<Notice?>(null)
 }
