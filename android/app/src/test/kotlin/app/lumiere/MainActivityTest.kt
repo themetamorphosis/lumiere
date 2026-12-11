@@ -1,11 +1,17 @@
 package app.lumiere
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -60,5 +66,54 @@ class MainActivityTest {
         // Turned straight away: the choice is still saved.
         recreate()
         ui.waitForSelected("Light")
+    }
+
+    private fun openLibraryOnThisPhone() {
+        ui.waitForText("Use on this phone")
+        ui.onNodeWithText("Use on this phone").performClick()
+        ui.waitUntil(10_000) { ui.onAllNodes(navTab("Library")).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(navTab("Library")).performClick()
+    }
+
+    @Test
+    fun theShelfIsSetTheSameAfterTheActivityIsRecreated() {
+        openLibraryOnThisPhone()
+        ui.waitForText("TV")
+        ui.onNodeWithText("TV").performClick()
+        ui.onNodeWithText("Watching").performClick()
+        ui.onNode(hasSetTextAction()).performTextInput("dark")
+        ui.onNodeWithContentDescription("Show as list").performClick()
+        recreate()
+        ui.waitForText("dark")
+        ui.onNodeWithText("TV").assertIsSelected()
+        ui.onNodeWithText("Watching").assertIsSelected()
+        ui.onNodeWithContentDescription("Show as grid").assertIsDisplayed()
+    }
+
+    @Test
+    fun aHalfTypedTitleIsStillThereAfterTheActivityIsRecreated() {
+        openLibraryOnThisPhone()
+        ui.waitForDescription("Add")
+        ui.onNodeWithContentDescription("Add").performClick()
+        val title = hasText("Title") and hasSetTextAction()
+        ui.waitUntil(10_000) { ui.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(title).performTextInput("Hea")
+        recreate()
+        ui.waitUntil(10_000) { ui.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(title).assertTextContains("Hea")
+    }
+
+    @Test
+    fun anEditInProgressIsStillThereAfterTheActivityIsRecreated() {
+        (ui.activity.application as LumiereApplication).graph.seed(movie("Heat"))
+        openLibraryOnThisPhone()
+        ui.waitForDescription("Heat")
+        ui.onNodeWithContentDescription("Heat").performClick()
+        val title = hasText("Title") and hasSetTextAction()
+        ui.waitUntil(10_000) { ui.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(title).performTextReplacement("Heat 2")
+        recreate()
+        ui.waitUntil(10_000) { ui.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(title).assertTextContains("Heat 2")
     }
 }

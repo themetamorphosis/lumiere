@@ -20,9 +20,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -34,11 +36,15 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import app.lumiere.AppGraph
 import app.lumiere.Notice
+import app.lumiere.core.model.Item
 import app.lumiere.core.model.Status
 import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.item.Editing
+import app.lumiere.ui.item.EditingSaver
+import app.lumiere.ui.item.ItemSheet
 import app.lumiere.ui.library.ShelfActions
 import app.lumiere.ui.library.ShelfPage
 import app.lumiere.ui.library.rememberShelfView
@@ -84,11 +90,12 @@ fun Shell(
     val libraryView = rememberShelfView(Status.WATCHED)
     val wishlistView = rememberShelfView(Status.WISHLIST)
     val online by graph.online.collectAsStateWithLifecycle(true)
+    var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
     val actions =
         remember(graph) {
             ShelfActions(
-                add = {},
-                open = {},
+                add = { editing = Editing(null, it.mediaType, it.status) },
+                open = { editing = Editing(it.id, it.mediaType, it.status) },
                 favorite = { graph.scope.launch { graph.library.toggleFavorite(it.id) } },
                 startWatching = {
                     graph.scope.launch {
@@ -98,6 +105,25 @@ fun Shell(
                 },
             )
         }
+
+    // A new title: turn its shelf to it, and say where it went if that is not the shelf it was added from.
+    fun added(
+        item: Item,
+        from: Status,
+    ) {
+        val wished = item.status == Status.WISHLIST
+        val view = if (wished) wishlistView else libraryView
+        view.value = view.value.showing(item)
+        if (wished != (from == Status.WISHLIST)) {
+            graph.notice.value = Notice("Added ${item.title} to your ${if (wished) "wishlist" else "library"}")
+        }
+    }
+
+    fun delete(id: String) {
+        graph.scope.launch {
+            graph.library.delete(id)?.let { graph.notice.value = Notice("Deleted ${it.title}", undo = it) }
+        }
+    }
 
     fun select(place: Place) {
         stack.clear()
@@ -177,5 +203,21 @@ fun Shell(
                 )
             }
         }
+    }
+    editing?.let { open ->
+        ItemSheet(
+            open,
+            graph.library,
+            graph.scope,
+            onSaved = {
+                editing = null
+                if (open.id == null) added(it, open.status)
+            },
+            onDelete = {
+                editing = null
+                delete(it)
+            },
+            onClose = { editing = null },
+        )
     }
 }

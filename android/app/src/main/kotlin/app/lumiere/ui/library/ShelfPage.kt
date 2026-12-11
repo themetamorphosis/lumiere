@@ -160,7 +160,9 @@ fun ShelfPage(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = LocalBarSpace.current + 8.dp),
+                    .padding(end = 20.dp, bottom = LocalBarSpace.current + 8.dp)
+                    // Material hides the button's text from screen readers, so it is named here.
+                    .semantics { contentDescription = "Add" },
         )
     }
 }
