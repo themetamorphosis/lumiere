@@ -60,8 +60,8 @@ data class ShareFilter(
     /** "Watched, Watching · Movies · Favourites", or "Everything". */
     fun describe(): String =
         listOfNotNull(
-            statuses.takeIf { it.isNotEmpty() }?.sortedBy { it.ordinal }?.joinToString { it.label },
-            mediaTypes.takeIf { it.isNotEmpty() }?.sortedBy { it.ordinal }?.joinToString { it.label },
+            statuses.sortedBy { it.ordinal }.joinToString { it.label }.ifEmpty { null },
+            mediaTypes.sortedBy { it.ordinal }.joinToString { it.label }.ifEmpty { null },
             "Favourites".takeIf { favoritesOnly },
         ).joinToString(" · ").ifEmpty { "Everything" }
 }
@@ -111,14 +111,14 @@ fun shareProblems(
 
 /** The server's field errors, put on the form's fields. */
 fun shareFieldsOf(fields: Map<String, String>): Map<ShareField, String> =
-    buildMap {
-        fields["slug"]?.let { put(ShareField.SLUG, it) }
-        fields["label"]?.let { put(ShareField.LABEL, it) }
-    }
+    fields.mapNotNull { (name, message) -> SHARE_FIELDS[name]?.let { it to message } }.toMap()
+
+private val SHARE_FIELDS = mapOf("slug" to ShareField.SLUG, "label" to ShareField.LABEL)
 
 /** The handle in a share link ("https://host/share/heat-fans"), or null if [link] is not one. */
 fun shareSlug(link: String?): String? {
-    val segments = link?.toHttpUrlOrNull()?.pathSegments ?: return null
+    val url = link?.toHttpUrlOrNull() ?: return null
+    val segments = url.pathSegments
     val path = if (segments.lastOrNull() == "") segments.dropLast(1) else segments
     if (path.size != 2 || path[0] != "share") return null
     return path[1].lowercase()
@@ -129,3 +129,29 @@ fun shareAddress(
     webHost: String,
     slug: String,
 ): String = "https://$webHost/share/$slug"
+
+/** A title on a public list. It has no notes: the server never sends them, and there is nowhere here to put them. */
+data class PublicItem(
+    val id: String,
+    val title: String,
+    val mediaType: MediaType,
+    val status: Status,
+    val favorite: Boolean,
+    val genres: List<String>,
+    val description: String?,
+    val year: Int?,
+    val endYear: Int?,
+    val runtime: Int?,
+    val coverUrl: String?,
+)
+
+/** What a share link shows: whose it is, what it filters by, and the titles. [total] counts them all. */
+data class PublicList(
+    val slug: String,
+    val label: String?,
+    val ownerName: String?,
+    val ownerImage: String?,
+    val filter: ShareFilter,
+    val items: List<PublicItem>,
+    val total: Int,
+)

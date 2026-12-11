@@ -29,6 +29,8 @@ class ShareRulesTest {
     fun anEmptyDimensionDoesNotFilterWhileAFilledOneDoes() {
         val watchedOnly = ShareFilter(statuses = setOf(Status.WATCHED))
         assertFalse(watchedOnly.everything)
+        assertFalse(ShareFilter(mediaTypes = setOf(MediaType.TV)).everything)
+        assertFalse(ShareFilter(favoritesOnly = true).everything)
         assertTrue(watchedOnly.matches(item(Status.WATCHED, MediaType.TV)))
         assertFalse(watchedOnly.matches(item(Status.WISHLIST)))
 
@@ -112,6 +114,7 @@ class ShareRulesTest {
         assertNull(shareSlug("https://lumiere.example/share"))
         assertNull(shareSlug("https://lumiere.example/share/a/b"))
         assertNull(shareSlug("https://lumiere.example/reset-password"))
+        assertNull(shareSlug("https://lumiere.example/library/heat-fans"))
         assertNull(shareSlug("not a url"))
         assertNull(shareSlug(null))
     }
