@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -117,8 +118,16 @@ private fun TitleCard(title: String) {
     val k = MaterialTheme.lumiere
     val hue = titleHue(title)
     val wash = listOf(Color.hsl(hue, 0.42f, 0.32f), Color.hsl((hue + 40f) % 360f, 0.5f, 0.12f))
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(wash)).padding(12.dp)) {
-        Icon(painterResource(R.drawable.ic_movie), null, Modifier.align(Alignment.Center).size(32.dp), tint = k.onHero.copy(alpha = 0.22f))
+    Column(Modifier.fillMaxSize().background(Brush.linearGradient(wash)).padding(12.dp)) {
+        // The mark takes whatever room the title leaves, so the two never cross.
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(R.drawable.ic_movie),
+                null,
+                Modifier.size(32.dp).testTag("film-mark"),
+                tint = k.onHero.copy(alpha = 0.22f),
+            )
+        }
         Text(
             title,
             style = MaterialTheme.typography.titleMedium,
@@ -126,7 +135,6 @@ private fun TitleCard(title: String) {
             color = k.onHero,
             maxLines = 4,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.BottomStart),
         )
     }
 }

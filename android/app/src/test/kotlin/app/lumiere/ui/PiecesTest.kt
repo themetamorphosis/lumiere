@@ -12,7 +12,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -27,6 +29,7 @@ import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.StatusChip
 import app.lumiere.ui.theme.LumiereTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -89,5 +92,17 @@ class PiecesTest {
         ui.onNodeWithText("Favourites").assertIsSelected()
         ui.onNodeWithText("You're offline").assertIsDisplayed()
         ui.onNodeWithText("Everything on this phone still works.").assertIsDisplayed()
+    }
+
+    @Test
+    fun aLongTitleOnANarrowCardStaysClearOfTheFilmMark() {
+        val long = "Everything Everywhere All at Once"
+        ui.setContent {
+            LumiereTheme(ThemeMode.Dark) { PosterCard(long, 2022, onClick = {}, modifier = Modifier.width(104.dp)) }
+        }
+        val mark = ui.onNodeWithTag("film-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        // The first is the one on the card; the second is the caption under it.
+        val onCard = ui.onAllNodesWithText(long, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        assertTrue("mark ends at ${mark.bottom}, title starts at ${onCard.top}", mark.bottom <= onCard.top)
     }
 }
