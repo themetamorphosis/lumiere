@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -132,7 +133,7 @@ fun ShelfPage(
                 if (!online()) wide("offline") { OfflineBanner() }
                 wide("types") { Types(view) }
                 wide("search") { Search(view) }
-                wide("controls") { Controls(view, shelf.matching) }
+                wide("controls") { Controls(view, shelf) }
                 if (shelf.total == 0) {
                     wide("empty") { EmptyShelf(v) { actions.add(v) } }
                 } else if (shelf.matching == 0) {
@@ -235,7 +236,7 @@ private fun Search(view: MutableState<ShelfView>) {
 @Composable
 private fun Controls(
     view: MutableState<ShelfView>,
-    matching: Int,
+    shelf: Shelf,
 ) {
     val v = view.value
     var sorting by remember { mutableStateOf(false) }
@@ -249,34 +250,37 @@ private fun Controls(
             }
             PillChip("Favourites", v.favoritesOnly) { view.value = view.value.copy(favoritesOnly = !v.favoritesOnly) }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                if (matching == 1) "1 title" else "$matching titles",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(start = 4.dp),
-            )
-            Box {
-                IconButton(onClick = { sorting = true }) { Icon(painterResource(R.drawable.ic_sort), "Sort") }
-                DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
-                    Sort.entries.forEach { sort ->
-                        DropdownMenuItem(
-                            text = { Text(sort.label) },
-                            onClick = {
-                                sorting = false
-                                view.value = view.value.copy(sort = sort)
-                            },
-                            trailingIcon = { if (sort == v.sort) Icon(painterResource(R.drawable.ic_check), null) },
-                            modifier = Modifier.semantics { selected = sort == v.sort },
-                        )
+        // Nothing to count, sort or lay out on an empty shelf.
+        if (shelf.total > 0) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    if (shelf.matching == 1) "1 title" else "${shelf.matching} titles",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                )
+                Box {
+                    IconButton(onClick = { sorting = true }) { Icon(painterResource(R.drawable.ic_sort), "Sort") }
+                    DropdownMenu(expanded = sorting, onDismissRequest = { sorting = false }) {
+                        Sort.entries.forEach { sort ->
+                            DropdownMenuItem(
+                                text = { Text(sort.label) },
+                                onClick = {
+                                    sorting = false
+                                    view.value = view.value.copy(sort = sort)
+                                },
+                                trailingIcon = { if (sort == v.sort) Icon(painterResource(R.drawable.ic_check), null) },
+                                modifier = Modifier.semantics { selected = sort == v.sort },
+                            )
+                        }
                     }
                 }
-            }
-            IconButton(onClick = { view.value = view.value.copy(grid = !v.grid) }) {
-                Icon(
-                    painterResource(if (v.grid) R.drawable.ic_view_list else R.drawable.ic_grid_view),
-                    if (v.grid) "Show as list" else "Show as grid",
-                )
+                IconButton(onClick = { view.value = view.value.copy(grid = !v.grid) }) {
+                    Icon(
+                        painterResource(if (v.grid) R.drawable.ic_view_list else R.drawable.ic_grid_view),
+                        if (v.grid) "Show as list" else "Show as grid",
+                    )
+                }
             }
         }
     }
@@ -324,6 +328,12 @@ private fun Tile(
             FilledTonalButton(
                 onClick = { actions.startWatching(item) },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Start watching ${item.title}" },
+                // Quiet: amber is kept for the one main action, Add.
+                colors =
+                    ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.lumiere.track,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
                 contentPadding = PaddingValues(horizontal = 4.dp),
             ) { Text("Start watching", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }

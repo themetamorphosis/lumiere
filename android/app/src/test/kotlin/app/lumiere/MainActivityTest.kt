@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import app.lumiere.core.model.MediaType
+import app.lumiere.core.model.Status
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,10 +79,12 @@ class MainActivityTest {
 
     @Test
     fun theShelfIsSetTheSameAfterTheActivityIsRecreated() {
+        (ui.activity.application as LumiereApplication).graph.seed(movie("Dark", status = Status.WATCHING, type = MediaType.TV))
         openLibraryOnThisPhone()
         ui.waitForText("TV")
         ui.onNodeWithText("TV").performClick()
         ui.onNodeWithText("Watching").performClick()
+        ui.waitForDescription("Show as list")
         ui.onNode(hasSetTextAction()).performTextInput("dark")
         ui.onNodeWithContentDescription("Show as list").performClick()
         recreate()

@@ -16,10 +16,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -35,6 +39,7 @@ import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.StatusChip
 import app.lumiere.ui.theme.LumiereTheme
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -86,10 +91,102 @@ class ScreenshotTest {
     fun tabletDark() = app("tablet-dark", testGraph(AppMode.Local))
 
     @Test
+    fun libraryLight() = shelf("library-light", ThemeMode.Light)
+
+    @Test
+    fun libraryDark() = shelf("library-dark", ThemeMode.Dark)
+
+    @Test
+    fun libraryListLight() = shelf("library-list-light", ThemeMode.Light) { press("Show as list") }
+
+    @Test
+    fun libraryListDark() = shelf("library-list-dark", ThemeMode.Dark) { press("Show as list") }
+
+    @Test
+    fun wishlistLight() = shelf("wishlist-light", ThemeMode.Light, tab = "Wishlist")
+
+    @Test
+    fun wishlistDark() = shelf("wishlist-dark", ThemeMode.Dark, tab = "Wishlist")
+
+    @Test
+    fun emptyShelfOfflineDark() = app("library-empty-offline-dark", testGraph(AppMode.Local, online = flowOf(false)), tab = "Library")
+
+    @Test
+    fun emptyShelfLight() = app("library-empty-light", testGraph(AppMode.Local, ThemeMode.Light), tab = "Library")
+
+    @Test
+    fun newTitleLight() = sheet("sheet-new-light", ThemeMode.Light) { press("Add") }
+
+    @Test
+    fun newTitleDark() = sheet("sheet-new-dark", ThemeMode.Dark) { press("Add") }
+
+    @Test
+    fun editTitleLight() = sheet("sheet-edit-light", ThemeMode.Light) { press("Dune: Part Two, 2024, favourite") }
+
+    @Test
+    fun editTitleDark() = sheet("sheet-edit-dark", ThemeMode.Dark) { press("Dune: Part Two, 2024, favourite") }
+
+    @Test
     fun piecesLight() = pieces("pieces-light", ThemeMode.Light)
 
     @Test
     fun piecesDark() = pieces("pieces-dark", ThemeMode.Dark)
+
+    private fun stocked(theme: ThemeMode): AppGraph {
+        val graph = testGraph(AppMode.Local, theme)
+        graph.seed(
+            movie("Arrival", 2016),
+            movie("Spirited Away", 2001),
+            movie("Heat", 1995).copy(genres = listOf("Crime", "Thriller")),
+            movie("Everything Everywhere All at Once", 2022).copy(favorite = true),
+            movie("Dune: Part Two", 2024).copy(favorite = true, genres = listOf("Science Fiction"), notes = "IMAX"),
+            movie("Ronin", 1998, Status.WISHLIST),
+            movie("Perfect Days", 2023, Status.WISHLIST),
+        )
+        return graph
+    }
+
+    private fun press(description: String) {
+        ui.waitForDescription(description)
+        ui.onNodeWithContentDescription(description).performClick()
+    }
+
+    private fun shelf(
+        name: String,
+        theme: ThemeMode,
+        tab: String = "Library",
+        then: () -> Unit = {},
+    ) {
+        open(stocked(theme), tab)
+        ui.waitForDescription(if (tab == "Library") "Arrival, 2016" else "Ronin, 1998")
+        then()
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    /** The sheet is its own window, so it is captured by itself. */
+    private fun sheet(
+        name: String,
+        theme: ThemeMode,
+        then: () -> Unit,
+    ) {
+        open(stocked(theme), "Library")
+        then()
+        ui.waitUntil(
+            10_000,
+        ) { ui.onAllNodes(hasText("Watched") and hasAnyAncestor(hasTestTag("sheet"))).fetchSemanticsNodes().isNotEmpty() }
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("sheet")))
+    }
+
+    private fun open(
+        graph: AppGraph,
+        tab: String,
+    ) {
+        ui.setContent { LumiereApp(graph) }
+        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(navTab(tab)).performClick()
+    }
 
     private fun app(
         name: String,
@@ -102,6 +199,7 @@ class ScreenshotTest {
                 ui.onAllNodes(hasText("Use on this phone")).fetchSemanticsNodes().isNotEmpty()
         }
         if (tab != null) ui.onNode(navTab(tab)).performClick()
+        if (tab == "Library") ui.waitForText("No watched movies yet")
         // Let the stage's light flicker on.
         ui.mainClock.advanceTimeBy(2_000)
         shoot(name)
@@ -149,11 +247,13 @@ class ScreenshotTest {
         favorite: Boolean,
     ) = PosterCard(title, year, onClick = {}, modifier = Modifier.width(110.dp), status = status, favorite = favorite)
 
-    private fun shoot(name: String) {
+    private fun shoot(
+        name: String,
+        what: SemanticsNodeInteraction = ui.onRoot(),
+    ) {
         val file = File("build/screens/$name.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use {
-            ui
-                .onRoot()
+            what
                 .captureToImage()
                 .asAndroidBitmap()
                 .compress(Bitmap.CompressFormat.PNG, 100, it)
