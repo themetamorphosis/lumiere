@@ -1,0 +1,45 @@
+package app.lumiere.core.library
+
+import app.lumiere.core.model.Item
+import app.lumiere.core.model.MediaType
+import app.lumiere.core.model.Status
+import app.lumiere.core.rules.Field
+
+/** How a shelf is ordered. */
+enum class Sort(
+    val label: String,
+) {
+    RECENT("Recently updated"),
+    TITLE("Title"),
+    YEAR("Year"),
+    RUNTIME("Runtime"),
+}
+
+/** One shelf: a kind of title with a status, narrowed by [search] and [favoritesOnly]. */
+data class LibraryQuery(
+    val mediaType: MediaType,
+    val status: Status,
+    val search: String = "",
+    val favoritesOnly: Boolean = false,
+    val sort: Sort = Sort.RECENT,
+)
+
+/** What came of saving a title. */
+sealed interface SaveResult {
+    data class Saved(
+        val item: Item,
+    ) : SaveResult
+
+    /** Nothing was saved; each field in [problems] says what is wrong with it. */
+    data class Invalid(
+        val problems: Map<Field, String>,
+    ) : SaveResult
+
+    /** The title is already saved, as [existing]. */
+    data class Duplicate(
+        val existing: Item,
+    ) : SaveResult
+
+    /** There is no such title any more. */
+    data object Missing : SaveResult
+}
