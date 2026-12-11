@@ -23,6 +23,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -66,6 +67,9 @@ class ScreenshotTest {
 
     @get:Rule(order = 1)
     val ui = createComposeRule()
+
+    @get:Rule(order = 2)
+    val lumiere = FakeLumiere()
 
     private fun browsing(theme: ThemeMode) = testGraph(AppMode.Local, theme, web = web.base, key = "k")
 
@@ -216,7 +220,64 @@ class ScreenshotTest {
     fun moreLight() = app("more-light", testGraph(AppMode.Local, ThemeMode.Light), tab = "More")
 
     @Test
-    fun moreDark() = app("more-dark", testGraph(AppMode.Account), tab = "More")
+    fun moreDark() = app("more-dark", signedIn(ThemeMode.Dark), tab = "More")
+
+    @Test
+    fun moreAccountLight() = app("more-account-light", signedIn(ThemeMode.Light), tab = "More")
+
+    @Test
+    fun signInLight() = signIn("sign-in-light", ThemeMode.Light)
+
+    @Test
+    fun signInDark() = signIn("sign-in-dark", ThemeMode.Dark)
+
+    @Test
+    fun profileLight() = profile("profile-light", ThemeMode.Light)
+
+    @Test
+    fun profileDark() = profile("profile-dark", ThemeMode.Dark)
+
+    @Test
+    fun resetDark() {
+        val graph = testGraph(theme = ThemeMode.Dark)
+        graph.resetLink.value = "t"
+        ui.setContent { LumiereApp(graph) }
+        ui.waitForText("Set password")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("reset-dark", ui.onNode(hasTestTag("reset")))
+    }
+
+    private fun signedIn(theme: ThemeMode): AppGraph {
+        lumiere.name = "Ada Lovelace"
+        lumiere.handle = "ada"
+        val graph = testGraph(AppMode.Account, theme, server = lumiere.address)
+        graph.signInTo(lumiere)
+        return graph
+    }
+
+    private fun signIn(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        ui.setContent { LumiereApp(testGraph(theme = theme, server = lumiere.address)) }
+        ui.waitForText("Use on this phone")
+        ui.onNodeWithText("Sign in").performClick()
+        ui.waitForText("Forgot password?")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("account")))
+    }
+
+    private fun profile(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        open(signedIn(theme), "More")
+        ui.waitForText("Ada Lovelace")
+        ui.onNodeWithText("Ada Lovelace").performClick()
+        ui.waitForText("Change photo")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("profile")))
+    }
 
     @Test
     @Config(qualifiers = "w1000dp-h800dp-xhdpi")
