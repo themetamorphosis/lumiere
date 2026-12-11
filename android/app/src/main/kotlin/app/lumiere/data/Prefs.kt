@@ -2,8 +2,11 @@ package app.lumiere.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import app.lumiere.core.backup.BackupEvery
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -41,7 +44,41 @@ class Prefs(
         store.edit { it[SERVER] = address.trim() }
     }
 
+    /** The folder automatic backups go to, as the folder picker gave it; blank until one is chosen. */
+    val backupFolder: Flow<String> = store.data.map { it[BACKUP_FOLDER].orEmpty() }
+
+    suspend fun setBackupFolder(tree: String) {
+        store.edit { it[BACKUP_FOLDER] = tree }
+    }
+
+    val backupEvery: Flow<BackupEvery> = store.data.map { BackupEvery.of(it[BACKUP_EVERY]) }
+
+    suspend fun setBackupEvery(every: BackupEvery) {
+        store.edit { it[BACKUP_EVERY] = every.name }
+    }
+
+    /** When the library was last backed up, in epoch milliseconds; null if never. */
+    val lastBackup: Flow<Long?> = store.data.map { it[LAST_BACKUP] }
+
+    /** Whether the last automatic backup could not be written. */
+    val backupFailed: Flow<Boolean> = store.data.map { it[BACKUP_FAILED] == true }
+
+    suspend fun setBackedUp(at: Long) {
+        store.edit {
+            it[LAST_BACKUP] = at
+            it.remove(BACKUP_FAILED)
+        }
+    }
+
+    suspend fun setBackupFailed() {
+        store.edit { it[BACKUP_FAILED] = true }
+    }
+
     private companion object {
+        val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
+        val BACKUP_EVERY = stringPreferencesKey("backup_every")
+        val LAST_BACKUP = longPreferencesKey("last_backup")
+        val BACKUP_FAILED = booleanPreferencesKey("backup_failed")
         val TMDB_KEY = stringPreferencesKey("tmdb_key")
         val SERVER = stringPreferencesKey("server_address")
         val THEME = stringPreferencesKey("theme_mode")

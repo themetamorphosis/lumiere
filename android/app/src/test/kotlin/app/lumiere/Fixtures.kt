@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.lumiere.core.backup.BackupEvery
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
@@ -31,7 +32,13 @@ const val NOWHERE = "http://127.0.0.1:1"
 /** The app process as tests run it: the same, but with no catalogue to reach. */
 class TestApplication : LumiereApplication() {
     override fun createGraph() =
-        AppGraph(this, endpoints = Endpoints(NOWHERE, NOWHERE, NOWHERE, NOWHERE), builtIn = BuiltIn("", ""), later = {})
+        AppGraph(
+            this,
+            endpoints = Endpoints(NOWHERE, NOWHERE, NOWHERE, NOWHERE),
+            builtIn = BuiltIn("", ""),
+            later = {},
+            scheduleBackups = {},
+        )
 }
 
 /** An app graph with its own settings and library, with the mode and theme already saved. It is online unless told otherwise. */
@@ -42,6 +49,7 @@ fun testGraph(
     web: String = NOWHERE,
     key: String = "",
     later: () -> Unit = {},
+    scheduleBackups: (BackupEvery) -> Unit = {},
 ): AppGraph {
     val name = "test-${UUID.randomUUID()}"
     val graph =
@@ -53,6 +61,7 @@ fun testGraph(
             endpoints = Endpoints(web, web, web, "$web/img/"),
             builtIn = BuiltIn(key, ""),
             later = later,
+            scheduleBackups = scheduleBackups,
         )
     runBlocking {
         if (mode != null) graph.prefs.setMode(mode)

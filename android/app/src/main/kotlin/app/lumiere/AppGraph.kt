@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.lumiere.core.backup.BackupEvery
+import app.lumiere.core.backup.Backups
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.LocalLibrary
 import app.lumiere.core.media.Catalogue
@@ -15,7 +17,9 @@ import app.lumiere.core.media.ServerSource
 import app.lumiere.core.media.SourceChain
 import app.lumiere.core.media.TmdbSource
 import app.lumiere.core.media.TvMazeSource
+import app.lumiere.data.AutoBackupWorker
 import app.lumiere.data.EnrichWorker
+import app.lumiere.data.LibraryFiles
 import app.lumiere.data.Prefs
 import app.lumiere.data.onlineFlow
 import kotlinx.coroutines.CoroutineScope
@@ -60,6 +64,8 @@ class AppGraph(
     builtIn: BuiltIn = BuiltIn(),
     /** Asks for the waiting details to be fetched when there is next a network. */
     private val later: () -> Unit = { EnrichWorker.schedule(context) },
+    /** Sets up the job that backs up on its own, as often as asked. */
+    scheduleBackups: (BackupEvery) -> Unit = { AutoBackupWorker.schedule(context, it) },
 ) {
     val prefs = Prefs(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(prefsFile) })
     private val local = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath(databaseName).path)
@@ -85,6 +91,11 @@ class AppGraph(
     /** Pictures of titles only being browsed; the phone may clear them when it needs room. */
     val previews = PosterStore(File(context.cacheDir, "previews"))
     val enrich = EnrichQueue(local, sources, posters)
+
+    private val backups = Backups(local, posters, "android ${BuildConfig.VERSION_NAME}") { System.currentTimeMillis() }
+
+    /** Backups and imports, to and from files. */
+    val files = LibraryFiles(context, prefs, backups, scheduleBackups)
 
     /** What the foot of the screen has to say next, if anything. */
     val notice = MutableStateFlow<Notice?>(null)
