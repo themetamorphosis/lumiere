@@ -47,4 +47,10 @@ internal val MIGRATIONS: List<List<String>> =
             "CREATE TABLE activity (id INTEGER PRIMARY KEY, item_id TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL)",
             "CREATE INDEX activity_at ON activity (at DESC)",
         ),
+        listOf(
+            // What the catalogues answered, so Discover and a title's page open offline.
+            "CREATE TABLE catalogue_cache (key TEXT PRIMARY KEY, json TEXT NOT NULL, fetched_at INTEGER NOT NULL)",
+            // How often fetching a title's details has failed; after a few it is left alone.
+            "ALTER TABLE item ADD COLUMN enrich_tries INTEGER NOT NULL DEFAULT 0",
+        ),
     )

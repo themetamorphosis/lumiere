@@ -1,10 +1,13 @@
 package app.lumiere.core.library
 
 import androidx.sqlite.SQLiteDriver
+import app.lumiere.core.media.Kept
+import app.lumiere.core.media.ResponseCache
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.Status
 import app.lumiere.core.store.ActivityStore
+import app.lumiere.core.store.CacheStore
 import app.lumiere.core.store.Db
 import app.lumiere.core.store.ItemStore
 import kotlinx.coroutines.CoroutineDispatcher
@@ -27,13 +30,15 @@ class LocalLibrary(
     private val path: String,
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
-) : Library {
+) : Library,
+    ResponseCache {
     private val db by lazy {
         File(path).absoluteFile.parentFile!!.mkdirs()
         Db.open(driver, path)
     }
     private val items by lazy { ItemStore(db, now) { UUID.randomUUID().toString() } }
     private val log by lazy { ActivityStore(db) }
+    private val answers by lazy { CacheStore(db) }
     private val lock = Mutex()
     private val revision = MutableStateFlow(0)
     override val changes: StateFlow<Int> = revision.asStateFlow()
@@ -78,6 +83,14 @@ class LocalLibrary(
     override suspend fun restore(item: Item): SaveResult = saving { items.restore(item) }
 
     override suspend fun recentActivity(limit: Int): List<Activity> = locked { log.recent(limit) }
+
+    override suspend fun kept(key: String): Kept? = locked { answers.get(key) }
+
+    override suspend fun keep(
+        key: String,
+        json: String,
+        at: Long,
+    ) = locked { db.transaction { answers.put(key, json, at) } }
 
     private fun edit(
         id: String,
