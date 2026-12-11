@@ -122,6 +122,7 @@ fun ItemSheet(
                 is SaveResult.Invalid -> problems = result.problems
                 is SaveResult.Duplicate -> refusal = "You already have this title, marked ${result.existing.status.label}."
                 SaveResult.Missing -> onClose()
+                is SaveResult.Refused -> refusal = result.message
             }
         }
     }

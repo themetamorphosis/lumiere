@@ -111,3 +111,6 @@ fun ComposeContentTestRule.waitForDescription(description: String) =
 
 fun ComposeContentTestRule.waitForNoDescription(description: String) =
     waitUntil(10_000) { onAllNodesWithContentDescription(description).fetchSemanticsNodes().isEmpty() }
+
+/** Seals the session in tests, which have no Android Keystore. */
+val TEST_KEY = javax.crypto.spec.SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
