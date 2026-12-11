@@ -87,6 +87,8 @@ services:
       AI_API_KEY: ${AI_API_KEY:-}
       AI_API_URL: ${AI_API_URL:-}
       AI_MODEL: ${AI_MODEL:-}
+      # Lets the Android app open share and reset links (served at /.well-known/assetlinks.json).
+      ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
     ports:
       - "${WEB_PORT:-3000}:3000"
     networks:
