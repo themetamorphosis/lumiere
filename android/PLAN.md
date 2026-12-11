@@ -11,10 +11,12 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). **Phases 1 to 4 are done** (2026-12-11),
+**Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
 except their walks on a real phone, Phase 3's check against the real TMDB, and
-Phase 4's backup through Google Drive from one phone to another.
-Next: Phase 5. Phases run in order. A phase starts only when the one before it
+Phase 4's backup through Google Drive from one phone to another. **Phase 6 is
+built and tested** (2026-12-12) but not yet checked against `make up` or on a
+device (see its results).
+Next: Phase 6's checks against the real server, then Phase 7. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
@@ -155,6 +157,46 @@ Choices made while building it:
   once it is online.
 - The web's **Export library** waits until the whole library has loaded, so a
   file never holds only part of it.
+
+Phase 6 results (on `android/phase-6`, from the merge of Phases 3, 4 and 5):
+`make verify` passes (`:core` 100% lines and branches, `:app` 100% lines).
+Every API call is tested against MockWebServer (success, field errors, 401 →
+one refresh → retry, a refresh shared by concurrent calls, a refused refresh
+signing out, 403 suspended, 429 with Retry-After, offline); the token vault's
+round trip under Robolectric; Local → Account in chunks of 100 with duplicates
+counted, and Account → Local; the screens (sign in, create account, forgot
+password, the reset link through the activity, moving the phone's titles,
+profile and photo, signing out, a session the server ended, refusals while
+offline) against a fake Lumière server. Screenshots of the sign-in sheet, the
+profile, the reset sheet and More with an account were reviewed, light and
+dark. **Not done: the backend check with curl against `make up` (bearer flow,
+refresh, revoking sessions from the admin panel); signing in with an existing
+web account on a device; the App Link's domain verification (it needs
+`assetlinks.json` on the web host); any walk on an emulator or a real phone.**
+One test made steadier on the way: the item sheet tests pressed Add while the
+shelf was still sliding in, and the touch was sometimes dropped.
+
+Choices made while building it:
+
+- The account's library is cached in its own SQLite file
+  (`account-lumiere.db`) with its own posters (`files/account-posters`), so the
+  phone's Local library is never touched by an account. Signing out deletes
+  the copy.
+- In Account mode writes need the network: offline, the library still opens
+  and a change says "You're offline…" instead of being queued.
+- Your data (backup, restore, import) is the phone library's, so it is hidden
+  in Account mode. Use on this phone instead (More) copies the account's
+  library to the phone (merging, newer wins), then signs out.
+- One server address serves both signing in and the catalogue; the sign-in
+  form fills it from More or the build's `API_BASE_URL`. Debug builds default
+  to `http://10.0.2.2:8000/api/v1` and allow cleartext only to `10.0.2.2` and
+  `localhost`.
+- The reset App Link's host comes from `make android-apk WEB=…` (default
+  `lumiere.example.com`, a placeholder: Lint refuses `localhost`). The link's
+  token is read from `#token=` (what the server emails) or `?token=`.
+- The tokens and the cached profile are sealed with AES-GCM under an Android
+  Keystore key, in a DataStore file of their own. Passwords are typed into
+  `SecureTextField`s and never saved with the screen's state.
 
 ---
 

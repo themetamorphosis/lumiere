@@ -6,8 +6,8 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `backup/` (the backup file, its reader and writer, restoring, backups left in a folder), `importer/` (CSV, JSON and text lists), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
-| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`, `LibraryFiles` for picked files, `SafFolder`, `AutoBackupWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover`, `ui/data` (Your data: back up, restore, import) | Robolectric + Compose UI tests, **100% lines** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `backup/` (the backup file, its reader and writer, restoring, backups left in a folder), `importer/` (CSV, JSON and text lists), `api/` (`LumiereApi`, the watchlist calls), `auth/` (`AccountSession`, the account form's rules), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
+| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`, `LibraryFiles` for picked files, `SafFolder`, `AutoBackupWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover`, `ui/data` (Your data: back up, restore, import), `ui/account` (sign in, reset, profile, the account under More), `data/TokenVault` | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
 
@@ -39,6 +39,14 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Restoring is one transaction**, and the preview is the same code rolled back (`Db.rehearsal`), so they cannot disagree.
 - **Slow file work** goes through `AppGraph.work`, which shows its label and then says how it went.
 - **File tests** use `FakeDocuments` (a real `DocumentsProvider`) and `FakePicker` (the system picker). A documents provider only answers the `query(uri, projection, null, null)` form.
+
+## Account
+
+- **One client**: `LumiereApi.call` adds the bearer token, renews it once on a 401 (one renewal shared by concurrent calls), and turns every answer into an `ApiResult`. A refused renewal or a 403 ends the session: `signedOut` fires and `AppGraph` returns to the welcome with the reason.
+- **Account mode reads a copy**: `RemoteLibrary` writes to the server first, then mirrors the answer into its own `LocalLibrary` (`account-<db>`), which every screen reads. `AppGraph.library(mode)` picks the library; never use `graph.library` for something that should follow the mode.
+- **Moving** is `ModeSwitch`: to the account in batches of 100, to the phone as a merge restore with the pictures.
+- **Tokens** live only in `TokenVault` (Keystore AES-GCM). Tests pass `sessionKey = { TEST_KEY }`, since Robolectric has no Keystore.
+- **App tests** sign in against `FakeLumiere`, a whole server in memory (`testGraph(server = …)`, then `signInTo`).
 
 ## Rules
 
