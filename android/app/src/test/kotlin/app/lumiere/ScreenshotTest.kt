@@ -1,10 +1,40 @@
 package app.lumiere
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.provider.Settings
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.lumiere.core.model.Status
+import app.lumiere.core.settings.AppMode
+import app.lumiere.core.settings.ThemeMode
+import app.lumiere.ui.LumiereApp
+import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.OfflineBanner
+import app.lumiere.ui.common.PillChip
+import app.lumiere.ui.common.PosterCard
+import app.lumiere.ui.common.PrimaryButton
+import app.lumiere.ui.common.StatusChip
+import app.lumiere.ui.theme.LumiereTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,14 +56,100 @@ class ScreenshotTest {
     val ui = createComposeRule()
 
     @Test
-    fun startScreenLight() = shoot("start-light")
+    fun welcomeLight() = app("welcome-light", testGraph(theme = ThemeMode.Light))
 
     @Test
-    @Config(qualifiers = "+night")
-    fun startScreenDark() = shoot("start-dark")
+    fun welcomeDark() = app("welcome-dark", testGraph())
+
+    /** With "Remove animations" on: the beam is up at once and nothing moves. */
+    @Test
+    fun welcomeStill() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        app("welcome-still-dark", testGraph())
+    }
+
+    @Test
+    fun homeLight() = app("home-light", testGraph(AppMode.Local, ThemeMode.Light))
+
+    @Test
+    fun homeDark() = app("home-dark", testGraph(AppMode.Local))
+
+    @Test
+    fun moreLight() = app("more-light", testGraph(AppMode.Local, ThemeMode.Light), tab = "More")
+
+    @Test
+    fun moreDark() = app("more-dark", testGraph(AppMode.Account), tab = "More")
+
+    @Test
+    @Config(qualifiers = "w1000dp-h800dp-xhdpi")
+    fun tabletDark() = app("tablet-dark", testGraph(AppMode.Local))
+
+    @Test
+    fun piecesLight() = pieces("pieces-light", ThemeMode.Light)
+
+    @Test
+    fun piecesDark() = pieces("pieces-dark", ThemeMode.Dark)
+
+    private fun app(
+        name: String,
+        graph: AppGraph,
+        tab: String? = null,
+    ) {
+        ui.setContent { LumiereApp(graph) }
+        ui.waitUntil(10_000) {
+            ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() ||
+                ui.onAllNodes(hasText("Use on this phone")).fetchSemanticsNodes().isNotEmpty()
+        }
+        if (tab != null) ui.onNode(navTab(tab)).performClick()
+        // Let the stage's light flicker on.
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun pieces(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        ui.setContent {
+            LumiereTheme(theme) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                    Column(
+                        Modifier.statusBarsPadding().padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Poster("Dune: Part Two", 2024, Status.WATCHED, true)
+                            Poster("Shōgun", 2024, Status.WATCHING, false)
+                            Poster("Frieren", 2023, Status.WISHLIST, false)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Status.entries.forEach { StatusChip(it) }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PillChip("All", true) {}
+                            PillChip("Favourites", false) {}
+                        }
+                        OfflineBanner()
+                        EmptyState(R.drawable.ic_movie, "Nothing here yet", "Add a film, series or anime to start.") {
+                            PrimaryButton(onClick = {}) { Text("Add a title") }
+                        }
+                    }
+                }
+            }
+        }
+        shoot(name)
+    }
+
+    @Composable
+    private fun Poster(
+        title: String,
+        year: Int,
+        status: Status,
+        favorite: Boolean,
+    ) = PosterCard(title, year, onClick = {}, modifier = Modifier.width(110.dp), status = status, favorite = favorite)
 
     private fun shoot(name: String) {
-        ui.setContent { LumiereRoot() }
         val file = File("build/screens/$name.png").apply { parentFile!!.mkdirs() }
         file.outputStream().use {
             ui

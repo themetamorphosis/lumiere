@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="window_background">#F5F2EC</color>
+    <!-- The app opens dark (its default theme), so the window is midnight before the first frame. -->
+    <color name="window_background">#0B0B0F</color>
     <color name="midnight">#0B0B0F</color>
     <color name="amber">#F0A500</color>
 </resources>

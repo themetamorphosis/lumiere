@@ -3,6 +3,7 @@
 
     <!-- The library lives on the phone; it leaves only in a backup file the person makes. -->
     <application
+        android:name=".LumiereApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
