@@ -10,9 +10,16 @@ import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 // Far larger than any poster or backdrop the catalogues serve.
 private const val BIGGEST = 8L * 1024 * 1024
+
+private val NAME = Regex("[0-9a-f]{32}-[0-9a-f]{32}")
+private const val PART = "part-"
+
+/** Whether [name] is one this store could have given a picture. */
+internal fun isPictureName(name: String): Boolean = NAME.matches(name)
 
 private val JPEG_START = byteArrayOf(-1, -40, -1)
 private val PNG_START = byteArrayOf(-119, 80, 78, 71)
@@ -28,6 +35,9 @@ class PosterStore(
     private val biggest: Long = BIGGEST,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
+    // Pictures that are about to be used, which tidying must leave alone.
+    private val held: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     /** The file called [name], if it is here. */
     fun file(name: String): File? = File(dir, name).takeIf { it.isFile }
 
@@ -56,12 +66,35 @@ class PosterStore(
             }
         }
 
+    /** Saves a picture that came from a backup, if [bytes] are what [name] says they are. */
+    fun add(
+        name: String,
+        bytes: ByteArray,
+    ): Boolean {
+        val whole = bytes.size <= biggest && bytes.isPicture() && name.endsWith("-" + digest(bytes))
+        if (whole) write(name, bytes)
+        return whole
+    }
+
+    /** Runs [block] with the pictures called [names] safe from [sweep]. */
+    suspend fun <T> holding(
+        names: Set<String>,
+        block: suspend () -> T,
+    ): T {
+        held.addAll(names)
+        try {
+            return block()
+        } finally {
+            held.removeAll(names)
+        }
+    }
+
     /** Deletes every file that is not one of [keep]. */
     fun sweep(keep: Set<String>) {
         dir
             .listFiles()
             .orEmpty()
-            .filter { it.name !in keep }
+            .filter { it.name !in keep && it.name.removePrefix(PART) !in held }
             .forEach { it.delete() }
     }
 
@@ -77,13 +110,20 @@ class PosterStore(
             val bytes = source.readByteArray()
             if (!bytes.isPicture()) return Fetched.Failed(Problem.MALFORMED)
             val name = "$start-${digest(bytes)}"
-            dir.mkdirs()
-            // Written aside and then renamed, so a half-written file never has the real name.
-            val part = File(dir, "part-$name")
-            part.writeBytes(bytes)
-            part.renameTo(File(dir, name))
+            write(name, bytes)
             Fetched.Ok(name)
         }
+
+    // Written aside and then renamed, so a half-written file never has the real name.
+    private fun write(
+        name: String,
+        bytes: ByteArray,
+    ) {
+        dir.mkdirs()
+        val part = File(dir, PART + name)
+        part.writeBytes(bytes)
+        part.renameTo(File(dir, name))
+    }
 
     private fun ByteArray.startsWith(
         start: ByteArray,

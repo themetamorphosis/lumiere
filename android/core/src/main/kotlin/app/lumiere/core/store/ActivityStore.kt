@@ -13,6 +13,8 @@ internal class ActivityStore(
         at: Long,
     ) = db.execute("INSERT INTO activity (item_id, kind, at) VALUES (?, ?, ?)", itemId, kind.stored, at)
 
+    fun clear() = db.execute("DELETE FROM activity")
+
     fun recent(limit: Int): List<Activity> =
         db.query("SELECT item_id, kind, at FROM activity ORDER BY at DESC, id DESC LIMIT ?", limit) { row ->
             val stored = row.getText(1)

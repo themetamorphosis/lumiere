@@ -1,8 +1,8 @@
 package app.lumiere.core.importer
 
-import app.lumiere.core.backup.BACKUP_FORMAT
-import app.lumiere.core.backup.BACKUP_VERSION
 import app.lumiere.core.backup.NEWER_BACKUP
+import app.lumiere.core.backup.isNewer
+import app.lumiere.core.backup.titleList
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
@@ -15,7 +15,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
 
 // A port of the web's importer (apps/web/lib/libraryImport.ts): the same files give the same rows.
 
@@ -86,7 +85,7 @@ fun parseLibraryImport(
 ): List<ImportRow> {
     val source = text.removePrefix("\uFEFF")
     if (source.isBlank()) return emptyList()
-    val read = { input: JsonElement, row: Int -> entry(input, mediaType, status, row) }
+    val read = { input: JsonElement, row: Int -> readEntry(input, mediaType, status, row) }
     if (format == ImportFormat.JSON || (format == null && JSON_START.containsMatchIn(source))) return fromJson(source, read)
 
     val lines = source.split(LINE_BREAK)
@@ -107,11 +106,8 @@ private fun fromJson(
     read: (JsonElement, Int) -> ImportRow,
 ): List<ImportRow> {
     val parsed = runCatching { Json.parseToJsonElement(source) }.getOrNull()
-    val backup = (parsed as? JsonObject)?.takeIf { it["format"] == JsonPrimitive(BACKUP_FORMAT) }
-    val version = (backup?.get("version") as? JsonPrimitive)?.intOrNull
-    if (version != null && version > BACKUP_VERSION) return refused(NEWER_BACKUP)
-    val list = if (backup == null) parsed else backup["items"]
-    if (list !is JsonArray) return refused(NOT_A_LIST)
+    if (isNewer(parsed)) return refused(NEWER_BACKUP)
+    val list = titleList(parsed) ?: return refused(NOT_A_LIST)
     return list.mapIndexed { i, element -> read(element, i + 1) }
 }
 
@@ -211,7 +207,8 @@ private class Bad(
     val field: String,
 ) : Exception()
 
-private fun entry(
+/** One element of a list of titles: a record, or a line such as "Dune (2021)". */
+internal fun readEntry(
     input: JsonElement,
     mediaType: MediaType,
     status: Status,

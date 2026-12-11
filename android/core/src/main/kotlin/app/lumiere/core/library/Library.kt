@@ -48,6 +48,9 @@ interface Library {
 
     suspend fun add(draft: ItemDraft): SaveResult
 
+    /** Adds many titles in one go, such as an imported list, and says what became of each. */
+    suspend fun addAll(drafts: List<ItemDraft>): List<SaveResult>
+
     suspend fun update(
         id: String,
         draft: ItemDraft,

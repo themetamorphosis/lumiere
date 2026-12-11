@@ -1,6 +1,11 @@
 package app.lumiere.core.library
 
 import androidx.sqlite.SQLiteDriver
+import app.lumiere.core.backup.Archive
+import app.lumiere.core.backup.BackupItem
+import app.lumiere.core.backup.RestoreCounts
+import app.lumiere.core.backup.RestoreMode
+import app.lumiere.core.backup.RestorePlan
 import app.lumiere.core.media.EnrichStore
 import app.lumiere.core.media.Kept
 import app.lumiere.core.media.Metadata
@@ -38,7 +43,8 @@ class LocalLibrary(
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : Library,
     ResponseCache,
-    EnrichStore {
+    EnrichStore,
+    Archive {
     private val db by lazy {
         File(path).absoluteFile.parentFile!!.mkdirs()
         Db.open(driver, path)
@@ -64,9 +70,32 @@ class LocalLibrary(
 
     override suspend fun item(id: String): Item? = locked { items.get(id) }
 
-    override suspend fun add(draft: ItemDraft): SaveResult =
-        saving {
-            items.create(draft).also { if (it is SaveResult.Saved) log.add(it.item.id, ActivityKind.ADDED, it.item.createdAt) }
+    override suspend fun add(draft: ItemDraft): SaveResult = saving { create(draft) }
+
+    override suspend fun addAll(drafts: List<ItemDraft>): List<SaveResult> =
+        locked {
+            val results = db.transaction { drafts.map(::create) }
+            if (results.any { it is SaveResult.Saved }) revision.value++
+            results
+        }
+
+    override suspend fun everything(): List<Item> = locked { items.all() }
+
+    override suspend fun plan(incoming: List<BackupItem>): RestorePlan =
+        locked {
+            fun would(mode: RestoreMode) = db.rehearsal { bringIn(incoming, mode) { false } }
+            RestorePlan(would(RestoreMode.MERGE), would(RestoreMode.REPLACE))
+        }
+
+    override suspend fun restore(
+        incoming: List<BackupItem>,
+        mode: RestoreMode,
+        saved: (String) -> Boolean,
+    ): RestoreCounts =
+        locked {
+            val done = db.transaction { bringIn(incoming, mode, saved) }
+            revision.value++
+            done
         }
 
     override suspend fun update(
@@ -145,6 +174,65 @@ class LocalLibrary(
             db.transaction { names.forEach(items::forgetPicture) }
             revision.value++
         }
+    }
+
+    private fun create(draft: ItemDraft): SaveResult =
+        items.create(draft).also { if (it is SaveResult.Saved) log.add(it.item.id, ActivityKind.ADDED, it.item.createdAt) }
+
+    // Puts a backup's titles in. Call it inside a transaction.
+    private fun bringIn(
+        incoming: List<BackupItem>,
+        mode: RestoreMode,
+        saved: (String) -> Boolean,
+    ): RestoreCounts {
+        var removed = 0
+        if (mode == RestoreMode.REPLACE) {
+            removed = items.clear()
+            log.clear()
+        }
+        var added = 0
+        var overwritten = 0
+        var kept = 0
+        for (entry in incoming) {
+            val created = entry.createdAt ?: now()
+            val item =
+                Item(
+                    id = UUID.randomUUID().toString(),
+                    draft = entry.draft,
+                    needsEnrich = entry.needsEnrich,
+                    createdAt = created,
+                    updatedAt = entry.updatedAt ?: created,
+                    poster = entry.poster?.takeIf(saved),
+                    backdrop = entry.backdrop?.takeIf(saved),
+                )
+            val result = items.restore(item)
+            if (result !is SaveResult.Duplicate) {
+                log.add(item.id, ActivityKind.ADDED, created)
+                added++
+            } else if ((entry.updatedAt ?: 0) > result.existing.updatedAt) {
+                overwrite(result.existing, item)
+                overwritten++
+            } else {
+                kept++
+            }
+        }
+        return RestoreCounts(added, overwritten, kept, removed)
+    }
+
+    // The title stays the same one, so its history does too.
+    private fun overwrite(
+        old: Item,
+        new: Item,
+    ) {
+        val sameCover = new.draft.coverUrl == old.draft.coverUrl
+        items.rewrite(
+            new.copy(
+                id = old.id,
+                poster = new.poster ?: old.poster.takeIf { sameCover },
+                backdrop = new.backdrop ?: old.backdrop.takeIf { sameCover },
+            ),
+        )
+        items.retry(old.id)
     }
 
     private fun edit(

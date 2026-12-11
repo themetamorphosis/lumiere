@@ -36,6 +36,16 @@ internal class ItemStore(
 ) {
     fun get(id: String): Item? = db.query("SELECT $COLUMNS FROM item WHERE id = ?", id, row = ::read).firstOrNull()
 
+    /** Every title, oldest first. */
+    fun all(): List<Item> = db.query("SELECT $COLUMNS FROM item ORDER BY created_at, id", row = ::read)
+
+    /** Removes every title, and says how many there were. */
+    fun clear(): Int {
+        val there = db.query("SELECT count(*) FROM item") { it.getLong(0).toInt() }.single()
+        db.execute("DELETE FROM item")
+        return there
+    }
+
     fun create(draft: ItemDraft): SaveResult {
         val clean = draft.cleaned()
         val at = now()
@@ -60,7 +70,7 @@ internal class ItemStore(
                 poster = old.poster.takeUnless { newCover },
             )
         rewrite(item)
-        if (newCover) db.execute("UPDATE item SET enrich_tries = 0 WHERE id = ?", id)
+        if (newCover) retry(id)
         return SaveResult.Saved(item)
     }
 
@@ -75,6 +85,9 @@ internal class ItemStore(
             tries,
             row = ::read,
         )
+
+    /** Forgets that fetching a title's details has failed before. */
+    fun retry(id: String) = db.execute("UPDATE item SET enrich_tries = 0 WHERE id = ?", id)
 
     fun failed(id: String) = db.execute("UPDATE item SET enrich_tries = enrich_tries + 1 WHERE id = ?", id)
 

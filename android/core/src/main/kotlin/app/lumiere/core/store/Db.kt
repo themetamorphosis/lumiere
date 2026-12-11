@@ -42,6 +42,16 @@ internal class Db private constructor(
             .getOrThrow()
     }
 
+    /** Runs [block] and then takes it all back: what would happen, without it happening. */
+    fun <T> rehearsal(block: () -> T): T {
+        connection.execSQL("BEGIN IMMEDIATE")
+        try {
+            return block()
+        } finally {
+            connection.execSQL("ROLLBACK")
+        }
+    }
+
     override fun close() = connection.close()
 
     private fun migrate(migrations: List<List<String>>) {
