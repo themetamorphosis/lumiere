@@ -6,8 +6,8 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite, **100% lines and branches** |
-| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet) | Robolectric + Compose UI tests, **100% lines** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
+| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover` | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
 
@@ -17,6 +17,14 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Migrations** (`core/store/Schema.kt`): a step that has shipped is never edited; add another, and test the upgrade from every old version.
 - **Text identity and search** use the `title_key`, `title_sort` and `search_text` columns, filled in Kotlin, because SQLite's `lower()` only knows ASCII.
 - **App tests use real SQLite too**: `app/build.gradle.kts` swaps the Android SQLite library for the JVM one in unit tests.
+
+## Catalogue
+
+- **Screens ask `Catalogue`**, which answers from the cache while it is fresh, and from an old copy when the network fails.
+- **Sources** (`SourceChain`, first answer wins): TMDB with a key, then a Lumière server, then Jikan (anime) and TVMaze (TV). A source returns `null` for what it cannot do.
+- **Filling in** (`EnrichQueue`) only fills blanks and is not an edit. It runs while the app is open whenever the network, the library or these settings change; `EnrichWorker` finishes the job once there is a network again.
+- **TMDB key**: typed under More, or `TMDB_API_KEY` in the environment or the root `.env` at build time.
+- **Tests never go online**: Robolectric runs `TestApplication`, whose catalogue addresses lead nowhere; point `testGraph(web, …)` at a MockWebServer.
 
 ## Rules
 
@@ -35,7 +43,7 @@ Cool slate, one frosted white, Apple-style Liquid Glass, and artwork for colour.
 - **Type**: Manrope (variable, `res/font/manrope.ttf`, OFL in `android/licenses/`). Headings pair a light lead-in with a bold name ("Your **Library**"). `WordmarkStyle` for the name.
 - **Shapes**: 12 / 18 / 22 / 26 / 40 dp; posters 26 dp (`PosterShape`); buttons, chips, segments and the tab bar are capsules.
 - **Glass**: `Scene(title)` draws a screen's scenery, a soft wash of the title's colour, and records it. `Modifier.glass()` inside it blurs and bends that scenery. A glass element must never be inside the layer it samples. The tab bar samples the pages (`layerBackdrop` in `Shell`), the title page's top buttons sample its artwork. Below Android 12 only the tint shows, so every tint must read on its own.
-- **Artwork** (`ui/common/Art.kt`): until posters are downloaded (Phase 3), `PosterArt` paints each title its own dusk landscape.
+- **Artwork** (`ui/common/Pictures.kt`): `Artwork` shows a title's saved poster, and `PosterArt` (`Art.kt`) paints it its own dusk landscape when there is none.
 - **Building blocks** (`ui/common/Pieces.kt`): `PosterCard`, `GlassButton`, `Segments` (one of a few), `PillChip` (a filter), `Panel`, `PageTitle`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
 - **Icons**: Material Symbols Rounded vector drawables, `ic_<name>` and `ic_<name>_fill`, mapped in `ui/shell/Icons.kt`. Lint fails on an unused one.
 - **Navigation**: `Shell` keeps a Navigation 3 back stack of `Place`s (saved by name). The bar has four places; More opens from its button on Home. Choosing a place restarts from Home. A title's page covers the shell. A page's content is kept once built, so pass changing values in as readers (`theme: () -> ThemeMode`), not plain values.

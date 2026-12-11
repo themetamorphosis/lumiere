@@ -11,10 +11,10 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). **Phases 1 and 2 are done** (2026-12-11),
-except their walks on a real phone. Next: Phase 3. Phases run in order. A phase
-starts only when the one before it has passed its gate (see "The gate, every
-step").
+**Phase 0 is done** (2026-12-11). **Phases 1, 2 and 3 are done** (2026-12-11),
+except their walks on a real phone, and Phase 3's check against the real TMDB.
+Next: Phase 4. Phases run in order. A phase starts only when the one before it
+has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
 a test removed (`:core` lines and branches, `:app` lines); the debug APK and a
@@ -70,6 +70,36 @@ Choices made while building it:
   `needs_enrich` whether or not the phone is online, since nothing can fetch
   them before Phase 3.
 - Editing keeps a title's type and catalogue ID, as the server does.
+
+Phase 3 results: `make verify` passes (`:core` 100% lines and branches, `:app`
+100% lines); screenshots of Discover (light, dark, no key), a catalogue title and
+search while adding were reviewed. On the Android 16 emulator, with no TMDB key:
+a show added in airplane mode got its poster and genre on its own once the
+network returned, and kept them through an offline cold start; searching TV
+while adding (TVMaze) saved the chosen show with its poster; Discover said what
+it needs; Discover's type and a half-typed title came back with "Don't keep
+activities" on. A test-signed minified release build searches and saves too.
+**Not done: the walk on a real phone; anything against the real TMDB, since there
+is no key (browsing, cast, trailer and Discover offline from its cache are
+covered by tests only); a live anime search, since Jikan did not answer from the
+development machine; the TMDB logo in About (only the wording is there).** One
+bug found on the emulator and fixed with a test: while one catalogue was not
+answering, no other title was filled in either.
+
+Choices made while building it:
+
+- One `catalogue_cache` table (migration 2) instead of `details_cache` and
+  `list_cache`: lists and details are both a key, some JSON and a time. Entries
+  older than 30 days are dropped.
+- Migration 2 also adds `item.enrich_tries`: a title is given up on after five
+  failures.
+- Without a TMDB key or a server, TV is searched on TVMaze and anime on Jikan.
+  Films, and browsing in Discover, need one of the two.
+- The key comes from More, or from `TMDB_API_KEY` (environment or the root
+  `.env`) when the app is built. A built-in key can be read out of the APK.
+- Choosing a search result while adding saves it at once.
+- A service that times out is reported as "You're offline", even when only that
+  service is down.
 
 **Redesign** (2026-12-11): the first look was replaced by the one in section
 3.2, with a new Home and a page for each title. The projector-beam stage,
@@ -263,8 +293,8 @@ CREATE UNIQUE INDEX item_manual ON item (media_type, title_key, ifnull(year, -1)
 CREATE INDEX item_updated ON item (updated_at DESC);
 CREATE INDEX item_shelf ON item (media_type, status, updated_at DESC);
 -- Phase 3:
-CREATE TABLE details_cache (media_type TEXT, tmdb_id INTEGER, json TEXT, fetched_at INTEGER, PRIMARY KEY (media_type, tmdb_id));
-CREATE TABLE list_cache (key TEXT PRIMARY KEY, json TEXT, fetched_at INTEGER);   -- Discover, cached for offline browsing
+CREATE TABLE catalogue_cache (key TEXT PRIMARY KEY, json TEXT NOT NULL, fetched_at INTEGER NOT NULL); -- lists and details, for offline browsing
+ALTER TABLE item ADD COLUMN enrich_tries INTEGER NOT NULL DEFAULT 0;
 -- Phase 2:
 CREATE TABLE activity (id INTEGER PRIMARY KEY, item_id TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL); -- feeds the heatmap and activity feed
 ```
