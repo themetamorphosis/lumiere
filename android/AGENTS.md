@@ -18,6 +18,12 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Text identity and search** use the `title_key`, `title_sort` and `search_text` columns, filled in Kotlin, because SQLite's `lower()` only knows ASCII.
 - **App tests use real SQLite too**: `app/build.gradle.kts` swaps the Android SQLite library for the JVM one in unit tests.
 
+## Home
+
+- The spotlight (`core/library/HomeFeed`) leads; everything below it comes from `Library.dashboard(now, zone)` in `core/dash` and is drawn by `ui/home/DashboardSections.kt` and `Charts.kt` (Compose `Canvas`, no chart library).
+- Each count carries the `ShelfView` that shows it, so a tap opens the Library or Wishlist already set.
+- Share my stats (`ui/home/ShareStats.kt`) draws a PNG into `cache/shared/`, the only folder the `FileProvider` lets other apps read.
+
 ## Catalogue
 
 - **Screens ask `Catalogue`**, which answers from the cache while it is fresh, and from an old copy when the network fails.
