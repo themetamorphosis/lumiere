@@ -267,6 +267,15 @@ class RemoteLibraryTest {
         }
 
     @Test
+    fun signingOutTakesTheCopyOffThePhone() =
+        runTest {
+            saved(heat)
+            library.forget()
+            assertEquals(emptyList<String>(), titles())
+            assertEquals(listOf("Heat"), web.titles())
+        }
+
+    @Test
     fun aSessionThatHasEndedRefusesChanges() =
         runTest {
             server.tokens.held = null

@@ -1,6 +1,7 @@
 package app.lumiere.core.backup
 
 import app.lumiere.core.importer.ImportRow
+import app.lumiere.core.library.MoveCounts
 import app.lumiere.core.library.SaveResult
 
 // What the screens say about a backup, a restore or an import.
@@ -27,6 +28,11 @@ fun restoreText(
         "Removes ${titles(replace.removed)} from this phone, then adds ${titles(replace.added)} from the file."
     }
 }
+
+/** What moving the phone's titles to an account did. */
+fun movedText(done: MoveCounts): String =
+    listed(done.imported to "added", done.duplicate to "already there", done.unconfirmed to "not confirmed")
+        .ifEmpty { "Nothing to move" }
 
 fun restoredText(done: RestoreCounts): String {
     val brought = done.added + done.overwritten

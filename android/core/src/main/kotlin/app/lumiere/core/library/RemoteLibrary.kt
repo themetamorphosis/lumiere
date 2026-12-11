@@ -45,6 +45,9 @@ class RemoteLibrary(
         return null
     }
 
+    /** Takes the account's copy off the phone, as when signing out. */
+    suspend fun forget() = cache.mirror(emptyList())
+
     override suspend fun shelf(
         query: LibraryQuery,
         limit: Int,

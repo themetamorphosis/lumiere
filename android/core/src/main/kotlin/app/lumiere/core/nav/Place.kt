@@ -22,7 +22,10 @@ enum class Place(
          */
         fun bar(mode: AppMode): List<Place> = listOf(Home, Library, Discover, if (mode == AppMode.Account) Social else Wishlist)
 
-        /** The places listed under More because the bar has no room for them. */
-        fun underMore(mode: AppMode): List<Place> = listOf(Wishlist, Data) - bar(mode).toSet()
+        /**
+         * The places listed under More because the bar has no room for them. Your data
+         * backs up and imports the phone's own library, so it is not offered with an account.
+         */
+        fun underMore(mode: AppMode): List<Place> = if (mode == AppMode.Account) listOf(Wishlist) else listOf(Data)
     }
 }

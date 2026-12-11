@@ -62,4 +62,29 @@ class SummaryTest {
         assertEquals("Movies · Watched · Not saved", rowText(ImportRow.Ready(2, item.draft), SaveResult.Missing))
         assertEquals("Skipped: Check the year value.", rowText(ImportRow.Skipped(3, "x", "Check the year value."), null))
     }
+
+    @Test
+    fun movingToAnAccountSaysWhatBecameOfTheTitles() {
+        assertEquals(
+            "248 added · 2 already there",
+            movedText(
+                app.lumiere.core.library
+                    .MoveCounts(248, 2, 0),
+            ),
+        )
+        assertEquals(
+            "1 added · 3 not confirmed",
+            movedText(
+                app.lumiere.core.library
+                    .MoveCounts(1, 0, 3),
+            ),
+        )
+        assertEquals(
+            "Nothing to move",
+            movedText(
+                app.lumiere.core.library
+                    .MoveCounts(0, 0, 0),
+            ),
+        )
+    }
 }

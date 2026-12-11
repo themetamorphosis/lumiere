@@ -14,7 +14,7 @@ class PlaceTest {
     @Test
     fun withAnAccountSocialIsInTheBarAndTheWishlistMovesUnderMore() {
         assertEquals(listOf(Place.Home, Place.Library, Place.Discover, Place.Social), Place.bar(AppMode.Account))
-        assertEquals(listOf(Place.Wishlist, Place.Data), Place.underMore(AppMode.Account))
+        assertEquals(listOf(Place.Wishlist), Place.underMore(AppMode.Account))
     }
 
     @Test
