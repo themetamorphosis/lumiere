@@ -31,9 +31,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,8 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lumiere.R
+import app.lumiere.core.dash.Dashboard
+import app.lumiere.core.dash.dashboard
 import app.lumiere.core.library.HomeFeed
 import app.lumiere.core.library.Library
+import app.lumiere.core.library.ShelfView
 import app.lumiere.core.library.homeFeed
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.Status
@@ -58,6 +63,10 @@ import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.ZoneId
 
 /** What can be done from Home. */
 class HomeActions(
@@ -73,24 +82,32 @@ private const val SPOTLIGHT = 8
 
 /**
  * Home: one title at a time, large, on a solid card, with the one thing to do
- * with it. Swipe for the next. The scenery takes the title's colour.
+ * with it. Swipe for the next. The scenery takes the title's colour. Below it,
+ * the dashboard; [onShow] opens the shelf behind one of its numbers.
  */
 @Composable
 fun HomePage(
     library: Library,
     online: () -> Boolean,
     actions: HomeActions,
+    onShow: (ShelfView) -> Unit,
 ) {
     val revision by library.changes.collectAsStateWithLifecycle()
-    val feed by produceState<HomeFeed?>(null, library, revision) { value = library.homeFeed(SPOTLIGHT) }
-    val items = feed?.items.orEmpty()
+    val read by produceState<Pair<HomeFeed, Dashboard>?>(null, library, revision) {
+        value = library.homeFeed(SPOTLIGHT) to library.dashboard(System.currentTimeMillis(), ZoneId.systemDefault())
+    }
+    val items = read?.first?.items.orEmpty()
+    val scroll = rememberScrollState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val pager = rememberPagerState { items.size }
     Scene(items.getOrNull(pager.currentPage)?.title, Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
                 .testTag("home")
-                .verticalScroll(rememberScrollState())
+                // Only once there is something to scroll, so a restored position is not cut short.
+                .then(if (read == null) Modifier else Modifier.verticalScroll(scroll))
                 .statusBarsPadding()
                 .padding(top = 14.dp, bottom = LocalBarSpace.current + 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -108,8 +125,8 @@ fun HomePage(
                 GlassButton(R.drawable.ic_add, "Add", actions.add)
             }
             if (!online()) OfflineBanner(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp))
-            feed?.let {
-                val status = it.status
+            read?.let { (feed, dashboard) ->
+                val status = feed.status
                 if (status == null) {
                     EmptyState(
                         R.drawable.ic_movie,
@@ -119,6 +136,9 @@ fun HomePage(
                     ) { PrimaryButton(onClick = actions.add) { Text("Add a title") } }
                 } else {
                     Spotlight(status, items, pager, actions)
+                    DashboardSections(dashboard, actions.open, onShow) {
+                        scope.launch { context.startActivity(withContext(Dispatchers.IO) { statsShare(context, dashboard) }) }
+                    }
                 }
             }
         }

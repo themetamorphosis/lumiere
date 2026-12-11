@@ -102,6 +102,23 @@ Choices made while building it:
 - A service that times out is reported as "You're offline", even when only that
   service is down.
 
+Phase 5 results (built beside Phase 4, on `android/phase-5`): `make verify`
+passes (`:core` 100% lines and branches, `:app` 100% lines); screenshots of the
+whole of Home (light, dark, 500 titles) and the shared stats card were reviewed.
+On an Android 16 emulator: two titles added, the sections filled, Share my stats
+opened the share sheet with the picture, the Watched tile opened its shelf, and
+Home came back at the same place with "Don't keep activities" on. **Not done:
+the walk on a real phone; Account mode and offline on a device.** Found on the
+way, older than this phase and not fixed: the debug key is made afresh inside
+each build container, so a new debug APK cannot be installed over an old one.
+
+Choices made while building it:
+
+- The spotlight is the card Home already had; the dashboard sits below it.
+- Genres and hours count watched titles only, as on the web.
+- A number that spans several shelves opens the one holding most of it.
+- Share my stats makes the picture on the phone. Uploading it waits for Phase 6.
+
 **Redesign** (2026-12-11): the first look was replaced by the one in section
 3.2, with a new Home and a page for each title. The projector-beam stage,
 `BeamMood`, Geist, the amber accent and the pill bar that Phase 1 describes are
