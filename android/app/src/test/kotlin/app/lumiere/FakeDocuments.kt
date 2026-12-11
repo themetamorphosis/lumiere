@@ -16,7 +16,7 @@ import java.io.FileNotFoundException
 
 private const val AUTHORITY = "app.lumiere.test.documents"
 private const val ROOT = "root"
-private val COLUMNS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME)
+private val COLUMNS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE)
 
 /**
  * The phone's files as the system picker hands them out: one folder, reached
@@ -45,9 +45,22 @@ class FakeDocuments : DocumentsProvider() {
         sortOrder: String?,
     ): Cursor = rows(file(parentDocumentId).list().orEmpty().map { "$ROOT/$it" })
 
+    // What the system would say each file is; only pictures are told apart.
+    private fun mime(
+        id: String,
+        name: String,
+    ) = when {
+        id == ROOT -> Document.MIME_TYPE_DIR
+        name.endsWith(".png") -> "image/png"
+        else -> "application/octet-stream"
+    }
+
     private fun rows(ids: List<String>) =
         MatrixCursor(COLUMNS).apply {
-            ids.forEach { addRow(arrayOf(it, if (it == ROOT) "My backups" else file(it).name)) }
+            ids.forEach { id ->
+                val name = if (id == ROOT) "My backups" else file(id).name
+                addRow(arrayOf(id, name, mime(id, name)))
+            }
         }
 
     override fun openDocument(

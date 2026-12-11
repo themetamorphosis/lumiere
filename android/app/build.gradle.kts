@@ -23,8 +23,13 @@ val tmdbKey: String =
         ).getOrElse("")
         .filter { it.isLetterOrDigit() }
 
-// A Lumière server to look titles up on: make android-apk API=https://…/api/v1
+// The Lumière server to sign in to and look titles up on: make android-apk API=https://…/api/v1.
+// Debug builds without one use the stack on the computer running the emulator (make up).
 val apiBaseUrl: String = providers.gradleProperty("lumiere.apiBaseUrl").getOrElse("")
+val debugApiBaseUrl: String = apiBaseUrl.ifEmpty { "http://10.0.2.2:8000/api/v1" }
+
+// Where the web app is, so its password reset links open the app: make android-apk WEB=lumiere.example.com
+val webHost: String = providers.gradleProperty("lumiere.webHost").getOrElse("localhost")
 
 android {
     namespace = "app.lumiere"
@@ -41,11 +46,13 @@ android {
         versionName = "0.1.0-dev"
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        manifestPlaceholders["webHost"] = webHost
     }
 
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
         }
         release {
             isMinifyEnabled = true

@@ -4,10 +4,17 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.lumiere.core.api.LumiereApi
+import app.lumiere.core.auth.AccountSession
 import app.lumiere.core.backup.BackupEvery
 import app.lumiere.core.backup.Backups
+import app.lumiere.core.backup.RestoreCounts
+import app.lumiere.core.backup.movedText
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.LocalLibrary
+import app.lumiere.core.library.ModeSwitch
+import app.lumiere.core.library.MoveCounts
+import app.lumiere.core.library.RemoteLibrary
 import app.lumiere.core.media.Catalogue
 import app.lumiere.core.media.EnrichQueue
 import app.lumiere.core.media.Http
@@ -17,10 +24,14 @@ import app.lumiere.core.media.ServerSource
 import app.lumiere.core.media.SourceChain
 import app.lumiere.core.media.TmdbSource
 import app.lumiere.core.media.TvMazeSource
+import app.lumiere.core.settings.AppMode
+import app.lumiere.data.AesGcmCipher
 import app.lumiere.data.AutoBackupWorker
 import app.lumiere.data.EnrichWorker
+import app.lumiere.data.KeystoreKey
 import app.lumiere.data.LibraryFiles
 import app.lumiere.data.Prefs
+import app.lumiere.data.TokenVault
 import app.lumiere.data.onlineFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,9 +40,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import javax.crypto.SecretKey
 
 /** Where the public catalogues are. */
 data class Endpoints(
@@ -39,6 +52,13 @@ data class Endpoints(
     val jikan: String = "https://api.jikan.moe/v4",
     val tvMaze: String = "https://api.tvmaze.com",
     val images: String = "https://image.tmdb.org/t/p/",
+)
+
+/** How many of the phone's titles have gone to the account, of how many, and once finished what became of them. */
+data class Moving(
+    val sent: Int,
+    val of: Int,
+    val done: MoveCounts? = null,
 )
 
 /** What the build put in: a TMDB key and a Lumière server, either of which may be blank. */
@@ -61,15 +81,40 @@ class AppGraph(
     /** Whether the internet can be reached. */
     val online: Flow<Boolean> = onlineFlow(context),
     endpoints: Endpoints = Endpoints(),
-    builtIn: BuiltIn = BuiltIn(),
+    private val builtIn: BuiltIn = BuiltIn(),
     /** Asks for the waiting details to be fetched when there is next a network. */
     private val later: () -> Unit = { EnrichWorker.schedule(context) },
     /** Sets up the job that backs up on its own, as often as asked. */
     scheduleBackups: (BackupEvery) -> Unit = { AutoBackupWorker.schedule(context, it) },
+    /** Seals the session; the Android Keystore's own key on a phone. */
+    sessionKey: () -> SecretKey = KeystoreKey(),
 ) {
     val prefs = Prefs(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(prefsFile) })
     private val local = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath(databaseName).path)
+
+    /** The library kept on this phone (Local mode). */
     val library: Library = local
+
+    private val tokens =
+        TokenVault(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("$prefsFile-session") }, AesGcmCipher(sessionKey))
+
+    /** The Lumière server to sign in to: the one typed under More or when signing in, else the one built in. */
+    suspend fun server(): String = prefs.server.first().ifEmpty { builtIn.server }
+
+    val api = LumiereApi({ server() }, tokens)
+
+    /** Who is signed in, if anyone. */
+    val session = AccountSession(api, tokens)
+
+    // The phone's copy of the account's library, and its pictures, apart from the phone's own.
+    private val accountCopy = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath("account-$databaseName").path)
+    val accountPosters = PosterStore(File(context.filesDir, "account-posters"))
+
+    /** The library kept on the server (Account mode). A change it cannot make says why at the foot of the screen. */
+    val account = RemoteLibrary(api, accountCopy) { notice.value = Notice(it) }
+
+    /** The library that [mode] uses. */
+    fun library(mode: AppMode): Library = if (mode == AppMode.Account) account else local
 
     private val http = Http()
 
@@ -91,6 +136,8 @@ class AppGraph(
     /** Pictures of titles only being browsed; the phone may clear them when it needs room. */
     val previews = PosterStore(File(context.cacheDir, "previews"))
     val enrich = EnrichQueue(local, sources, posters)
+    private val accountEnrich = EnrichQueue(accountCopy, sources, accountPosters)
+    private val modes = ModeSwitch(local, posters, account, accountCopy, accountPosters)
 
     private val backups = Backups(local, posters, "android ${BuildConfig.VERSION_NAME}") { System.currentTimeMillis() }
 
@@ -100,8 +147,57 @@ class AppGraph(
     /** What the foot of the screen has to say next, if anything. */
     val notice = MutableStateFlow<Notice?>(null)
 
+    /** The token of a password reset link the app was opened with, until the screen takes it. */
+    val resetLink = MutableStateFlow<String?>(null)
+
     /** What is being done with a file, while it is: "Restoring…". */
     val working = MutableStateFlow<String?>(null)
+
+    init {
+        // The server ended the session (revoked, or the account suspended): say why, and go back to the welcome.
+        scope.launch { api.signedOut.collect { why -> leaveAccount(why) } }
+        scope.launch { session.restore() }
+    }
+
+    /** Signs out by choice: the account's copy leaves the phone, and the welcome asks again. */
+    suspend fun signOut() {
+        session.signOut()
+        leaveAccount(null)
+    }
+
+    /** How moving the phone's titles to an account is going, once it has started. */
+    val moving = MutableStateFlow<Moving?>(null)
+
+    /** How many titles are on the phone. */
+    suspend fun phoneTitles(): Int = local.everything().size
+
+    /** Sends the phone's titles to the account just signed in to. It carries on if the screen closes, and says how it went. */
+    fun moveToAccount() {
+        scope.launch {
+            moving.value = Moving(0, phoneTitles())
+            val done = modes.toAccount { sent, of -> moving.value = Moving(sent, of) }
+            moving.value = moving.value?.copy(done = done)
+            notice.value = Notice("Moved to your account: ${movedText(done)}")
+        }
+    }
+
+    /** Copies the account's library onto the phone, signs out, and carries on on the phone. */
+    suspend fun moveToPhone(): RestoreCounts {
+        val done = modes.toPhone()
+        session.signOut()
+        forgetAccount()
+        prefs.setMode(AppMode.Local)
+        return done
+    }
+
+    private suspend fun leaveAccount(why: String?) {
+        session.ended()
+        forgetAccount()
+        prefs.setMode(null)
+        if (why != null) notice.value = Notice(why)
+    }
+
+    private suspend fun forgetAccount() = account.forget()
 
     /** Does a slow [job] with a file in the background, then says how it went. */
     fun work(
@@ -132,5 +228,15 @@ class AppGraph(
                     if (!settled) later()
                 }
             }
+        scope.launch {
+            accountEnrich.tidy()
+            // The account's library is read again whenever it is the one in use and the network returns.
+            launch {
+                combine(prefs.mode, online) { mode, online -> mode == AppMode.Account && online }
+                    .distinctUntilChanged()
+                    .collect { if (it) account.sync() }
+            }
+            combine(online, account.changes) { online, _ -> online }.collect { if (it) accountEnrich.drain() }
+        }
     }
 }

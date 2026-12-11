@@ -47,6 +47,7 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
+import app.lumiere.ui.account.AccountSettings
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
@@ -93,8 +94,9 @@ fun Shell(
     mode: AppMode,
     theme: () -> ThemeMode,
     onTheme: (ThemeMode) -> Unit,
-    onChooseAgain: () -> Unit,
+    onSignIn: () -> Unit,
 ) {
+    val library = graph.library(mode)
     val bar = Place.bar(mode)
     val stack = rememberSaveable(mode, saver = StackSaver) { mutableStateListOf(Place.Home) }
     val layout = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
@@ -109,22 +111,30 @@ fun Shell(
     // Keeps each place's scroll while a title's page covers them.
     val places = rememberSaveableStateHolder()
 
+    // A new status, or why it could not be given (offline in Account mode, say).
+    fun status(
+        id: String,
+        status: Status,
+        moved: String? = null,
+    ) {
+        graph.scope.launch {
+            val result = library.setStatus(id, status)
+            val said = if (result is SaveResult.Refused) result.message else moved
+            said?.let { graph.notice.value = Notice(it) }
+        }
+    }
+
     fun move(
         item: Item,
         status: Status,
-    ) {
-        graph.scope.launch {
-            graph.library.setStatus(item.id, status)
-            graph.notice.value = Notice("${item.title} moved to ${status.label}")
-        }
-    }
+    ) = status(item.id, status, "${item.title} moved to ${status.label}")
 
     val shelves =
         remember(graph) {
             ShelfActions(
                 add = { editing = Editing(null, it.mediaType, it.status) },
                 open = { viewing = it.id },
-                favorite = { graph.scope.launch { graph.library.toggleFavorite(it.id) } },
+                favorite = { graph.scope.launch { library.toggleFavorite(it.id) } },
                 startWatching = { move(it, Status.WATCHING) },
             )
         }
@@ -158,12 +168,12 @@ fun Shell(
         status: Status,
     ) {
         graph.scope.launch {
-            val result = graph.library.add(title.draft(status))
+            val result = library.add(title.draft(status))
             graph.notice.value =
-                if (result is SaveResult.Duplicate) {
-                    Notice("You already have ${title.title}, marked ${result.existing.status.label}")
-                } else {
-                    Notice("Added ${title.title} to your ${if (status == Status.WISHLIST) "wishlist" else "library"}")
+                when (result) {
+                    is SaveResult.Duplicate -> Notice("You already have ${title.title}, marked ${result.existing.status.label}")
+                    is SaveResult.Refused -> Notice(result.message)
+                    else -> Notice("Added ${title.title} to your ${if (status == Status.WISHLIST) "wishlist" else "library"}")
                 }
         }
     }
@@ -171,7 +181,7 @@ fun Shell(
     fun delete(id: String) {
         viewing = null
         graph.scope.launch {
-            graph.library.delete(id)?.let { graph.notice.value = Notice("Deleted ${it.title}", undo = it) }
+            library.delete(id)?.let { graph.notice.value = Notice("Deleted ${it.title}", undo = it) }
         }
     }
 
@@ -226,21 +236,26 @@ fun Shell(
                                                 if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
                                             when (place) {
                                                 Place.Home -> {
-                                                    HomePage(graph.library, { online }, home, ::show)
+                                                    HomePage(library, { online }, home, ::show)
                                                 }
 
                                                 Place.Library -> {
-                                                    ShelfPage(place.title, libraryView, graph.library, { online }, shelves, back)
+                                                    ShelfPage(place.title, libraryView, library, { online }, shelves, back)
                                                 }
 
                                                 Place.Wishlist -> {
-                                                    ShelfPage(place.title, wishlistView, graph.library, { online }, shelves, back)
+                                                    ShelfPage(place.title, wishlistView, library, { online }, shelves, back)
                                                 }
 
                                                 Place.More -> {
-                                                    MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain, back) {
-                                                        CatalogueSettings(graph.prefs, graph.scope)
-                                                    }
+                                                    MorePage(
+                                                        mode,
+                                                        theme,
+                                                        onTheme,
+                                                        { stack.add(it) },
+                                                        back,
+                                                        { AccountSettings(graph, mode, onSignIn) },
+                                                    ) { CatalogueSettings(graph.prefs, graph.scope) }
                                                 }
 
                                                 Place.Data -> {
@@ -282,19 +297,19 @@ fun Shell(
         } else {
             TitlePage(
                 open,
-                graph.library,
+                library,
                 graph.catalogue,
                 TitleActions(
                     edit = { editing = Editing(it.id, it.mediaType, it.status) },
-                    favorite = { graph.scope.launch { graph.library.toggleFavorite(open) } },
-                    status = { graph.scope.launch { graph.library.setStatus(open, it) } },
+                    favorite = { graph.scope.launch { library.toggleFavorite(open) } },
+                    status = { status(open, it) },
                     close = { viewing = null },
                 ),
             )
         }
         Notices(
             graph.notice,
-            onUndo = { graph.scope.launch { graph.library.restore(it) } },
+            onUndo = { graph.scope.launch { library.restore(it) } },
             Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -304,7 +319,7 @@ fun Shell(
     editing?.let { sheet ->
         ItemSheet(
             sheet,
-            graph.library,
+            library,
             graph.catalogue,
             graph.scope,
             onSaved = {
