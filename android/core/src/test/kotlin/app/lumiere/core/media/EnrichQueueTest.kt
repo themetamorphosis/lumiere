@@ -165,7 +165,7 @@ class EnrichQueueTest {
     }
 
     @Test
-    fun beingOfflineOrToldToWaitStopsTheRunAndCountsAgainstNobody() {
+    fun beingOfflineOrToldToWaitLeavesTheRestForLaterAndCountsAgainstNobody() {
         add()
         add(heat.copy(title = "Ronin"))
         listOf(Problem.OFFLINE, Problem.BUSY).forEach {
@@ -174,6 +174,21 @@ class EnrichQueueTest {
             repeat(6) { assertFalse(drain()) }
             assertEquals(6, asked.size)
         }
+    }
+
+    @Test
+    fun oneCatalogueBeingDownDoesNotHoldUpTheOthers() {
+        pictures()
+        val anime = add(heat.copy(title = "Frieren", mediaType = MediaType.ANIME))
+        val second = add(heat.copy(title = "Mononoke", mediaType = MediaType.ANIME))
+        val film = add()
+        answer = { if (it.mediaType == MediaType.ANIME) Fetched.Failed(Problem.OFFLINE) else Fetched.Ok(found()) }
+        assertFalse(drain())
+        assertNotNull(read(film).poster)
+        assertTrue(read(anime).needsEnrich)
+        assertTrue(read(second).needsEnrich)
+        // The second anime would only have waited as long as the first.
+        assertEquals(listOf("Frieren", "Heat"), asked)
     }
 
     @Test

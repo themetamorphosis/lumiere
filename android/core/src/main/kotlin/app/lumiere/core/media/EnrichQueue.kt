@@ -1,6 +1,7 @@
 package app.lumiere.core.media
 
 import app.lumiere.core.model.Item
+import app.lumiere.core.model.MediaType
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -31,7 +32,7 @@ interface EnrichStore {
     suspend fun forgetPictures(names: Set<String>)
 }
 
-private enum class Outcome { DONE, LATER, STOP }
+private enum class Outcome { DONE, LATER, UNREACHED }
 
 /** Fetches what saved titles are missing: details where blank, and their pictures. */
 class EnrichQueue(
@@ -45,11 +46,14 @@ class EnrichQueue(
     suspend fun drain(): Boolean =
         lock.withLock {
             var settled = true
+            // Each kind of title has its own catalogue, so one being down need not hold up the rest.
+            val unreached = mutableSetOf<MediaType>()
             for (item in store.awaiting()) {
+                // No answer, or told to wait: others of this kind would fare no better.
+                if (item.mediaType in unreached) continue
                 val outcome = enrich(item)
-                // No network, or told to wait: the rest would fare no better.
-                if (outcome == Outcome.STOP) return@withLock false
-                if (outcome == Outcome.LATER) settled = false
+                if (outcome == Outcome.UNREACHED) unreached += item.mediaType
+                if (outcome != Outcome.DONE) settled = false
             }
             settled
         }
@@ -73,7 +77,7 @@ class EnrichQueue(
                 found = answer.value
             } else {
                 when ((answer as Fetched.Failed).problem) {
-                    Problem.OFFLINE, Problem.BUSY -> return Outcome.STOP
+                    Problem.OFFLINE, Problem.BUSY -> return Outcome.UNREACHED
 
                     // Nothing to ask until there is a key; a typed cover can still be fetched.
                     Problem.BAD_KEY, Problem.NO_SOURCE -> done = false
@@ -93,7 +97,7 @@ class EnrichQueue(
                 poster = got.value
             } else {
                 val problem = (got as Fetched.Failed).problem
-                if (problem == Problem.OFFLINE) return Outcome.STOP
+                if (problem == Problem.OFFLINE) return Outcome.UNREACHED
                 val hopeless = problem == Problem.NOT_FOUND || problem == Problem.MALFORMED
                 outcome = failed(item, if (hopeless) Outcome.DONE else Outcome.LATER)
             }
