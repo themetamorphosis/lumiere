@@ -1,0 +1,365 @@
+# Lumière for Android: build plan
+
+A native Android app for Lumière with every feature of the web app, plus a
+**Local mode**: the whole app runs on the phone with no account and no
+server, everything stored on the device. It goes online only to fetch a new
+title's details and posters, or to save or restore a backup file.
+
+It uses the same stack, the same testing rules and the same liquid-glass
+approach as the Kachim staff app (`~/ticket/android`). Its colours, type and
+brand are Lumière's own (see "Design system").
+
+## Status
+
+**Phase 0 is done** (2026-12-11). Next: Phase 1. Phases run in order. A phase
+starts only when the one before it has passed its gate (see "The gate, every
+step").
+
+Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
+a test removed (`:core` lines and branches, `:app` lines); the debug APK and a
+test-signed minified release APK run on an Android 16 emulator, and the app
+comes back after process death. **Not done: the walk on a real phone.**
+
+Choices made while building it:
+
+- App ID `com.lumiere.app` (open question 1's default), code namespace
+  `app.lumiere`. Change the ID before the first release if you want your own.
+- `make no-pragmas` allows the five `eslint-disable` lines the web app already
+  had, listed in `scripts/pragma-baseline.txt`. Any new one fails.
+- `libs.versions.toml` holds only what is used so far. Each phase adds its
+  libraries, at the ticket app's versions (D1).
+- `make android-apk API=…` passes the address to Gradle; the app reads it from
+  Phase 6 on.
+
+---
+
+## 1. Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **Kotlin + Jetpack Compose + Material 3 Expressive**, with the ticket app's versions (`libs.versions.toml`): AGP 9.5.3, Kotlin 2.5.0, Compose BOM 2026.12.00, Navigation 3, DataStore, OkHttp 5 + kotlinx.serialization, Kyant `backdrop` 2.0.2 for glass. | The same stack as the ticket app, so the patterns, gates and toolchain image carry over unchanged. |
+| D2 | **Two modules**: `:core` (pure Kotlin/JVM: models, rules, SQL store, API and TMDB clients, backup, import) and `:app` (Compose UI, Android glue). Dependencies are wired by hand in `AppGraph`, with no Hilt or KSP. | Same as the ticket app. Logic with branches lives in `:core`, where it is fast to test to 100% lines and branches. |
+| D3 | **Two modes, chosen on first launch.** *Local*: on-device SQLite is the source of truth, with no account. *Account*: signs in to a Lumière server, which is the source of truth, with a local read cache so the library still opens offline. You can switch either way later, and your data moves with you. | This is the "run it from the phone" feature you asked for. Social, share links, AI and admin need a server by nature, so in Local mode they are hidden, not broken. |
+| D4 | **Local storage is SQLite through `androidx.sqlite` (bundled driver) with hand-written SQL.** There is no Room. | Room needs KSP code generation, and the ticket rules allow no coverage exclusions beyond `BuildConfig`, `R` and `ComposableSingletons`. The bundled driver also runs on the plain JVM, so `:core` tests hit a **real SQLite database**. This is the ticket rule "real database, never mocks" applied to the phone. Hand-written SQL also matches the Go API's choice. |
+| D5 | **Metadata sources, in order:** (1) the TMDB key from the gitignored `.env`, baked into the build at build time and overridable in Settings; (2) a Lumière server's public `/api/v1/media/*` endpoints, which need no account; (3) Jikan for anime and TVMaze for TV runtimes, which need no key. **Offline add** saves the title by hand and puts it in a "fetch details later" queue. | A new title needs the internet once. After that, details and posters stay on the phone. |
+| D6 | **Posters are downloaded into app storage** when an item is added or enriched. The UI always reads the local file, not the URL. | The library, dashboard and details look complete in airplane mode. |
+| D7 | **Backup is one file**, written and read through Android's file picker (Storage Access Framework). It is `lumiere-backup-YYYY-MM-DD.lumiere`: a zip of `library.json`, `settings.json` and optionally `posters/`. Plain `.json` export and import is also offered. Google Drive, Dropbox, OneDrive, a USB stick or the Downloads folder all work through the same picker. There is no Google sign-in and no Drive API. An optional auto-backup writes to a folder you pick once (persisted URI permission + WorkManager). | "A simple backup file stored in Google or anywhere", with no extra accounts or keys. |
+| D8 | **The backup format is shared with the web.** `library.json` items use exactly the web importer's fields (`lib/libraryImport.ts`). The web gets a small change so its importer also accepts the backup's `{ "format": "lumiere-backup", "items": [...] }` wrapper, and an **Export library** button. The phone accepts the web's plain array too. | A library moves freely between phone and web, in both modes. |
+| D9 | **Auth uses the API's existing bearer JWTs, with no backend change.** It calls `POST /auth/login` (form `username`, `password`) and gets back `{access_token, refresh_token, token_type}`; `POST /auth/refresh {refresh_token}` rotates them; `Authorization: Bearer` is sent on every call. Both tokens are sealed with AES-GCM under an Android Keystore key, as `TokenVault` does in the ticket app. App data is excluded from Android backup. | The Go API already supports this. The web uses cookies only because it proxies through Next.js. |
+| D10 | **The AI assistant moves into the Go API** as `POST /api/v1/ai/chat` (streamed, the same three tools), test-first against real Postgres and Redis. The Next.js route then calls it, so there is one implementation. It is available in Account mode only. | Today it lives in a Next.js route behind the web's session cookie, which a phone cannot reach. |
+| D11 | **Testing rules are the ticket app's** (section 4): test first; `:core` 100% lines and branches; `:app` 100% lines (Kover); a no-pragmas script; pinned Docker toolchains; Robolectric + MockWebServer; light/dark screenshots; small Conventional Commits; no push until `make verify` passes. | So no bug is left behind when a step is done. |
+| D12 | **Scope of the coverage gate:** it applies to `android/` and to **new Go and web code this plan adds**: each touched Go package and each new web file must be fully covered by its own tests. Raising the existing Lumière Go and web code to 100% is **not** part of this plan. It would be its own project. | It keeps the plan about the app. You can widen it later. |
+
+**Open questions for you** (my default comes first):
+
+1. **App ID**: `com.lumiere.app`, or a domain you own?
+2. **TMDB key in the APK**: bake it in for personal use (the key is then readable by anyone holding the APK), or make each user paste their own key in Settings?
+3. **Distribution**: a signed APK on GitHub Releases with an in-app update check, or the Play Store later?
+4. **Widen the coverage gate** (D12) to all of Lumière's Go and web code now, or later as a separate job?
+
+---
+
+## 2. Feature inventory: web → app
+
+Every web feature has a home in the app. **L** = works in Local mode, **A** = Account mode.
+
+| Web (route / component) | App screen | L | A |
+|---|---|---|---|
+| `/login`, `/register`, `/forgot-password`, `/reset-password` | Welcome stage → *Use on this phone* or *Sign in / Create account / Forgot password*; the reset link opens the app (App Link) | – | ✓ |
+| `/dashboard` (`SpotlightHero`, `DashboardStats`, `ActivityHeatmap`, `GenreChart`, `MediaDistribution`, `FavoritesDeck`, `ContinueWatchingRow`, `ActivityFeed`, `QuickAddModal`) | **Home**: spotlight hero, bento stats, heatmap, genre bars, type split, favourites deck, continue watching, recent activity, quick add | ✓ | ✓ |
+| `/library/{movies,tv,anime}` (watched / pending) | **Library**: a type segmented row, a status pill (Watched / Watching), search, sort (recently updated, title, year, runtime), grid or list, favourite filter | ✓ | ✓ |
+| `/wishlist/{movies,tv,anime}` | **Wishlist**: the same list component with status `wishlist`; swipe or button to *Start watching* | ✓ | ✓ |
+| `EditorModal` (title, year, end year / running, status, genres, cover, notes, favourite) | **Item sheet**: details on top (poster, backdrop, overview, cast, trailer), then edit fields; delete with Undo | ✓ | ✓ |
+| `/discovery` (trending, popular, top rated, explorer: genre, decade, sort) | **Discover**: carousels plus an explorer with filter chips; details sheet with *Add to …* | online | ✓ |
+| `TmdbSearchInput` | Search bar in Discover and Quick add; results come from D5's sources | online | ✓ |
+| `ImportModal` (CSV / JSON / TXT, per-row outcome) | **Import** under Settings → Data: the same parser rules, a per-row preview, then import | ✓ | ✓ |
+| *(new)* | **Backup & restore**: export `.lumiere` / `.json`, restore with a Merge or Replace preview, auto-backup folder | ✓ | ✓ |
+| `/profile` (name, handle, avatar) | **Profile** sheet; avatar from the photo picker, uploaded to `/upload` | – | ✓ |
+| `ShareLinksPanel` / `ShareLinkForm` | **Share links**: create, edit filters (statuses, types, favourites only), delete, share through Android's share sheet | – | ✓ |
+| `/share/[slug]` public view | Opens in the app from a link (App Link); it works with no account and in Local mode | ✓ (online) | ✓ |
+| `/social` (friends, requests, search by handle, chat, title attachments, unread) | **Social**: Friends · Requests · Chats; chat with title cards; unread badge on the bar | – | ✓ |
+| `/ai` (`AiChatModal`) | **Assistant**: streamed chat that can search and add titles | – | ✓ |
+| `/admin/*` (overview, users, share links, media cache, audit log, system) | **Admin** (admin role only, under More) | – | ✓ |
+| Dashboard share images (`POST /snapshots`) | **Share my stats**: renders the stats card to an image and shares it; in Account mode it also uploads, as the web does | ✓ | ✓ |
+| Theme (light / dark) | Appearance: System / Light / Dark | ✓ | ✓ |
+
+---
+
+## 3. Design system
+
+### 3.1 Research: where to look, and what to take
+
+| Source | What it is good for | What we take from it |
+|---|---|---|
+| [Mobbin](https://mobbin.com/explore/mobile/screens/glassmorphism) | The largest library of real, shipped iOS and Android screens and flows, with a glassmorphism gallery | Real flows for onboarding, library grids, detail sheets, search, settings and backup screens. Use it to check that a flow is a proven pattern, not a concept. |
+| [Refero](https://refero.design) | A fast search of real product screens across many categories | Empty states, settings and data import/export screens, and error and offline states. |
+| [Dribbble](https://dribbble.com) / [Behance](https://behance.net) | Concept shots, motion and colour | Colour moods, poster-wall compositions, micro-interactions. These are concepts only: never copy a layout that has not shipped. |
+| Screenlane, Pttrns, Collect UI | Smaller pattern libraries | Quick checks on components such as chips, segmented controls and sheets. |
+| [Material 3 Expressive](https://m3.material.io) | The rules behind every component we use | Shapes, the spring motion scheme, flexible top bars, `LoadingIndicator`, button groups. |
+| Apple's Liquid Glass guidance | How real glass should behave | Glass only for floating controls over content, never for body text panels; legibility first. |
+| Apps worth studying: Letterboxd, Trakt, Binge, Molived, Showcase | Movie, TV and anime trackers | **Letterboxd**: posters lead, and its dark palette. **Binge**: a liquid-glass tracker. **Molived**: fluid motion and haptics. **Trakt's 2025 redesign**: reviews complain about clutter and a persistent "Now Playing" strip, so keep each screen focused on one job. |
+
+**Rules that come out of this research:**
+
+1. Posters are the colour. The chrome stays quiet so artwork carries each screen.
+2. Glass floats; content is solid. Glass goes on the pill bar, top bar on scroll, sheets' grab area, search field, hero overlay and filter chips. Lists, text and forms sit on solid cards.
+3. One job per screen and one main action, as in the ticket app.
+4. Offline is a normal state, not an error. Show a calm banner and keep working.
+5. Never show a blank screen. Use skeleton posters while loading and an icon + line + action when empty.
+
+### 3.2 Lumière's own look (not the ticket app's charcoal + lime)
+
+- **Palette: "Midnight + amber".** Midnight `#0B0B0F` page, `#15151C` cards, amber `#F0A500` as the single accent (taken from the web's `--accent-amber`). Light theme: warm paper `#F5F2EC` page (from the web's light theme), white cards, with the amber deepened to `#B87800` so it stays readable. Status colours: Watched green `#3DBA6E`, Watching amber, Wishlist violet `#A78BFA` (from the web). The default is **dark**, since it is a cinema app; Light and System are kept. Like the ticket app's lime, amber is only ever a fill under dark text or an icon, never small text on a light card. Colours M3 has no role for come from `MaterialTheme.lumiere` (`hero`, `onHero`, `accent`, `onAccent`, `watched`, `watching`, `wishlist`, `scrim`).
+- **Type: Geist** (SIL OFL, one variable font in `res/font`, licence in `android/licenses/`), the web's own family, with tabular figures for counts and runtimes.
+- **Shapes**: 12 / 20 / 28 / 36 dp, as in the ticket app. Posters use 16 dp corners; pills for buttons, chips and tabs.
+- **Glass**: port `ui/common/Glass.kt` from the ticket app (`Modifier.liquidGlass`, `pressSwell`, `LocalGlassBackdrop`, `LocalBarSpace`). The shell records the pages (`layerBackdrop`), so the floating bar bends the posters that scroll under it. Refraction needs Android 13, blur Android 12; on older phones only the tint shows, so every tint must be readable by itself.
+- **Hero**: the spotlight title's backdrop, blurred under a glass card that holds its title, year and one action. On Home it rotates through favourites.
+- **Pill bar** (phones): Home · Library · Discover · Social (Account mode) or Wishlist (Local mode) · More. The chosen place opens into an amber capsule with its name. Tablets get a rail.
+- **Stage** (welcome, sign-in, first load), the counterpart of the ticket app's turtle stage: a **projector beam** (the name *Lumière* is a nod to the Lumière brothers) shines across a slowly drifting wall of blurred posters. The beam reacts like the turtle's light: it flickers on at start, dims while a hidden password is typed, comes half up when it is shown, sweeps while signing in, and flashes red and shakes at a refusal. The mood rules are plain Kotlin in `:core` (`core/auth/BeamMood.kt`), and `rememberReducedMotion()` holds everything still.
+- **Icons**: Material Symbols Rounded vector drawables (`ic_<name>`, `ic_<name>_fill` for selected), mapped in `ui/shell/Icons.kt`.
+- **Building blocks**: `PosterCard`, `PosterGrid`, `SpotlightHero`, `StatBento`, `Heatmap`, `GenreBars`, `TypeSplit`, `StatusChip`, `PillChip`, `GlassSearchField`, `ItemSheet`, `EmptyState`, `OfflineBanner`, `PrimaryButton`. Charts are drawn on Compose `Canvas` with the numbers written beside them, with no chart library, as in the ticket app.
+- **TMDB attribution**: the About screen shows TMDB's logo and the notice "This product uses the TMDB API but is not endorsed or certified by TMDB", which TMDB's terms require.
+
+Never hard-code a colour in a screen. The design gets its own `android/AGENTS.md` section, in the same way as the ticket app.
+
+---
+
+## 4. The gate, every step
+
+This is how the ticket app's working rules apply here. It is the most important part of the plan.
+
+### 4.1 Rules
+
+1. **Test first.** Write a failing test, make it pass, then refactor.
+2. **Coverage, with no escape hatches**: `:core` must reach 100% lines **and** branches; `:app` 100% lines (Kover). The only exclusions are `BuildConfig`, `R`, `R$*` and `*.ComposableSingletons$*`, and `scripts/check-no-ignore-pragmas.sh` checks that list.
+3. **No suppressions**: the script rejects `@Suppress`, `@SuppressLint`, `//noinspection`, `ktlint-disable`, `tools:ignore`, `@ExcludeFromCoverage` and `@Generated` in `android/`, plus `istanbul/v8/c8 ignore`, `eslint-disable`, `@ts-ignore`, `@ts-nocheck` and `//nolint` in new web and Go code. Kotlin warnings are errors.
+4. **Real databases**: `:core`'s SQL store is tested against real SQLite (the bundled driver on the JVM); new Go endpoints are tested against real Postgres 17 and Redis 8, as `make test-api` already does. No database mocks.
+5. **Network through MockWebServer**: the API, TMDB, Jikan and TVMaze clients are tested against recorded JSON fixtures. Tests never touch the internet.
+6. **Pinned containers**: every `make android-*` runs inside `infra/android/Dockerfile` (a copy of the ticket app's: Temurin 21 by digest, pinned cmdline-tools, platform 37.2, build-tools 37.0.0), so a local run matches CI.
+7. **Small local commits**: one Conventional Commit per test → code → refactor slice, for example `feat(android): …`, `test(core): …`. Push only after `make verify` passes, and only when you ask.
+8. **No secrets in git**: the TMDB key, signing key and passwords live only in the gitignored `.env` and in CI secrets.
+
+### 4.2 The loop for each step
+
+```
+1. Write the failing test(s) for the step       → make android-test   (red)
+2. Write the least code that passes              → make android-test   (green)
+3. Refactor; keep the gates green                → make android-lint android-test
+4. Commit (Conventional Commit, no push)
+```
+
+### 4.3 End of every phase
+
+A phase is done only when **all** of these pass:
+
+1. `make verify`: no-pragmas, plus the Go API tests, web typecheck, lint and tests, plus `verify-android` (ktlint + Android Lint, Kover gates, minified release build).
+2. **Screenshots**: Robolectric writes each new screen in light and dark to `android/app/build/screens/`. Review them; they show where the design drifts.
+3. **On a device**: install the debug APK on an emulator and on a real phone, then walk the phase's checklist in **both modes**.
+4. **Offline matrix** (from Phase 2 on): airplane mode at cold start, while adding, while restoring, and while signed in. Nothing crashes; the offline banner shows; queued work resumes when the connection returns.
+5. **Process death**: "Don't keep activities" is on, and every screen comes back with its state.
+6. **Docs**: update the Status section at the top of this plan, and `android/AGENTS.md`.
+7. **Every bug found** becomes a failing regression test first, then the fix.
+
+The next phase does not start until the current one passes all seven.
+
+---
+
+## 5. Architecture
+
+```
+android/
+├── core/                       pure Kotlin/JVM, 100% lines + branches
+│   └── src/main/kotlin/app/lumiere/core/
+│       ├── model/              Item, MediaType, Status, PublicUser, ShareLink, … (field-exact to the API)
+│       ├── rules/              identity (catalogue vs manual), validation (handle, password, notes ≤ 1000, …)
+│       ├── store/              Db (androidx.sqlite), migrations, ItemStore, PosterStore, SettingsStore, EnrichQueue
+│       ├── library/            Library interface, LocalLibrary (SQLite), RemoteLibrary (API + cache), ModeSwitch
+│       ├── api/                LumiereApi (OkHttp), ApiResult (Ok / Failure / Offline), TokenRefresher
+│       ├── media/              MetadataSource: TmdbSource, ServerSource, JikanSource, TvMazeSource, the chain from D5
+│       ├── backup/             BackupWriter, BackupReader, RestorePlan (merge / replace), format versions
+│       ├── importer/           CSV / JSON / TXT parser (a port of lib/libraryImport.ts and its test cases)
+│       ├── dash/               stats, heatmap buckets, genre counts, continue-watching rules
+│       ├── social/ share/ ai/ admin/   view state and rules for those screens
+│       └── auth/               SignInModel, BeamMood
+└── app/                        Android, 100% lines
+    └── src/main/kotlin/app/lumiere/
+        ├── AppGraph.kt         hand-wired dependencies
+        ├── data/               TokenVault (Keystore), Prefs (DataStore), SafFiles, AutoBackupWorker, Connectivity
+        └── ui/                 theme/, common/ (Glass, Stage, pieces), shell/ (PillBar, pages), home/, library/,
+                                discover/, item/, data/ (import, backup), account/, share/, social/, ai/, admin/
+```
+
+**The one seam**: screens talk to the `Library` interface, never to SQLite or HTTP directly.
+
+- `LocalLibrary` reads and writes SQLite. When a write needs metadata, it adds the item to `EnrichQueue`, which drains whenever a connection is available.
+- `RemoteLibrary` calls the API and writes every response into the same SQLite tables as a **read cache**. Offline, it reads the cache and refuses writes with a clear "You're offline" message. There is no offline write queue against the server in v1: it avoids sync conflicts. (A later version could add one.)
+- `ModeSwitch` moves data between modes. **Local → Account**: uploads in chunks of 100 through `POST /watchlist/batch` (the server's limit), then shows "imported / duplicate / unconfirmed" counts. **Account → Local**: copies the cache, with posters, into the local store.
+
+**Local schema** (`PRAGMA user_version` migrations, idempotent, tested from every old version up to the newest):
+
+```sql
+CREATE TABLE item (
+  id TEXT PRIMARY KEY,            -- uuid
+  title TEXT NOT NULL, media_type TEXT NOT NULL CHECK (media_type IN ('movie','tv','anime')),
+  status TEXT NOT NULL CHECK (status IN ('watched','pending','wishlist')),
+  favorite INTEGER NOT NULL DEFAULT 0, genres TEXT NOT NULL DEFAULT '[]', notes TEXT, description TEXT,
+  year INTEGER, end_year INTEGER, running INTEGER NOT NULL DEFAULT 0, tmdb_id INTEGER, runtime INTEGER,
+  cover_url TEXT, poster_file TEXT, backdrop_file TEXT,
+  needs_enrich INTEGER NOT NULL DEFAULT 0, remote_id TEXT,
+  created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+-- The same identity rules as the server (0001_baseline.sql):
+CREATE UNIQUE INDEX item_catalogue ON item (media_type, tmdb_id) WHERE tmdb_id IS NOT NULL;
+CREATE UNIQUE INDEX item_manual ON item (media_type, lower(title), ifnull(year, -1)) WHERE tmdb_id IS NULL;
+CREATE INDEX item_updated ON item (updated_at DESC);
+CREATE TABLE details_cache (media_type TEXT, tmdb_id INTEGER, json TEXT, fetched_at INTEGER, PRIMARY KEY (media_type, tmdb_id));
+CREATE TABLE list_cache (key TEXT PRIMARY KEY, json TEXT, fetched_at INTEGER);   -- Discover, cached for offline browsing
+CREATE TABLE activity (id INTEGER PRIMARY KEY, item_id TEXT, kind TEXT, at INTEGER); -- feeds the heatmap and activity feed
+```
+
+**Backup `library.json`** (version 1; the reader also accepts the web's plain array):
+
+```json
+{
+  "format": "lumiere-backup", "version": 1, "exportedAt": "2026-12-11T10:00:00Z", "app": "android 0.1.0",
+  "items": [
+    { "title": "Dune: Part Two", "mediaType": "movie", "status": "watched", "favorite": true,
+      "year": 2024, "tmdbId": 693134, "genres": ["Science Fiction"], "notes": "IMAX",
+      "runtime": 166, "coverUrl": "https://image.tmdb.org/…", "poster": "posters/movie-693134.jpg",
+      "createdAt": 1733900000000, "updatedAt": 1733900000000 }
+  ]
+}
+```
+
+**Restore** always shows a plan first: *N new, M already there (kept / overwritten), K invalid rows (listed)*. You then choose **Merge** (the default; the newer `updatedAt` wins) or **Replace** (behind a confirmation). It is one SQL transaction, so a failed restore changes nothing.
+
+---
+
+## 6. Phases
+
+Each phase is a vertical slice that ends with an APK you can install and use.
+
+### Phase 0: Toolchain and gates
+
+- `android/` skeleton: Gradle wrapper with a pinned `distributionSha256Sum`, `gradle/libs.versions.toml` (D1), `:core` and `:app`, Kover and ktlint plugins, `@OptIn`s set once per module.
+- `infra/android/Dockerfile`, copied from the ticket app.
+- Makefile targets, after the ticket app's: `android-image`, `android-lint`, `android-test`, `android-build`, `android-apk [API=…]`, `verify-android`, `no-pragmas`, and a `verify` that runs `no-pragmas test-api test-web verify-android`.
+- `scripts/check-no-ignore-pragmas.sh`, adapted from the ticket app (paths: `android`, `services/api`, `apps/web`; exclusion list fixed to `app.lumiere.BuildConfig`, `app.lumiere.R`, `app.lumiere.R$*` and `*.ComposableSingletons$*`).
+- An `android` job in `.github/workflows/ci.yml` that runs `make verify-android` and `make no-pragmas`.
+- Docs: `android/AGENTS.md`, a row in the README's table, and a root `AGENTS.md` / `CLAUDE.md` with the rules from section 4.
+
+**Tests first**: one `:core` test and one Robolectric test on an empty `MainActivity`, to prove the gates fail when coverage drops (try it once by deleting a test, then restore it).
+**Done when**: `make verify` is green, and the empty app installs on an emulator.
+
+### Phase 1: Design system, shell and mode choice
+
+- Theme (`Colors.kt`, `Type.kt` with Geist, `Shapes`), `MaterialTheme.lumiere`, Appearance setting (DataStore).
+- `Glass.kt` ported; the `Stage` with the projector beam and `BeamMood` (in `:core`); `rememberReducedMotion()`.
+- Shell: Navigation 3 back stack, `PillBar` on phones, rail on tablets, `LocalBarSpace`, predictive back, cross-fades.
+- First launch: Welcome stage → **Use on this phone** (Local) or **Sign in** (a placeholder until Phase 6). The choice is saved, and Settings can change it later.
+- Building blocks: `PosterCard`, `EmptyState`, `OfflineBanner`, `PrimaryButton`, `PillChip`, `StatusChip`.
+
+**Tests first**: `BeamMood` for every input (`:core`); theme switching persists across recreation; the pill bar selects each place (`navTab(name)` helper); reduced motion stops the stage (`StageMoving` semantics key); light/dark screenshots of the stage and the empty shell.
+**Done when**: gate 4.3 passes; the stage and shell look right on a phone in light and dark, and with animations off.
+
+### Phase 2: Local library (fully offline)
+
+- `:core` store: `Db`, migrations, `ItemStore` (create, update, toggle favourite, delete with undo window, list by type and status, search, sort), identity rules shared with the server, validation (title 1–500, notes ≤ 1000, description ≤ 2000, year as an integer).
+- `LocalLibrary` and the `activity` log.
+- Screens: **Library** (type segments, Watched / Watching, search, sort, grid or list, favourites filter), **Wishlist**, **Item sheet** (edit every field from `EditorModal`), **Quick add (manual)**: title, type, year, status. With no network, the item is saved and marked `needs_enrich`.
+
+**Tests first**: SQL against real SQLite: each identity rule (a duplicate catalogue item is refused; manual items with the same title and a different year are allowed; `NULL` years count as equal, matching the server's `NULLS NOT DISTINCT`), migrations from every old version, sort and search, undo delete; UI: add, edit, favourite, delete with undo, empty states, rotation and process death.
+**Done when**: gate 4.3 passes; in airplane mode from a fresh install you can add, edit and browse 50 items.
+
+### Phase 3: Metadata, posters and Discover
+
+- `:core/media`: a port of `services/api/internal/media` (search, trending, popular, top rated, discover with genre / decade / sort, details with cast, directors and trailer; Jikan for anime; TVMaze and TMDB runtime rules, `AnimeRuntime`, `TotalTVRuntime`), the D5 source chain, and `list_cache` / `details_cache` with the same TTLs as the server (5 min search, 30 min lists, 6 h details).
+- `PosterStore`: downloads poster and backdrop files, size-capped, with a checksum against truncated files and a clean-up of orphans.
+- `EnrichQueue`: drains when the connection returns (Connectivity callback plus a WorkManager one-off job with a network constraint), and fills in poster, genres, runtime and description only where they are missing (the server's `metadataMissing` rule).
+- Screens: **Discover** (carousels plus explorer filters), the details part of the **Item sheet**, **search** in Quick add, an image fallback (a title card) when no poster exists. TMDB attribution goes in About.
+
+**Tests first**: every client against MockWebServer fixtures (success, empty, 401 bad key, 429, 5xx, a malformed body, a timeout → `Offline`); the source chain falls through in order; the runtime formulas use the Go tests' own cases; the enrich queue retries and stops; posters are written and survive a restart; Discover shows cached lists offline with "last updated …".
+**Done when**: gate 4.3 passes; an item added offline gets its poster on its own once Wi-Fi returns; Discover opens offline with cached rows.
+
+### Phase 4: Backup, restore and import
+
+- `:core/backup`: the writer (zip with or without posters, or `.json`), the reader (v1 wrapper or the web's plain array), `RestorePlan`, and a format version check (a newer file version is refused with a clear message).
+- `:core/importer`: a port of `lib/libraryImport.ts`, with **its test cases ported one for one** (CSV quoting, BOM, `watching` → `pending`, "Title (2019–present)" parsing, row errors).
+- `:app`: Storage Access Framework pickers (`CreateDocument`, `OpenDocument`), a progress view, the restore preview, **auto-backup** (pick a folder once, then daily or weekly through WorkManager; keeps the last N files; shows "Last backup: …").
+- **Web (test-first, Vitest)**: the importer accepts the `lumiere-backup` wrapper; add an **Export library** button that writes the same `library.json`.
+
+**Tests first**: a round trip (write → read → identical items); merge versus replace; a corrupt zip, a wrong format, or a newer version changes nothing; restore is all-or-nothing (a failure mid-way rolls back); the importer parity suite; Robolectric with a fake document provider; the web tests at 100% for the new code.
+**Done when**: gate 4.3 passes, plus: back up to Google Drive on phone A, restore on phone B in airplane mode, and every item and poster is there. A web export restores on the phone, and a phone backup imports on the web.
+
+### Phase 5: Home dashboard
+
+- `:core/dash`: totals (items, hours watched from runtime), status and type split, top genres, a 365-day activity heatmap from `activity`, favourites, continue watching (`pending` sorted by most recent activity), the recent activity feed, spotlight selection.
+- `:app`: `SpotlightHero` (glass over the backdrop), `StatBento`, `Heatmap`, `GenreBars`, `TypeSplit`, `FavoritesDeck`, `ContinueWatchingRow`, `ActivityFeed`, **Share my stats** (renders the stats card to a PNG and shares it through the share sheet).
+
+**Tests first**: every stat, including the edge cases (an empty library, items with no runtime, leap years in the heatmap, ties in genres); UI: tiles open the filtered Library; screenshots.
+**Done when**: gate 4.3 passes; Home is useful and good-looking with 0, 1 and 500 items.
+
+### Phase 6: Account mode (sign in, profile, moving between modes)
+
+- `:core/api`: `LumiereApi` for auth (`register?create_session=true`, `login` form, `refresh`, `logout`, password reset request and confirm, `me` / `PATCH me`), watchlist (list, create, batch, update, toggle favourite, delete), and upload. `TokenRefresher` refreshes once on a 401, then signs out. Error shapes follow the API's FastAPI-compatible `{"detail": …}` and field errors.
+- `RemoteLibrary` with the read cache; `ModeSwitch` both ways, with progress and result counts.
+- `:app`: `TokenVault` (Keystore AES-GCM), sign in / create account / forgot password on the stage, an App Link for `/reset-password?token=…`, the **Profile** sheet (name, handle, avatar), the server URL setting (debug builds default to `http://10.0.2.2:8000/api/v1`; release builds to your server).
+- Suspended accounts (403) show the server's message and sign out.
+
+**Tests first**: each API call against MockWebServer (success, validation errors, 401 → refresh → retry once, refresh rotation, a concurrent refresh happens only once, 403 suspended, 429 with Retry-After, offline); the vault round trip under Robolectric; Local → Account with 250 items (3 chunks), with duplicates counted; offline in Account mode reads the cache and refuses writes politely.
+**Backend check** (no code change expected): curl the local stack, `make up`: the bearer flow, then refresh, then revoke sessions from the admin panel; the app signs out on its next call.
+**Done when**: gate 4.3 passes against `make up`; your existing web account signs in on the phone and shows the same library.
+
+### Phase 7: Share links
+
+- `:core/share` plus API calls (list, create, update, delete, the public watchlist by slug).
+- `:app`: the **Share links** screen (filters by status, type and favourites only; copy and share), the public list viewer, and App Links for `https://<your host>/share/{slug}` (needs `assetlinks.json` served by the web app).
+
+**Tests first**: filter rules (empty means no filter, as on the web); a public view never shows notes; a suspended owner's link shows "not found".
+**Done when**: gate 4.3 passes; a shared link opens in the app on a second phone that has no account.
+
+### Phase 8: Social
+
+- `:core/social`: the friends overview, user search (relationship states), requests (send, accept, decline, remove), conversations, messages with title attachments, unread counts.
+- `:app`: **Social** (Friends · Requests · Chats), chat with a title picker that draws from your library, an unread badge on the bar. It checks every 15 s only while the app is in front, and pauses after 30 min idle, the ticket app's notification rule.
+
+**Tests first**: each relationship state and allowed action; a 404 for a stranger (never 403, matching the server); message ordering and read marking; polling stops in the background (a fake clock).
+**Done when**: gate 4.3 passes; two phones can befriend, chat and send a title, which the other can add with one tap.
+
+### Phase 9: AI assistant (backend first)
+
+- **Go, test-first, real Postgres and Redis**: `POST /api/v1/ai/chat` (authed, rate limited per user, input caps as in the current route: 20 messages, 4000 characters, 8 tool turns), streaming Server-Sent Events, tools `searchMedia`, `getUserLibrary`, `addToLibrary`; the provider is configured by `AI_API_URL` / `AI_MODEL` / `AI_API_KEY` on the API. The provider is faked in tests with an `httptest` server.
+- **Web**: `app/api/chat/route.ts` calls the new endpoint (one implementation), with its tests updated.
+- **App**: the **Assistant** screen (streamed text, tool cards, *Add* buttons).
+
+**Tests first**: Go: the caps, tool dispatch, the tool-turn limit, provider errors, streaming, the rate limit; app: stream parsing, a stream cut mid-way shows Retry.
+**Done when**: gate 4.3 passes; the same question on the web and on the phone gets the same tools.
+
+### Phase 10: Admin
+
+- Admin role only (the server's 404 for others hides the whole section): Overview (stats + signup chart), Users (search, filters, suspend / restore, promote / demote, revoke sessions, delete with a typed confirmation), User detail, Share links, Media cache (delete, flush), Audit log, System.
+
+**Tests first**: guards (you cannot act on yourself, the last admin cannot be demoted; the server's messages are shown); each action through a confirmation; a non-admin never sees the entry.
+**Done when**: gate 4.3 passes; every admin web page has an app equivalent.
+
+### Phase 11: Release
+
+- Signing key generated once by you; its only copies are in GitHub secrets and your offline backup. Never regenerate it: installed apps cannot update across keys.
+- Versioning `MAJOR.MINOR.PATCH` (`android/VERSION` plus app commits since it changed, as in the ticket app's `scripts/android-version.sh`).
+- A GitHub Actions workflow that builds the signed APK on a version tag, publishes it as a GitHub Release with `latest.json` (`versionCode`, `versionName`, `sha256`, `url`); an in-app update check (release builds only, when the app comes to the front; only accepts an APK from your release URL with a matching SHA-256; installs through `PackageInstaller`).
+- Privacy screen: what Local mode stores (only the phone and your backup files) and what Account mode sends.
+
+**Done when**: a signed APK installs from the release page, and a newer build offers itself and installs.
+
+---
+
+## 7. Risks and how the plan handles them
+
+| Risk | Handling |
+|---|---|
+| Glass costs too much on low-end phones | The library falls back to tint-only below Android 12. Glass stays on a few floating controls, never on list rows. A frame-time check on a low-end device is part of the Phase 1 device walk. |
+| Hand-written SQL bugs | Every statement runs in `:core` tests against real SQLite, with migrations tested from every old version. |
+| Backups that silently miss data | Round-trip tests, a format version, an all-or-nothing restore, and a preview before restore. The poster checksum catches truncated files. |
+| A TMDB key exposed in the APK | Open question 2. The key can always be overridden in Settings, and it is never in git. |
+| Account-mode cache drifting from the server | The cache is overwritten from every server response; there are no offline writes in v1. |
+| A big library (thousands of items) | Lazy grids with keys, paged SQL, posters decoded at display size. A 5,000-item fixture is part of the Phase 2 and Phase 5 tests. |
