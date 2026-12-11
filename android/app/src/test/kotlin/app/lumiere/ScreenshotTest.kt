@@ -12,15 +12,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
@@ -53,8 +59,59 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class ScreenshotTest {
-    @get:Rule
+    @get:Rule(order = 0)
+    val web = FakeCatalogue()
+
+    @get:Rule(order = 1)
     val ui = createComposeRule()
+
+    private fun browsing(theme: ThemeMode) = testGraph(AppMode.Local, theme, web = web.base, key = "k")
+
+    @Test
+    fun discoverDark() = discover("discover-dark", ThemeMode.Dark)
+
+    @Test
+    fun discoverLight() = discover("discover-light", ThemeMode.Light)
+
+    @Test
+    fun discoverNoKeyDark() {
+        open(testGraph(AppMode.Local), "Discover")
+        ui.waitForText("Nothing to browse yet")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("discover-no-key-dark")
+    }
+
+    @Test
+    fun catalogueSheetDark() {
+        open(browsing(ThemeMode.Dark), "Discover")
+        ui.waitForDescription("Heat, 1995")
+        ui.onAllNodes(hasContentDescription("Heat, 1995")).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+        ui.waitForText("Directed by Michael Mann")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("catalogue-sheet-dark", ui.onNode(hasTestTag("catalogue-sheet")))
+    }
+
+    @Test
+    fun searchWhileAddingLight() {
+        open(browsing(ThemeMode.Light), "Library")
+        press("Add")
+        val field = hasText("Title") and hasSetTextAction()
+        ui.waitUntil(10_000) { ui.onAllNodes(field).fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(field).performTextInput("hea")
+        ui.waitForText("Heat · 1995")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("sheet-search-light", ui.onNode(hasTestTag("sheet")))
+    }
+
+    private fun discover(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        open(browsing(theme), "Discover")
+        ui.waitForDescription("Heat, 1995")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
 
     @Test
     fun welcomeLight() = app("welcome-light", testGraph(theme = ThemeMode.Light))
