@@ -3,7 +3,6 @@ package app.lumiere.ui.common
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -42,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,11 +79,7 @@ fun PosterCard(
         // Room below the year, so the ripple's rounded corner never clips it.
         Column(Modifier.clearAndSetSemantics {}.padding(bottom = 6.dp)) {
             val frame = Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(PosterShape)
-            if (poster != null) {
-                Image(poster, null, frame, contentScale = ContentScale.Crop)
-            } else {
-                PosterArt(title, frame)
-            }
+            Artwork(title, poster, frame, named = true)
             Row(Modifier.padding(top = 10.dp, start = 6.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     title,

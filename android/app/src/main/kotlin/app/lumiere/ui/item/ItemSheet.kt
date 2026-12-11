@@ -58,16 +58,19 @@ import app.lumiere.core.library.ItemForm
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.library.yearTyped
+import app.lumiere.core.media.Catalogue
+import app.lumiere.core.media.draft
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.Field
+import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.Panel
-import app.lumiere.ui.common.PosterArt
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -81,6 +84,7 @@ import kotlinx.coroutines.launch
 fun ItemSheet(
     editing: Editing,
     library: Library,
+    catalogue: Catalogue,
     writes: CoroutineScope,
     onSaved: (Item) -> Unit,
     onDelete: (String) -> Unit,
@@ -95,18 +99,23 @@ fun ItemSheet(
     var busy by remember(editing) { mutableStateOf(false) }
     val screen = rememberCoroutineScope()
 
+    var poster by remember(editing) { mutableStateOf<String?>(null) }
+
     // A saved title is read once; after process death the typed form comes back instead.
     LaunchedEffect(editing) {
-        if (id != null && form == null) {
+        if (id != null) {
             val item = library.item(id)
-            if (item == null) onClose() else form = ItemForm.of(item.draft)
+            poster = item?.poster
+            if (form == null) {
+                if (item == null) onClose() else form = ItemForm.of(item.draft)
+            }
         }
     }
 
-    fun save(filled: ItemForm) {
+    fun save(write: suspend () -> SaveResult) {
         busy = true
         screen.launch {
-            val result = writes.async { if (id == null) library.add(filled.draft()) else library.revise(id, filled) }.await()
+            val result = writes.async { write() }.await()
             busy = false
             when (result) {
                 is SaveResult.Saved -> onSaved(result.item)
@@ -159,24 +168,39 @@ fun ItemSheet(
                 }
                 form?.let { current ->
                     if (id != null) {
-                        PosterArt(
+                        Artwork(
                             art,
+                            rememberPicture(poster),
                             Modifier.align(Alignment.CenterHorizontally).size(112.dp, 162.dp).clip(MaterialTheme.shapes.medium),
-                            named = false,
                         )
                     }
-                    Fields(current, new = id == null, problems) {
+                    Fields(
+                        current,
+                        new = id == null,
+                        problems,
+                        suggestions = {
+                            if (id == null) {
+                                Suggestions(catalogue, current.mediaType, current.title) { picked ->
+                                    save { library.add(picked.draft(current.status)) }
+                                }
+                            }
+                        },
+                    ) {
                         form = it
                         problems = emptyMap()
                         refusal = null
                     }
                     refusal?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                     if (id == null) {
-                        PrimaryButton(onClick = { save(current) }, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
+                        PrimaryButton(
+                            onClick = { save { library.add(current.draft()) } },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !busy,
+                        ) {
                             Text("Save title")
                         }
                     } else {
-                        SaveOrDelete(enabled = !busy, onDelete = { onDelete(id) }, onSave = { save(current) })
+                        SaveOrDelete(enabled = !busy, onDelete = { onDelete(id) }, onSave = { save { library.revise(id, current) } })
                     }
                 }
             }
@@ -222,6 +246,7 @@ private fun Fields(
     form: ItemForm,
     new: Boolean,
     problems: Map<Field, String>,
+    suggestions: @Composable () -> Unit,
     onChange: (ItemForm) -> Unit,
 ) {
     val series = form.mediaType != MediaType.MOVIE
@@ -230,6 +255,7 @@ private fun Fields(
             onChange(form.copy(title = it))
         }
     }
+    suggestions()
     // A saved title keeps its kind, as on the server.
     if (new) Segments(MediaType.entries, form.mediaType, { it.label }, { onChange(form.copy(mediaType = it)) })
     Segments(Status.entries, form.status, { it.label }, { onChange(form.copy(status = it)) })

@@ -49,13 +49,14 @@ import app.lumiere.core.library.homeFeed
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
+import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
-import app.lumiere.ui.common.PosterArt
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 
 /** What can be done from Home. */
@@ -195,7 +196,11 @@ private fun HeroCard(
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PosterArt(item.title, Modifier.fillMaxWidth().aspectRatio(0.94f).clip(RoundedCornerShape(30.dp)), named = false)
+        Artwork(
+            item.title,
+            rememberPicture(item.poster),
+            Modifier.fillMaxWidth().aspectRatio(0.94f).clip(RoundedCornerShape(30.dp)),
+        )
         Text(
             item.title,
             style = MaterialTheme.typography.titleLarge,

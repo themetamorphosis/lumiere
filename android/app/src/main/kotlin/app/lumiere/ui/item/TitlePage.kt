@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,18 +41,22 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lumiere.R
 import app.lumiere.core.library.Library
+import app.lumiere.core.media.Catalogue
+import app.lumiere.core.media.Fetched
+import app.lumiere.core.media.TitleDetails
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
+import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalScene
 import app.lumiere.ui.common.Panel
-import app.lumiere.ui.common.PosterArt
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.glass
+import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -72,6 +77,7 @@ class TitleActions(
 fun TitlePage(
     id: String,
     library: Library,
+    catalogue: Catalogue,
     actions: TitleActions,
 ) {
     val revision by library.changes.collectAsStateWithLifecycle()
@@ -81,8 +87,14 @@ fun TitlePage(
         if (found == null) actions.close() else item = found
     }
     BackHandler(onBack = actions.close)
+    // Only a TMDB title has a page in the catalogue; offline, it is the one read last time.
+    val details by produceState<TitleDetails?>(null, item?.draft?.tmdbId) {
+        val known = item ?: return@produceState
+        val tmdbId = known.draft.tmdbId ?: return@produceState
+        value = (catalogue.details(tmdbId, known.mediaType) as? Fetched.Ok)?.value?.value
+    }
     Scene(item?.title, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        item?.let { Details(it, actions) }
+        item?.let { Details(it, details, actions) }
     }
 }
 
@@ -96,6 +108,7 @@ private fun MediaType.one(): String =
 @Composable
 private fun Details(
     item: Item,
+    details: TitleDetails?,
     actions: TitleActions,
 ) {
     val k = MaterialTheme.lumiere
@@ -104,7 +117,11 @@ private fun Details(
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().testTag("title-page").verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().height(470.dp)) {
-                PosterArt(item.title, Modifier.fillMaxSize().layerBackdrop(artwork).fadingOut(), named = false)
+                Artwork(
+                    item.title,
+                    rememberPicture(item.poster ?: item.backdrop),
+                    Modifier.fillMaxSize().layerBackdrop(artwork).fadingOut(),
+                )
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -154,6 +171,7 @@ private fun Details(
                         }
                     }
                 }
+                details?.let { AboutTitle(it) }
                 if (item.status != Status.WATCHED) {
                     PrimaryButton(onClick = { actions.status(Status.WATCHED) }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         Text("Mark as watched")

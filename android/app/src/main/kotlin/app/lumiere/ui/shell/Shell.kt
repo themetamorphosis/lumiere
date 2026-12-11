@@ -238,6 +238,7 @@ fun Shell(
             TitlePage(
                 open,
                 graph.library,
+                graph.catalogue,
                 TitleActions(
                     edit = { editing = Editing(it.id, it.mediaType, it.status) },
                     favorite = { graph.scope.launch { graph.library.toggleFavorite(open) } },
@@ -259,6 +260,7 @@ fun Shell(
         ItemSheet(
             sheet,
             graph.library,
+            graph.catalogue,
             graph.scope,
             onSaved = {
                 editing = null

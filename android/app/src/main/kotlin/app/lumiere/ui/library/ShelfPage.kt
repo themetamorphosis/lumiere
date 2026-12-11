@@ -65,18 +65,19 @@ import app.lumiere.core.library.Sort
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
-import app.lumiere.ui.common.PosterArt
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.glass
+import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
 
@@ -305,7 +306,13 @@ private fun Tile(
     actions: ShelfActions,
 ) {
     Column {
-        PosterCard(item.title, item.year, onClick = { actions.open(item) }, favorite = item.favorite)
+        PosterCard(
+            item.title,
+            item.year,
+            onClick = { actions.open(item) },
+            favorite = item.favorite,
+            poster = rememberPicture(item.poster),
+        )
         if (item.status == Status.WISHLIST) {
             OutlinedButton(
                 onClick = { actions.startWatching(item) },
@@ -331,7 +338,7 @@ private fun Line(
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PosterArt(item.title, Modifier.width(48.dp).height(68.dp).clip(MaterialTheme.shapes.extraSmall), named = false)
+        Artwork(item.title, rememberPicture(item.poster), Modifier.width(48.dp).height(68.dp).clip(MaterialTheme.shapes.extraSmall))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val about =
