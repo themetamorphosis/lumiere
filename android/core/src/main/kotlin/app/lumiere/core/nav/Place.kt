@@ -16,10 +16,10 @@ enum class Place(
 
     companion object {
         /**
-         * The phone's bar (the tablet's rail): five places. Social needs a server, so on the
-         * phone alone the wishlist takes its seat.
+         * The phone's bar (the tablet's rail): four places. Social needs a server, so on the
+         * phone alone the wishlist takes its seat. More has a button of its own on Home.
          */
-        fun bar(mode: AppMode): List<Place> = listOf(Home, Library, Discover, if (mode == AppMode.Account) Social else Wishlist, More)
+        fun bar(mode: AppMode): List<Place> = listOf(Home, Library, Discover, if (mode == AppMode.Account) Social else Wishlist)
 
         /** The places listed under More because the bar has no room for them. */
         fun underMore(mode: AppMode): List<Place> = listOf(Wishlist) - bar(mode).toSet()

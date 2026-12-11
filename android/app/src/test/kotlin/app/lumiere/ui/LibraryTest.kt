@@ -7,7 +7,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,11 +18,13 @@ import app.lumiere.AppGraph
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
+import app.lumiere.goTo
 import app.lumiere.movie
 import app.lumiere.navTab
 import app.lumiere.seed
 import app.lumiere.testGraph
 import app.lumiere.waitForDescription
+import app.lumiere.waitForHome
 import app.lumiere.waitForNoDescription
 import app.lumiere.waitForNoText
 import app.lumiere.waitForText
@@ -48,8 +49,8 @@ class LibraryTest {
         tab: String = "Library",
     ) {
         ui.setContent { LumiereApp(graph) }
-        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab(tab)).performClick()
+        ui.waitForHome()
+        ui.goTo(tab)
     }
 
     private fun tap(text: String) = ui.onNodeWithText(text).performClick()
@@ -57,6 +58,7 @@ class LibraryTest {
     private fun press(description: String) = ui.onNodeWithContentDescription(description).performClick()
 
     private fun search(words: String) {
+        if (ui.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty()) press("Search")
         ui.onNode(hasSetTextAction()).performTextClearance()
         ui.onNode(hasSetTextAction()).performTextInput(words)
     }
@@ -120,6 +122,20 @@ class LibraryTest {
         hides("Heat, 1995")
         press("Clear search")
         shows("Heat, 1995")
+    }
+
+    @Test
+    fun theSearchFieldOpensOnItsButtonAndClosingItForgetsTheWords() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Heat", 1995), movie("Ronin", 1998))
+        show(graph)
+        shows("Heat, 1995", "Ronin, 1998")
+        ui.onNode(hasSetTextAction()).assertDoesNotExist()
+        search("heat")
+        hides("Ronin, 1998")
+        press("Search")
+        shows("Ronin, 1998")
+        ui.onNode(hasSetTextAction()).assertDoesNotExist()
     }
 
     @Test

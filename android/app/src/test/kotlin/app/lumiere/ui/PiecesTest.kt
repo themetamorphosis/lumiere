@@ -10,23 +10,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
-import app.lumiere.core.model.Status
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.OfflineBanner
+import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.StatusChip
+import app.lumiere.ui.common.Segments
 import app.lumiere.ui.theme.LumiereTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -50,31 +51,46 @@ class PiecesTest {
         ui.setContent {
             LumiereTheme(ThemeMode.Dark) {
                 Column {
-                    PosterCard(
-                        "Dune: Part Two",
-                        2024,
-                        onClick = { opened++ },
-                        modifier = Modifier.width(120.dp),
-                        status = Status.WATCHED,
-                        favorite = true,
-                    )
+                    PosterCard("Dune: Part Two", 2024, onClick = { opened++ }, modifier = Modifier.width(120.dp), favorite = true)
                     PosterCard("Arrival", null, onClick = {}, modifier = Modifier.width(120.dp), poster = poster)
                 }
             }
         }
-        ui.onNodeWithContentDescription("Dune: Part Two, 2024, Watched, favourite").performClick()
+        ui.onNodeWithContentDescription("Dune: Part Two, 2024, favourite").performClick()
         assertEquals(1, opened)
         ui.onNodeWithContentDescription("Arrival").assertIsDisplayed()
     }
 
     @Test
-    fun emptyStatesStatusesChipsAndTheOfflineBanner() {
+    fun segmentsKeepOneChoiceAndGlassButtonsAreNamed() {
+        var chosen by mutableStateOf("Films")
+        var pressed = 0
+        ui.setContent {
+            LumiereTheme(ThemeMode.Dark) {
+                Column {
+                    Segments(listOf("Films", "Series"), chosen, { it }, { chosen = it })
+                    GlassButton(R.drawable.ic_add, "Add", { pressed++ })
+                    GlassButton(R.drawable.ic_search, "Search", { pressed++ }, solid = true)
+                    PageTitle("Library", onBack = { pressed++ }, lead = "Your")
+                }
+            }
+        }
+        ui.onNodeWithText("Films").assertIsSelected()
+        ui.onNodeWithText("Series").performClick()
+        ui.onNodeWithText("Series").assertIsSelected()
+        ui.onNodeWithText("Films").assertIsNotSelected()
+        listOf("Add", "Search", "Back").forEach { ui.onNodeWithContentDescription(it).performClick() }
+        assertEquals(3, pressed)
+        ui.onNodeWithText("Your").assertIsDisplayed()
+    }
+
+    @Test
+    fun emptyStatesChipsAndTheOfflineBanner() {
         var acted = 0
         var picked by mutableStateOf(false)
         ui.setContent {
             LumiereTheme(ThemeMode.Light) {
                 Column {
-                    Status.entries.forEach { StatusChip(it) }
                     PillChip("Favourites", picked, onClick = { picked = true })
                     OfflineBanner()
                     EmptyState(R.drawable.ic_movie, "Nothing here yet", "Add a title to start.") {
@@ -87,7 +103,6 @@ class PiecesTest {
         ui.onNodeWithText("Add a title").performClick()
         assertEquals(1, acted)
         ui.onNodeWithText("No wishlist").assertExists()
-        listOf("Watched", "Watching", "Wishlist").forEach { ui.onNodeWithText(it).assertIsDisplayed() }
         ui.onNodeWithText("Favourites").performClick()
         ui.onNodeWithText("Favourites").assertIsSelected()
         ui.onNodeWithText("You're offline").assertIsDisplayed()
@@ -95,14 +110,15 @@ class PiecesTest {
     }
 
     @Test
-    fun aLongTitleOnANarrowCardStaysClearOfTheFilmMark() {
+    fun aLongTitleStaysInsideANarrowPoster() {
         val long = "Everything Everywhere All at Once"
         ui.setContent {
             LumiereTheme(ThemeMode.Dark) { PosterCard(long, 2022, onClick = {}, modifier = Modifier.width(104.dp)) }
         }
-        val mark = ui.onNodeWithTag("film-mark", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        // The first is the one on the card; the second is the caption under it.
-        val onCard = ui.onAllNodesWithText(long, useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
-        assertTrue("mark ends at ${mark.bottom}, title starts at ${onCard.top}", mark.bottom <= onCard.top)
+        val card = ui.onNodeWithContentDescription("$long, 2022").fetchSemanticsNode().boundsInRoot
+        // The first is the one lettered on the artwork; the second is the caption under it.
+        val lettered = ui.onAllNodesWithText(long.uppercase(), useUnmergedTree = true)[0].fetchSemanticsNode().boundsInRoot
+        assertTrue("$lettered is outside $card", lettered.left >= card.left && lettered.right <= card.right)
+        assertTrue("$lettered starts above $card", lettered.top >= card.top)
     }
 }

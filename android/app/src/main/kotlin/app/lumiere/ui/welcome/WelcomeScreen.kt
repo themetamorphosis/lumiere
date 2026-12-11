@@ -1,22 +1,22 @@
 package app.lumiere.ui.welcome
 
-import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,68 +26,81 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import app.lumiere.R
-import app.lumiere.core.auth.BeamMood
 import app.lumiere.core.settings.AppMode
-import app.lumiere.ui.common.SHEET_SHAPE
-import app.lumiere.ui.common.Stage
-import app.lumiere.ui.common.rememberReducedMotion
-import app.lumiere.ui.theme.StageNight
+import app.lumiere.ui.common.liquidGlass
 import app.lumiere.ui.theme.WordmarkStyle
 import app.lumiere.ui.theme.lumiere
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+
+// The night around the photograph, the same in either scheme.
+private val Night = Color(0xFF0E1114)
 
 /**
- * First launch: the projector stage with the name over it, and a sheet with
- * the two ways to use the app. Using it on this phone is the main choice;
- * signing in waits for accounts (Phase 6), so for now it says so.
+ * First launch: a cinema marquee in the rain, filling the screen, and a pane of
+ * glass over its foot with the name and the two ways to use the app. Using it
+ * on this phone is the main choice; signing in waits for accounts (Phase 6), so
+ * for now it says so.
  */
 @Composable
 fun WelcomeScreen(onChoose: (AppMode) -> Unit) {
     val k = MaterialTheme.lumiere
     var explain by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize().background(StageNight)) {
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            Stage(BeamMood.Idle, still = rememberReducedMotion(), modifier = Modifier.fillMaxSize())
-            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 28.dp, vertical = 24.dp)) {
-                Text("Lumière", style = WordmarkStyle, color = k.onHero, modifier = Modifier.semantics { heading() })
-                Text(
-                    "Every film, series and anime you love, in one place.",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = k.onHeroMuted,
-                    modifier = Modifier.widthIn(max = 320.dp).padding(top = 4.dp),
-                )
-            }
+    val photo = rememberLayerBackdrop()
+    Box(Modifier.fillMaxSize().background(Night)) {
+        Box(Modifier.fillMaxSize().layerBackdrop(photo)) {
+            Image(painterResource(R.drawable.welcome_marquee), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Brush.verticalGradient(0f to Night.copy(alpha = 0.3f), 0.4f to Color.Transparent, 1f to Night)),
+            )
         }
-        Box(
-            Modifier.fillMaxWidth().clip(SHEET_SHAPE).background(MaterialTheme.colorScheme.surface),
-            contentAlignment = Alignment.TopCenter,
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(16.dp)
+                .widthIn(max = 480.dp)
+                .fillMaxWidth()
+                .liquidGlass(photo, RoundedCornerShape(44.dp), k.artGlass, k.glassLine, lens = 28.dp, blur = 16.dp)
+                .padding(start = 24.dp, end = 24.dp, top = 34.dp, bottom = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier.widthIn(max = 560.dp).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("How do you want to start?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
-                Choice(
-                    R.drawable.ic_smartphone,
-                    "Use on this phone",
-                    "No account. Your library stays on this device.",
-                    accent = true,
-                ) { onChoose(AppMode.Local) }
-                Choice(R.drawable.ic_login, "Sign in", "Use your Lumière account from the web.", accent = false) { explain = true }
-                Text(
-                    "You can change this later in More.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
-            }
+            Text("LUMIÈRE", style = WordmarkStyle, color = k.onArt, modifier = Modifier.semantics { heading() })
+            Text(
+                "FILMS · SERIES · ANIME",
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 0.4.em,
+                color = k.onArt.copy(alpha = 0.82f),
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Spacer(Modifier.height(34.dp))
+            Button(
+                onClick = { onChoose(AppMode.Local) },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = k.onArt, contentColor = Night),
+            ) { Text("Use on this phone") }
+            Button(
+                onClick = { explain = true },
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = k.onArt.copy(alpha = 0.12f), contentColor = k.onArt),
+            ) { Text("Sign in") }
+            Text(
+                "No account needed to start.",
+                style = MaterialTheme.typography.bodySmall,
+                color = k.onArt.copy(alpha = 0.82f),
+                modifier = Modifier.padding(top = 14.dp),
+            )
         }
     }
     if (explain) {
@@ -104,41 +117,5 @@ fun WelcomeScreen(onChoose: (AppMode) -> Unit) {
             },
             dismissButton = { TextButton(onClick = { explain = false }) { Text("Not now") } },
         )
-    }
-}
-
-/** One way to start, as a card: amber for the main one, a quiet card for the other. */
-@Composable
-private fun Choice(
-    @DrawableRes icon: Int,
-    title: String,
-    line: String,
-    accent: Boolean,
-    onClick: () -> Unit,
-) {
-    val k = MaterialTheme.lumiere
-    val c = MaterialTheme.colorScheme
-    val ink = if (accent) k.onAccent else c.onSurface
-    val muted = if (accent) k.onAccent.copy(alpha = 0.74f) else c.onSurfaceVariant
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = if (accent) k.accent else c.surfaceContainerLowest,
-        contentColor = ink,
-    ) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(44.dp).background(if (accent) k.onAccent.copy(alpha = 0.12f) else k.track, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(icon), null, Modifier.size(22.dp), tint = ink)
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(line, style = MaterialTheme.typography.bodyMedium, color = muted)
-            }
-            Icon(painterResource(R.drawable.ic_chevron_right), null, tint = muted)
-        }
     }
 }

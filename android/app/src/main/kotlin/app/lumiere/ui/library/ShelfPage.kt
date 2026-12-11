@@ -1,6 +1,7 @@
 package app.lumiere.ui.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -26,19 +26,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -50,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lumiere.R
-import app.lumiere.core.art.titleHue
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.Shelf
 import app.lumiere.core.library.ShelfView
@@ -73,12 +66,17 @@ import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
+import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
+import app.lumiere.ui.common.PosterArt
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.shell.PageTitle
+import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.glass
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
 
@@ -107,32 +105,45 @@ fun ShelfPage(
     val revision by library.changes.collectAsStateWithLifecycle()
     val read by produceState<Shelf?>(null, library, v.query, v.limit, revision) { value = library.shelf(v.query, v.limit) }
     val scroll = rememberLazyGridState()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    // Words being searched for always have their field on screen.
+    val field = searching || v.search.isNotEmpty()
     val padding =
         PaddingValues(
-            start = 20.dp,
-            end = 20.dp,
-            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 16.dp,
-            // Room for the Add button, so the last row can scroll clear of it.
-            bottom = LocalBarSpace.current + 96.dp,
+            start = 24.dp,
+            end = 24.dp,
+            top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
+            bottom = LocalBarSpace.current + 24.dp,
         )
-    Box(Modifier.fillMaxSize()) {
+    val header: @Composable () -> Unit = {
+        PageTitle(title, onBack, lead = "Your") {
+            GlassButton(R.drawable.ic_search, "Search", {
+                searching = !field
+                if (field) view.value = view.value.copy(search = "")
+            })
+            GlassButton(R.drawable.ic_add, "Add", { actions.add(view.value) }, solid = true)
+        }
+    }
+    Scene(null, Modifier.fillMaxSize()) {
         val shelf = read
         if (shelf == null) {
             // Drawn only until the first read, so a restored scroll position finds its rows.
-            Loading(title, padding, onBack)
+            Loading(padding, header)
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (v.grid) 104.dp else 320.dp),
+                columns = GridCells.Adaptive(if (v.grid) 150.dp else 320.dp),
                 modifier = Modifier.fillMaxSize().testTag("shelf"),
                 state = scroll,
                 contentPadding = padding,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                wide("title") { PageTitle(title, onBack) }
+                wide("title") { header() }
                 if (!online()) wide("offline") { OfflineBanner() }
-                wide("types") { Types(view) }
-                wide("search") { Search(view) }
+                if (field) wide("search") { Search(view) }
+                wide("types") {
+                    Segments(MediaType.entries, v.mediaType, { it.label }, { view.value = view.value.copy(mediaType = it) })
+                }
                 wide("controls") { Controls(view, shelf) }
                 if (shelf.total == 0) {
                     wide("empty") { EmptyShelf(v) { actions.add(v) } }
@@ -151,20 +162,6 @@ fun ShelfPage(
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            text = { Text("Add") },
-            icon = { Icon(painterResource(R.drawable.ic_add), null) },
-            onClick = { actions.add(view.value) },
-            containerColor = MaterialTheme.lumiere.accent,
-            contentColor = MaterialTheme.lumiere.onAccent,
-            modifier =
-                Modifier
-                    .align(Alignment.BottomEnd)
-                    .navigationBarsPadding()
-                    .padding(end = 20.dp, bottom = LocalBarSpace.current + 8.dp)
-                    // Material hides the button's text from screen readers, so it is named here.
-                    .semantics { contentDescription = "Add" },
-        )
     }
 }
 
@@ -177,29 +174,15 @@ private fun LazyGridScope.wide(
 /** Never a blank screen: the title and the shapes of posters while the shelf is read. */
 @Composable
 private fun Loading(
-    title: String,
     padding: PaddingValues,
-    onBack: (() -> Unit)?,
+    header: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageTitle(title, onBack)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            repeat(3) {
-                Box(Modifier.weight(1f).aspectRatio(2f / 3f).background(MaterialTheme.lumiere.track, PosterShape))
+    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        header()
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            repeat(2) {
+                Box(Modifier.weight(1f).aspectRatio(2f / 3f).background(MaterialTheme.lumiere.glass, PosterShape))
             }
-        }
-    }
-}
-
-@Composable
-private fun Types(view: MutableState<ShelfView>) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        MediaType.entries.forEachIndexed { i, type ->
-            SegmentedButton(
-                selected = type == view.value.mediaType,
-                onClick = { view.value = view.value.copy(mediaType = type) },
-                shape = SegmentedButtonDefaults.itemShape(i, MediaType.entries.size),
-            ) { Text(type.label) }
         }
     }
 }
@@ -207,11 +190,10 @@ private fun Types(view: MutableState<ShelfView>) {
 @Composable
 private fun Search(view: MutableState<ShelfView>) {
     val words = view.value.search
-    val track = MaterialTheme.lumiere.track
     TextField(
         value = words,
         onValueChange = { view.value = view.value.copy(search = it) },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().glass(),
         singleLine = true,
         shape = CircleShape,
         placeholder = { Text("Search this shelf") },
@@ -225,8 +207,8 @@ private fun Search(view: MutableState<ShelfView>) {
         },
         colors =
             TextFieldDefaults.colors(
-                focusedContainerColor = track,
-                unfocusedContainerColor = track,
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent,
                 focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent,
             ),
@@ -255,9 +237,9 @@ private fun Controls(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (shelf.matching == 1) "1 title" else "${shelf.matching} titles",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    modifier = Modifier.weight(1f).padding(start = 6.dp),
                 )
                 Box {
                     IconButton(onClick = { sorting = true }) { Icon(painterResource(R.drawable.ic_sort), "Sort") }
@@ -325,15 +307,9 @@ private fun Tile(
     Column {
         PosterCard(item.title, item.year, onClick = { actions.open(item) }, favorite = item.favorite)
         if (item.status == Status.WISHLIST) {
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = { actions.startWatching(item) },
                 modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Start watching ${item.title}" },
-                // Quiet: amber is kept for the one main action, Add.
-                colors =
-                    ButtonDefaults.filledTonalButtonColors(
-                        containerColor = MaterialTheme.lumiere.track,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
                 contentPadding = PaddingValues(horizontal = 4.dp),
             ) { Text("Start watching", style = MaterialTheme.typography.labelMedium, maxLines = 1) }
         }
@@ -346,57 +322,43 @@ private fun Line(
     item: Item,
     actions: ShelfActions,
 ) {
-    val k = MaterialTheme.lumiere
-    Card(
-        onClick = { actions.open(item) },
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.lumiere.glass)
+            .clickable { actions.open(item) }
+            .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Thumb(item.title)
-            Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                val about =
-                    listOf(item.year?.toString().orEmpty(), item.draft.genres.joinToString(", "))
-                        .filter { it.isNotEmpty() }
-                        .joinToString(" · ")
-                if (about.isNotEmpty()) {
-                    Text(
-                        about,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (item.status == Status.WISHLIST) {
-                IconButton(onClick = { actions.startWatching(item) }) {
-                    Icon(painterResource(R.drawable.ic_play_arrow), "Start watching ${item.title}")
-                }
-            }
-            IconButton(onClick = { actions.favorite(item) }) {
-                if (item.favorite) {
-                    Icon(painterResource(R.drawable.ic_favorite_fill), "Remove ${item.title} from favourites", tint = k.accentInk)
-                } else {
-                    Icon(painterResource(R.drawable.ic_favorite), "Add ${item.title} to favourites")
-                }
+        PosterArt(item.title, Modifier.width(48.dp).height(68.dp).clip(MaterialTheme.shapes.extraSmall), named = false)
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val about =
+                listOf(item.year?.toString().orEmpty(), item.draft.genres.joinToString(", "))
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" · ")
+            if (about.isNotEmpty()) {
+                Text(
+                    about,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
-    }
-}
-
-// The list's cover: the title's own colour, until there are posters.
-@Composable
-private fun Thumb(title: String) {
-    Box(
-        Modifier
-            .width(44.dp)
-            .height(64.dp)
-            .clip(MaterialTheme.shapes.extraSmall)
-            .background(Color.hsl(titleHue(title), 0.42f, 0.28f)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(painterResource(R.drawable.ic_movie), null, Modifier.size(20.dp), tint = MaterialTheme.lumiere.onHero.copy(alpha = 0.5f))
+        if (item.status == Status.WISHLIST) {
+            IconButton(onClick = { actions.startWatching(item) }) {
+                Icon(painterResource(R.drawable.ic_play_arrow), "Start watching ${item.title}")
+            }
+        }
+        IconButton(onClick = { actions.favorite(item) }) {
+            if (item.favorite) {
+                Icon(painterResource(R.drawable.ic_favorite_fill), "Remove ${item.title} from favourites")
+            } else {
+                Icon(painterResource(R.drawable.ic_favorite), "Add ${item.title} to favourites")
+            }
+        }
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,11 +25,13 @@ import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
+import app.lumiere.goTo
 import app.lumiere.movie
 import app.lumiere.navTab
 import app.lumiere.seed
 import app.lumiere.testGraph
 import app.lumiere.waitForDescription
+import app.lumiere.waitForHome
 import app.lumiere.waitForNoDescription
 import app.lumiere.waitForText
 import kotlinx.coroutines.runBlocking
@@ -54,8 +55,8 @@ class ItemSheetTest {
         tab: String = "Library",
     ) {
         ui.setContent { LumiereApp(graph) }
-        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab(tab)).performClick()
+        ui.waitForHome()
+        ui.goTo(tab)
     }
 
     private val sheet = hasAnyAncestor(hasTestTag("sheet"))
@@ -82,9 +83,12 @@ class ItemSheetTest {
         waitForSheet("New title")
     }
 
+    /** Opens a card's page, then its editor. */
     private fun open(card: String) {
         ui.waitForDescription(card)
         ui.onNodeWithContentDescription(card).performClick()
+        ui.waitForDescription("Edit")
+        ui.onNodeWithContentDescription("Edit").performClick()
         waitForSheet("Edit title")
     }
 
@@ -192,7 +196,8 @@ class ItemSheetTest {
         type("Genres", "Drama, Mystery")
         type("Cover address", "https://x/p.jpg")
         type("Notes", "Season 2")
-        tap("Favourite")
+        inSheet(hasContentDescription("Favourite")).performScrollTo().performClick()
+        inSheet(hasContentDescription("Favourite")).assertIsSelected()
         tap("Save changes")
         waitForNoSheet()
         val edited = runBlocking { graph.library.item(saved.id)!! }

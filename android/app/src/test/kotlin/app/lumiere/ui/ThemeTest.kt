@@ -3,13 +3,14 @@ package app.lumiere.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.text.font.FontFamily
 import app.lumiere.core.settings.ThemeMode
-import app.lumiere.ui.theme.Geist
 import app.lumiere.ui.theme.LumiereColors
 import app.lumiere.ui.theme.LumiereTheme
+import app.lumiere.ui.theme.Manrope
 import app.lumiere.ui.theme.lumiere
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,10 +35,10 @@ class ThemeTest {
     }
 
     @Test
-    fun midnightAndWarmPaperAndSystemFollowsALightPhone() {
+    fun slateAndMistAndSystemFollowsALightPhone() {
         val seen = pages()
-        assertEquals(Color(0xFF0B0B0F), seen[ThemeMode.Dark])
-        assertEquals(Color(0xFFF5F2EC), seen[ThemeMode.Light])
+        assertEquals(Color(0xFF1A2025), seen[ThemeMode.Dark])
+        assertEquals(Color(0xFFE9EEF0), seen[ThemeMode.Light])
         assertEquals(seen[ThemeMode.Light], seen[ThemeMode.System])
     }
 
@@ -49,9 +50,10 @@ class ThemeTest {
     }
 
     @Test
-    fun amberOnlyEverCarriesDarkTextAndEveryPairingReads() {
+    fun everyPairingReadsOnPageCardAndGlass() {
         val extras = mutableListOf<LumiereColors>()
         val pairs = mutableListOf<Triple<String, Color, Color>>()
+        val glass = mutableListOf<Triple<String, Color, Color>>()
         var family: FontFamily? = null
         ui.setContent {
             listOf(ThemeMode.Light, ThemeMode.Dark).forEach { m ->
@@ -63,6 +65,9 @@ class ThemeTest {
                     pairs += Triple("$m page muted", c.surface, c.onSurfaceVariant)
                     pairs += Triple("$m card muted", c.surfaceContainerLowest, c.onSurfaceVariant)
                     pairs += Triple("$m container", c.primaryContainer, c.onPrimaryContainer)
+                    val pane = MaterialTheme.lumiere.glass.compositeOver(c.surface)
+                    glass += Triple("$m glass", pane, c.onSurface)
+                    glass += Triple("$m glass muted", pane, c.onSurfaceVariant)
                     family = MaterialTheme.typography.displayLarge.fontFamily
                 }
             }
@@ -71,13 +76,12 @@ class ThemeTest {
         // WCAG AA for text.
         pairs.forEach { (name, a, b) -> assertTrue(name, contrast(a, b) >= 4.5) }
         extras.forEach { k ->
-            assertTrue(contrast(k.accent, k.onAccent) >= 4.5)
-            assertTrue(contrast(k.hero, k.onHero) >= 4.5)
-            assertTrue(contrast(k.hero, k.onHeroMuted) >= 4.5)
-            // Amber as an icon or a large figure on the page: 3:1 for non-text and large text.
-            assertTrue(contrast(k.accentInk, k.page) >= 3.0)
+            assertTrue(contrast(k.paper, k.onPaper) >= 4.5)
+            assertTrue(contrast(k.paper, k.onPaperMuted) >= 4.5)
         }
-        assertEquals(Geist, family)
+        // Text on clear glass, as it looks over the plain page.
+        glass.forEach { (name, a, b) -> assertTrue(name, contrast(a, b) >= 4.5) }
+        assertEquals(Manrope, family)
     }
 
     private fun contrast(

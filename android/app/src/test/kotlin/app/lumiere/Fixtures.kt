@@ -3,12 +3,15 @@ package app.lumiere
 import android.content.Context
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.model.Item
@@ -37,12 +40,20 @@ fun testGraph(
     return graph
 }
 
-/** A place in the bottom pill bar or the tablet rail: the chosen one shows its name, the others only describe it. */
+/** A place in the bottom tab bar or the tablet rail. */
 fun navTab(name: String) = (hasText(name) or hasContentDescription(name)) and isSelectable()
 
 /** A place in the bar or rail that is the chosen one. */
 fun chosenTab(name: String) =
     navTab(name) and SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Selected, true)
+
+/** Waits for Home: the app has read its settings and is showing its first page. */
+fun ComposeContentTestRule.waitForHome() = waitUntil(10_000) { onAllNodes(hasTestTag("home")).fetchSemanticsNodes().isNotEmpty() }
+
+/** Goes to a place from Home: in the bar or rail, or, for More, by its button on Home. */
+fun ComposeContentTestRule.goTo(place: String) {
+    if (place == "More") onNodeWithContentDescription("More").performClick() else onNode(navTab(place)).performClick()
+}
 
 /** Waits for text to appear: settings are read and written off the main thread. */
 fun ComposeContentTestRule.waitForText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }

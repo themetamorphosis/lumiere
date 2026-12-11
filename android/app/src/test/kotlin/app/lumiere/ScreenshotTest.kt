@@ -1,8 +1,6 @@
 package app.lumiere
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,23 +17,23 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
-import androidx.test.core.app.ApplicationProvider
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.LumiereApp
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.StatusChip
+import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.Segments
 import app.lumiere.ui.theme.LumiereTheme
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertTrue
@@ -66,19 +62,20 @@ class ScreenshotTest {
     @Test
     fun welcomeDark() = app("welcome-dark", testGraph())
 
-    /** With "Remove animations" on: the beam is up at once and nothing moves. */
     @Test
-    fun welcomeStill() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        app("welcome-still-dark", testGraph())
-    }
+    fun homeLight() = home("home-light", ThemeMode.Light)
 
     @Test
-    fun homeLight() = app("home-light", testGraph(AppMode.Local, ThemeMode.Light))
+    fun homeDark() = home("home-dark", ThemeMode.Dark)
 
     @Test
-    fun homeDark() = app("home-dark", testGraph(AppMode.Local))
+    fun homeEmptyDark() = app("home-empty-dark", testGraph(AppMode.Local))
+
+    @Test
+    fun titleLight() = title("title-light", ThemeMode.Light)
+
+    @Test
+    fun titleDark() = title("title-dark", ThemeMode.Dark)
 
     @Test
     fun moreLight() = app("more-light", testGraph(AppMode.Local, ThemeMode.Light), tab = "More")
@@ -121,10 +118,10 @@ class ScreenshotTest {
     fun newTitleDark() = sheet("sheet-new-dark", ThemeMode.Dark) { press("Add") }
 
     @Test
-    fun editTitleLight() = sheet("sheet-edit-light", ThemeMode.Light) { press("Dune: Part Two, 2024, favourite") }
+    fun editTitleLight() = sheet("sheet-edit-light", ThemeMode.Light) { edit() }
 
     @Test
-    fun editTitleDark() = sheet("sheet-edit-dark", ThemeMode.Dark) { press("Dune: Part Two, 2024, favourite") }
+    fun editTitleDark() = sheet("sheet-edit-dark", ThemeMode.Dark) { edit() }
 
     @Test
     fun piecesLight() = pieces("pieces-light", ThemeMode.Light)
@@ -139,11 +136,39 @@ class ScreenshotTest {
             movie("Spirited Away", 2001),
             movie("Heat", 1995).copy(genres = listOf("Crime", "Thriller")),
             movie("Everything Everywhere All at Once", 2022).copy(favorite = true),
-            movie("Dune: Part Two", 2024).copy(favorite = true, genres = listOf("Science Fiction"), notes = "IMAX"),
+            movie("Dune: Part Two", 2024).copy(favorite = true, genres = listOf("Science Fiction"), runtime = 166, notes = "IMAX"),
+            movie("Past Lives", 2023, Status.WATCHING),
+            movie("Dune", 2021, Status.WATCHING).copy(genres = listOf("Science Fiction"), runtime = 155),
             movie("Ronin", 1998, Status.WISHLIST),
             movie("Perfect Days", 2023, Status.WISHLIST),
         )
         return graph
+    }
+
+    private fun home(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        ui.setContent { LumiereApp(stocked(theme)) }
+        ui.waitForText("you left off")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun title(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        open(stocked(theme), "Library")
+        press("Dune: Part Two, 2024, favourite")
+        ui.waitForDescription("Edit")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun edit() {
+        press("Dune: Part Two, 2024, favourite")
+        press("Edit")
     }
 
     private fun press(description: String) {
@@ -158,7 +183,7 @@ class ScreenshotTest {
         then: () -> Unit = {},
     ) {
         open(stocked(theme), tab)
-        ui.waitForDescription(if (tab == "Library") "Arrival, 2016" else "Ronin, 1998")
+        ui.waitForDescription(if (tab == "Library") "Dune: Part Two, 2024, favourite" else "Ronin, 1998")
         then()
         ui.mainClock.advanceTimeBy(2_000)
         shoot(name)
@@ -184,8 +209,8 @@ class ScreenshotTest {
         tab: String,
     ) {
         ui.setContent { LumiereApp(graph) }
-        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab(tab)).performClick()
+        ui.waitForHome()
+        ui.goTo(tab)
     }
 
     private fun app(
@@ -195,12 +220,11 @@ class ScreenshotTest {
     ) {
         ui.setContent { LumiereApp(graph) }
         ui.waitUntil(10_000) {
-            ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() ||
+            ui.onAllNodes(hasTestTag("home")).fetchSemanticsNodes().isNotEmpty() ||
                 ui.onAllNodes(hasText("Use on this phone")).fetchSemanticsNodes().isNotEmpty()
         }
-        if (tab != null) ui.onNode(navTab(tab)).performClick()
+        if (tab != null) ui.goTo(tab)
         if (tab == "Library") ui.waitForText("No watched movies yet")
-        // Let the stage's light flicker on.
         ui.mainClock.advanceTimeBy(2_000)
         shoot(name)
     }
@@ -211,22 +235,22 @@ class ScreenshotTest {
     ) {
         ui.setContent {
             LumiereTheme(theme) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+                Scene(null, Modifier.fillMaxSize()) {
                     Column(
                         Modifier.statusBarsPadding().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Poster("Dune: Part Two", 2024, Status.WATCHED, true)
-                            Poster("Shōgun", 2024, Status.WATCHING, false)
-                            Poster("Frieren", 2023, Status.WISHLIST, false)
+                            Poster("Dune: Part Two", 2024, true)
+                            Poster("Shōgun", 2024, false)
+                            Poster("Frieren", 2023, false)
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Status.entries.forEach { StatusChip(it) }
-                        }
+                        Segments(Status.entries, Status.WATCHING, { it.label }, {})
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillChip("All", true) {}
                             PillChip("Favourites", false) {}
+                            GlassButton(R.drawable.ic_search, "Search", {})
+                            GlassButton(R.drawable.ic_add, "Add", {}, solid = true)
                         }
                         OfflineBanner()
                         EmptyState(R.drawable.ic_movie, "Nothing here yet", "Add a film, series or anime to start.") {
@@ -243,9 +267,8 @@ class ScreenshotTest {
     private fun Poster(
         title: String,
         year: Int,
-        status: Status,
         favorite: Boolean,
-    ) = PosterCard(title, year, onClick = {}, modifier = Modifier.width(110.dp), status = status, favorite = favorite)
+    ) = PosterCard(title, year, onClick = {}, modifier = Modifier.width(110.dp), favorite = favorite)
 
     private fun shoot(
         name: String,

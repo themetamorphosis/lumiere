@@ -3,7 +3,6 @@ package app.lumiere.ui.shell
 import androidx.annotation.DrawableRes
 import app.lumiere.R
 import app.lumiere.core.nav.Place
-import app.lumiere.core.settings.ThemeMode
 
 /** Each place's icon, outlined and filled (chosen). More has only the one. */
 private val PLACE_ICONS =
@@ -18,13 +17,3 @@ private val PLACE_ICONS =
 
 @DrawableRes
 fun Place.icon(selected: Boolean = false): Int = PLACE_ICONS.getValue(this).let { if (selected) it.second else it.first }
-
-private val THEME_ICONS =
-    mapOf(
-        ThemeMode.System to R.drawable.ic_brightness_auto,
-        ThemeMode.Light to R.drawable.ic_light_mode,
-        ThemeMode.Dark to R.drawable.ic_dark_mode,
-    )
-
-@DrawableRes
-fun ThemeMode.icon(): Int = THEME_ICONS.getValue(this)

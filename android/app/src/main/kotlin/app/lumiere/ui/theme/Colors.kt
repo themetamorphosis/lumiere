@@ -6,175 +6,132 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Midnight and amber. Posters are the colour; the chrome stays quiet so the
-// artwork carries each screen. Amber is the one accent, taken from the web's
-// --accent-amber: a fill under midnight text (the chosen tab, a chip, the main
-// action) or an icon, never small text on a light card. In the light scheme
-// M3's primary is ink, so stock buttons are ink pills with white text and amber
-// lives in the containers; in the dark scheme amber itself is primary.
+// Slate and glass. The artwork is the only colour: the chrome is cool slate,
+// off-white and clear glass, with no accent. The main action is a solid pale
+// pill on the dark page and an ink one on the light page.
 
-internal val Midnight = Color(0xFF0B0B0F)
-internal val Amber = Color(0xFFF0A500)
+internal val Slate = Color(0xFF1A2025)
+internal val Mist = Color(0xFFE9EEF0)
+internal val Frost = Color(0xFFDCE3E6)
+internal val Ink = Color(0xFF151A1D)
+private val White = Color(0xFFFFFFFF)
 
-/** Amber deepened for the light page, where it shows as an icon or a large figure. */
-internal val AmberDeep = Color(0xFFB87800)
-internal val Paper = Color(0xFFF5F2EC)
-internal val Ink = Color(0xFF16151C)
+internal val LumiereDark =
+    darkColorScheme(
+        primary = Frost,
+        onPrimary = Ink,
+        primaryContainer = Frost,
+        onPrimaryContainer = Ink,
+        inversePrimary = Ink,
+        secondary = Color(0xFFC3CED3),
+        onSecondary = Ink,
+        secondaryContainer = Frost,
+        onSecondaryContainer = Ink,
+        tertiary = Color(0xFFB4C0C6),
+        onTertiary = Ink,
+        tertiaryContainer = Color(0xFF3A464D),
+        onTertiaryContainer = Color(0xFFE4EAED),
+        background = Slate,
+        onBackground = Color(0xFFF2F5F6),
+        surface = Slate,
+        onSurface = Color(0xFFF2F5F6),
+        surfaceVariant = Color(0xFF2C353B),
+        onSurfaceVariant = Color(0xFFAFBCC2),
+        surfaceTint = Frost,
+        inverseSurface = Frost,
+        inverseOnSurface = Ink,
+        error = Color(0xFFFF9A93),
+        onError = Color(0xFF4A0D09),
+        errorContainer = Color(0xFF4A1F1D),
+        onErrorContainer = Color(0xFFFFDAD6),
+        outline = Color(0xFF74838B),
+        outlineVariant = Color(0xFF323C43),
+        scrim = Color(0xFF000000),
+        surfaceBright = Color(0xFF3A444B),
+        surfaceDim = Slate,
+        surfaceContainerLowest = Color(0xFF232A30),
+        surfaceContainerLow = Color(0xFF20272C),
+        surfaceContainer = Color(0xFF262E34),
+        surfaceContainerHigh = Color(0xFF2C353B),
+        surfaceContainerHighest = Color(0xFF333D44),
+    )
 
 internal val LumiereLight =
     lightColorScheme(
         primary = Ink,
-        onPrimary = Color(0xFFFFFFFF),
-        primaryContainer = Amber,
-        onPrimaryContainer = Midnight,
-        inversePrimary = Amber,
-        secondary = Color(0xFF5A564E),
-        onSecondary = Color(0xFFFFFFFF),
-        secondaryContainer = Amber,
-        onSecondaryContainer = Midnight,
-        tertiary = Color(0xFF6A4FC4),
-        onTertiary = Color(0xFFFFFFFF),
-        tertiaryContainer = Color(0xFFE9E1FF),
-        onTertiaryContainer = Color(0xFF26145E),
-        background = Paper,
+        onPrimary = White,
+        primaryContainer = Ink,
+        onPrimaryContainer = White,
+        inversePrimary = Frost,
+        secondary = Color(0xFF46535A),
+        onSecondary = White,
+        secondaryContainer = Ink,
+        onSecondaryContainer = White,
+        tertiary = Color(0xFF46535A),
+        onTertiary = White,
+        tertiaryContainer = Color(0xFFD3DCE0),
+        onTertiaryContainer = Ink,
+        background = Mist,
         onBackground = Ink,
-        surface = Paper,
+        surface = Mist,
         onSurface = Ink,
-        surfaceVariant = Color(0xFFE9E4DA),
-        onSurfaceVariant = Color(0xFF66625A),
+        surfaceVariant = Color(0xFFD9E1E4),
+        onSurfaceVariant = Color(0xFF48555C),
         surfaceTint = Ink,
         inverseSurface = Ink,
-        inverseOnSurface = Color(0xFFF5F2EC),
+        inverseOnSurface = Mist,
         error = Color(0xFFB3261E),
-        onError = Color(0xFFFFFFFF),
+        onError = White,
         errorContainer = Color(0xFFFBE4E1),
         onErrorContainer = Color(0xFF5F0B07),
-        outline = Color(0xFF8E897F),
-        outlineVariant = Color(0xFFE2DDD2),
+        outline = Color(0xFF78868D),
+        outlineVariant = Color(0xFFCDD6DA),
         scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFFFFFFFF),
-        surfaceDim = Color(0xFFDDD8CE),
-        // Cards are white on the warm page.
-        surfaceContainerLowest = Color(0xFFFFFFFF),
-        surfaceContainerLow = Color(0xFFFAF8F3),
-        surfaceContainer = Color(0xFFF0ECE4),
-        surfaceContainerHigh = Color(0xFFEAE5DC),
-        surfaceContainerHighest = Color(0xFFE3DED3),
-    )
-
-internal val LumiereDark =
-    darkColorScheme(
-        primary = Amber,
-        onPrimary = Midnight,
-        primaryContainer = Amber,
-        onPrimaryContainer = Midnight,
-        inversePrimary = AmberDeep,
-        secondary = Color(0xFFCAC5BC),
-        onSecondary = Color(0xFF2A2822),
-        secondaryContainer = Amber,
-        onSecondaryContainer = Midnight,
-        tertiary = Color(0xFFC4B5FD),
-        onTertiary = Color(0xFF2A1A66),
-        tertiaryContainer = Color(0xFF3B2C7A),
-        onTertiaryContainer = Color(0xFFE9E1FF),
-        background = Midnight,
-        onBackground = Color(0xFFF2EFE8),
-        surface = Midnight,
-        onSurface = Color(0xFFF2EFE8),
-        surfaceVariant = Color(0xFF25252E),
-        onSurfaceVariant = Color(0xFFA19D96),
-        surfaceTint = Amber,
-        inverseSurface = Color(0xFFF2EFE8),
-        inverseOnSurface = Color(0xFF16151C),
-        error = Color(0xFFFF8A80),
-        onError = Color(0xFF5F0B07),
-        errorContainer = Color(0xFF4A1714),
-        onErrorContainer = Color(0xFFFFDAD5),
-        outline = Color(0xFF6E6A73),
-        outlineVariant = Color(0xFF26262F),
-        scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFF32323C),
-        surfaceDim = Midnight,
-        // The card colour: a step lighter than the page.
-        surfaceContainerLowest = Color(0xFF15151C),
-        surfaceContainerLow = Color(0xFF18181F),
-        surfaceContainer = Color(0xFF1C1C24),
-        surfaceContainerHigh = Color(0xFF23232C),
-        surfaceContainerHighest = Color(0xFF2B2B35),
+        surfaceBright = White,
+        surfaceDim = Color(0xFFD3DCE0),
+        surfaceContainerLowest = White,
+        surfaceContainerLow = Color(0xFFF4F7F8),
+        surfaceContainer = Color(0xFFE2E8EB),
+        surfaceContainerHigh = Color(0xFFDCE3E6),
+        surfaceContainerHighest = Color(0xFFD3DCE0),
     )
 
 /**
- * The colours M3 has no role for: the page itself, the dark hero card and its
- * text, amber as a fill ([accent], with [onAccent] on it) and as an icon on the
- * page ([accentInk]), the three statuses, the scrim over artwork and the quiet
- * track behind chips and fields.
+ * The colours M3 has no role for: the solid card a screen leads with and its
+ * text, the tint of clear glass and its edge, and what goes over artwork (white
+ * text, and a darker glass so it reads on a bright picture).
  */
 @Immutable
 data class LumiereColors(
-    val page: Color,
-    val hero: Color,
-    val onHero: Color,
-    val onHeroMuted: Color,
-    val accent: Color,
-    val onAccent: Color,
-    val accentInk: Color,
-    val watched: Color,
-    val watching: Color,
-    val wishlist: Color,
-    val scrim: Color,
-    val track: Color,
+    val paper: Color,
+    val onPaper: Color,
+    val onPaperMuted: Color,
+    val glass: Color,
+    val glassLine: Color,
+    val onArt: Color,
+    val artGlass: Color,
 )
-
-internal val LightExtras =
-    LumiereColors(
-        page = Paper,
-        hero = Ink,
-        onHero = Color(0xFFFFFFFF),
-        onHeroMuted = Color(0xFFA9A59E),
-        accent = Amber,
-        onAccent = Midnight,
-        accentInk = AmberDeep,
-        watched = Color(0xFF3DBA6E),
-        watching = Amber,
-        wishlist = Color(0xFFA78BFA),
-        scrim = Color(0x99000000),
-        track = Color(0xFFEDE8DF),
-    )
 
 internal val DarkExtras =
     LumiereColors(
-        page = Midnight,
-        hero = Color(0xFF1C1C25),
-        onHero = Color(0xFFFFFFFF),
-        onHeroMuted = Color(0xFF9E9AA6),
-        accent = Amber,
-        onAccent = Midnight,
-        accentInk = Amber,
-        watched = Color(0xFF3DBA6E),
-        watching = Amber,
-        wishlist = Color(0xFFA78BFA),
-        scrim = Color(0x99000000),
-        track = Color(0xFF22222B),
+        paper = Frost,
+        onPaper = Ink,
+        onPaperMuted = Color(0xFF46535A),
+        glass = Color(0x14FFFFFF),
+        glassLine = Color(0x1FFFFFFF),
+        onArt = Color(0xFFF2F5F6),
+        artGlass = Color(0x59141A1E),
+    )
+
+internal val LightExtras =
+    LumiereColors(
+        paper = White,
+        onPaper = Ink,
+        onPaperMuted = Color(0xFF48555C),
+        glass = Color(0x80FFFFFF),
+        glassLine = Color(0xB3FFFFFF),
+        onArt = Color(0xFFF2F5F6),
+        artGlass = Color(0x59141A1E),
     )
 
 val LocalLumiereColors = staticCompositionLocalOf { DarkExtras }
-
-/** The stage behind the welcome and first load: always a dark cinema, in either scheme. */
-internal val StageNight = Color(0xFF060609)
-
-/**
- * The welcome stage's wall of blurred posters: deep cinema tones (top, bottom).
- * Nine of them, so the wall's drift loops without a seam.
- */
-internal val PosterWall =
-    listOf(
-        Color(0xFF1F3A4D) to Color(0xFF0E1A24),
-        Color(0xFF5A1E24) to Color(0xFF240C10),
-        Color(0xFF2E2A5E) to Color(0xFF14122B),
-        Color(0xFF6B4A12) to Color(0xFF2A1C06),
-        Color(0xFF1E4A36) to Color(0xFF0C1F17),
-        Color(0xFF4A2350) to Color(0xFF1E0E22),
-        Color(0xFF3A3F47) to Color(0xFF16181C),
-        Color(0xFF6A2E14) to Color(0xFF2A1208),
-        Color(0xFF213B5E) to Color(0xFF0D1828),
-    )

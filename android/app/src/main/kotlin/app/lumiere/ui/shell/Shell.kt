@@ -24,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
@@ -37,14 +38,19 @@ import androidx.navigation3.ui.NavDisplay
 import app.lumiere.AppGraph
 import app.lumiere.Notice
 import app.lumiere.core.model.Item
+import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.home.HomeActions
+import app.lumiere.ui.home.HomePage
 import app.lumiere.ui.item.Editing
 import app.lumiere.ui.item.EditingSaver
 import app.lumiere.ui.item.ItemSheet
+import app.lumiere.ui.item.TitleActions
+import app.lumiere.ui.item.TitlePage
 import app.lumiere.ui.library.ShelfActions
 import app.lumiere.ui.library.ShelfPage
 import app.lumiere.ui.library.rememberShelfView
@@ -57,8 +63,8 @@ private const val FADE_MS = 220
 
 private fun fade() = fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS))
 
-// The pill bar (68) and the space around it (16).
-private val BAR_SPACE = 84.dp
+// The tab bar (68) and the space around it.
+private val BAR_SPACE = 88.dp
 
 /** The back stack, kept across process death by the places' names. */
 private val StackSaver =
@@ -68,11 +74,12 @@ private val StackSaver =
     )
 
 /**
- * The app once a mode is chosen: the mode's five places in a floating glass
- * pill on phones (a rail on tablets). Choosing a place starts again from Home,
- * so back always leads Home before it leaves the app; a place opened from
- * More stacks on it, and More stays chosen. [theme] is read, not passed: a
- * page's content is kept once built, so a plain value would go stale there.
+ * The app once a mode is chosen: the mode's four places in a floating glass tab
+ * bar on phones (a rail on tablets), with a title's own page over them when one
+ * is opened. Choosing a place starts again from Home, so back always leads Home
+ * before it leaves the app; More opens from Home and Home stays chosen.
+ * [theme] is read, not passed: a page's content is kept once built, so a plain
+ * value would go stale there.
  */
 @Composable
 fun Shell(
@@ -91,18 +98,38 @@ fun Shell(
     val wishlistView = rememberShelfView(Status.WISHLIST)
     val online by graph.online.collectAsStateWithLifecycle(true)
     var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
-    val actions =
+    // The title whose page is open, if any.
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+    // Keeps each place's scroll while a title's page covers them.
+    val places = rememberSaveableStateHolder()
+
+    fun move(
+        item: Item,
+        status: Status,
+    ) {
+        graph.scope.launch {
+            graph.library.setStatus(item.id, status)
+            graph.notice.value = Notice("${item.title} moved to ${status.label}")
+        }
+    }
+
+    val shelves =
         remember(graph) {
             ShelfActions(
                 add = { editing = Editing(null, it.mediaType, it.status) },
-                open = { editing = Editing(it.id, it.mediaType, it.status) },
+                open = { viewing = it.id },
                 favorite = { graph.scope.launch { graph.library.toggleFavorite(it.id) } },
-                startWatching = {
-                    graph.scope.launch {
-                        graph.library.setStatus(it.id, Status.WATCHING)
-                        graph.notice.value = Notice("${it.title} moved to Watching")
-                    }
-                },
+                startWatching = { move(it, Status.WATCHING) },
+            )
+        }
+    val home =
+        remember(graph, stack) {
+            HomeActions(
+                open = { viewing = it.id },
+                add = { editing = Editing(null, MediaType.MOVIE, Status.WATCHING) },
+                more = { stack.add(Place.More) },
+                markWatched = { move(it, Status.WATCHED) },
+                startWatching = { move(it, Status.WATCHING) },
             )
         }
 
@@ -120,6 +147,7 @@ fun Shell(
     }
 
     fun delete(id: String) {
+        viewing = null
         graph.scope.launch {
             graph.library.delete(id)?.let { graph.notice.value = Notice("Deleted ${it.title}", undo = it) }
         }
@@ -131,87 +159,110 @@ fun Shell(
         if (place != Place.Home) stack.add(place)
     }
 
-    NavigationSuiteScaffold(
-        // Phones get the floating pill below; tablets keep the rail.
-        layoutType = if (phone) NavigationSuiteType.None else layout,
-        navigationSuiteColors = NavigationSuiteDefaults.colors(navigationRailContainerColor = MaterialTheme.colorScheme.surface),
-        navigationSuiteItems = {
-            bar.forEach { place ->
-                item(
-                    selected = place == top,
-                    onClick = { select(place) },
-                    icon = { Icon(painterResource(place.icon(place == top)), place.title) },
-                    label = { Text(place.title) },
-                )
-            }
-        },
-    ) {
-        // The pages are recorded so the floating bar can bend them as they scroll under it.
-        val glass = rememberLayerBackdrop()
-        Box {
-            Box(Modifier.fillMaxSize().layerBackdrop(glass)) {
-                CompositionLocalProvider(LocalBarSpace provides if (phone) BAR_SPACE else 0.dp) {
-                    NavDisplay(
-                        backStack = stack,
-                        onBack = { stack.removeAt(stack.lastIndex) },
-                        transitionSpec = { fade() },
-                        popTransitionSpec = { fade() },
-                        predictivePopTransitionSpec = { fade() },
-                        entryProvider = { place ->
-                            NavEntry(place) {
-                                // Opened from More rather than the bar, so it can go back there.
-                                val back: (() -> Unit)? = if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
-                                when (place) {
-                                    Place.Library -> {
-                                        ShelfPage(place.title, libraryView, graph.library, { online }, actions, back)
-                                    }
+    val open = viewing
+    Box(Modifier.fillMaxSize()) {
+        if (open == null) {
+            places.SaveableStateProvider("places") {
+                NavigationSuiteScaffold(
+                    // Phones get the floating bar below; tablets keep the rail.
+                    layoutType = if (phone) NavigationSuiteType.None else layout,
+                    navigationSuiteColors =
+                        NavigationSuiteDefaults.colors(navigationRailContainerColor = MaterialTheme.colorScheme.surface),
+                    navigationSuiteItems = {
+                        bar.forEach { place ->
+                            item(
+                                selected = place == top,
+                                onClick = { select(place) },
+                                icon = { Icon(painterResource(place.icon(place == top)), null) },
+                                label = { Text(place.title) },
+                            )
+                        }
+                    },
+                ) {
+                    // The pages are recorded so the floating bar can bend them as they scroll under it.
+                    val glass = rememberLayerBackdrop()
+                    Box {
+                        Box(Modifier.fillMaxSize().layerBackdrop(glass)) {
+                            CompositionLocalProvider(LocalBarSpace provides if (phone) BAR_SPACE else 0.dp) {
+                                NavDisplay(
+                                    backStack = stack,
+                                    onBack = { stack.removeAt(stack.lastIndex) },
+                                    transitionSpec = { fade() },
+                                    popTransitionSpec = { fade() },
+                                    predictivePopTransitionSpec = { fade() },
+                                    entryProvider = { place ->
+                                        NavEntry(place) {
+                                            // Not in the bar, so it was opened from a page and can go back to it.
+                                            val back: (() -> Unit)? =
+                                                if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
+                                            when (place) {
+                                                Place.Home -> {
+                                                    HomePage(graph.library, { online }, home)
+                                                }
 
-                                    Place.Wishlist -> {
-                                        ShelfPage(place.title, wishlistView, graph.library, { online }, actions, back)
-                                    }
+                                                Place.Library -> {
+                                                    ShelfPage(place.title, libraryView, graph.library, { online }, shelves, back)
+                                                }
 
-                                    Place.More -> {
-                                        MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain)
-                                    }
+                                                Place.Wishlist -> {
+                                                    ShelfPage(place.title, wishlistView, graph.library, { online }, shelves, back)
+                                                }
 
-                                    else -> {
-                                        EmptyPlacePage(place, { online }, back)
-                                    }
-                                }
+                                                Place.More -> {
+                                                    MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain, back)
+                                                }
+
+                                                else -> {
+                                                    EmptyPlacePage(place, { online }, back)
+                                                }
+                                            }
+                                        }
+                                    },
+                                )
                             }
-                        },
-                    )
+                        }
+                        if (phone) {
+                            TabBar(
+                                bar.map { place -> TabItem(place.title, place.icon(), place.icon(true), place == top) { select(place) } },
+                                glass,
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .navigationBarsPadding()
+                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                            )
+                        }
+                    }
                 }
             }
-            Notices(
-                graph.notice,
-                onUndo = { graph.scope.launch { graph.library.restore(it) } },
-                Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    // Above the bar and the Add button.
-                    .padding(bottom = (if (phone) BAR_SPACE else 0.dp) + 72.dp),
+        } else {
+            TitlePage(
+                open,
+                graph.library,
+                TitleActions(
+                    edit = { editing = Editing(it.id, it.mediaType, it.status) },
+                    favorite = { graph.scope.launch { graph.library.toggleFavorite(open) } },
+                    status = { graph.scope.launch { graph.library.setStatus(open, it) } },
+                    close = { viewing = null },
+                ),
             )
-            if (phone) {
-                FloatingPillBar(
-                    bar.map { place -> PillItem(place.title, place.icon(), place.icon(true), place == top) { select(place) } },
-                    glass,
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-                )
-            }
         }
+        Notices(
+            graph.notice,
+            onUndo = { graph.scope.launch { graph.library.restore(it) } },
+            Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = if (phone && open == null) BAR_SPACE else 8.dp),
+        )
     }
-    editing?.let { open ->
+    editing?.let { sheet ->
         ItemSheet(
-            open,
+            sheet,
             graph.library,
             graph.scope,
             onSaved = {
                 editing = null
-                if (open.id == null) added(it, open.status)
+                if (sheet.id == null) added(it, sheet.status)
             },
             onDelete = {
                 editing = null

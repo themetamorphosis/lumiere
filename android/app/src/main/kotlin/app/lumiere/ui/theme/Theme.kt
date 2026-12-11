@@ -14,18 +14,18 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import app.lumiere.core.settings.ThemeMode
 
-/** Soft, generous corners: fields 12, tiles 20, cards 28, hero cards and sheets 36. Posters 16; buttons are pills. */
+/** Soft, generous corners: fields 12, tiles 18, rows 22, cards and posters 26, hero cards and sheets 40. Buttons are pills. */
 private val LumiereShapes =
     Shapes(
-        extraSmall = RoundedCornerShape(8.dp),
-        small = RoundedCornerShape(12.dp),
-        medium = RoundedCornerShape(20.dp),
-        large = RoundedCornerShape(28.dp),
-        extraLarge = RoundedCornerShape(36.dp),
+        extraSmall = RoundedCornerShape(12.dp),
+        small = RoundedCornerShape(18.dp),
+        medium = RoundedCornerShape(22.dp),
+        large = RoundedCornerShape(26.dp),
+        extraLarge = RoundedCornerShape(40.dp),
     )
 
 /** A poster's corners. */
-val PosterShape = RoundedCornerShape(16.dp)
+val PosterShape = RoundedCornerShape(26.dp)
 
 @Composable
 fun LumiereTheme(

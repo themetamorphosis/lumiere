@@ -36,22 +36,22 @@ class MainActivityTest {
     @Test
     fun firstLaunchOffersBothWaysAndSignInSaysItIsNotHereYet() {
         ui.waitForText("Use on this phone")
-        ui.onNodeWithText("Lumière").assertIsDisplayed()
+        ui.onNodeWithText("LUMIÈRE").assertIsDisplayed()
         ui.onNodeWithText("Sign in").performClick()
         ui.waitForText("Accounts come in a later update")
         ui.onNodeWithText("Not now").performClick()
         ui.waitForNoText("Accounts come in a later update")
         ui.onNodeWithText("Sign in").performClick()
         ui.onNodeWithText("Start on this phone").performClick()
-        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
+        ui.waitForHome()
     }
 
     @Test
     fun theChoiceAndThePlaceComeBackAfterTheActivityIsRecreated() {
         ui.waitForText("Use on this phone")
         ui.onNodeWithText("Use on this phone").performClick()
-        ui.waitUntil(10_000) { ui.onAllNodes(hasText("Home") and isHeading()).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab("Library")).performClick()
+        ui.waitForHome()
+        ui.goTo("Library")
         page("Library").assertIsDisplayed()
         recreate()
         page("Library").assertIsDisplayed()
@@ -62,8 +62,8 @@ class MainActivityTest {
     fun theThemeChoiceIsKept() {
         ui.waitForText("Use on this phone")
         ui.onNodeWithText("Use on this phone").performClick()
-        ui.waitUntil(10_000) { ui.onAllNodes(navTab("More")).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab("More")).performClick()
+        ui.waitForHome()
+        ui.goTo("More")
         ui.onNodeWithText("Light").performClick()
         // Turned straight away: the choice is still saved.
         recreate()
@@ -73,8 +73,8 @@ class MainActivityTest {
     private fun openLibraryOnThisPhone() {
         ui.waitForText("Use on this phone")
         ui.onNodeWithText("Use on this phone").performClick()
-        ui.waitUntil(10_000) { ui.onAllNodes(navTab("Library")).fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(navTab("Library")).performClick()
+        ui.waitForHome()
+        ui.goTo("Library")
     }
 
     @Test
@@ -85,6 +85,7 @@ class MainActivityTest {
         ui.onNodeWithText("TV").performClick()
         ui.onNodeWithText("Watching").performClick()
         ui.waitForDescription("Show as list")
+        ui.onNodeWithContentDescription("Search").performClick()
         ui.onNode(hasSetTextAction()).performTextInput("dark")
         ui.onNodeWithContentDescription("Show as list").performClick()
         recreate()
@@ -113,6 +114,8 @@ class MainActivityTest {
         openLibraryOnThisPhone()
         ui.waitForDescription("Heat")
         ui.onNodeWithContentDescription("Heat").performClick()
+        ui.waitForDescription("Edit")
+        ui.onNodeWithContentDescription("Edit").performClick()
         val title = hasText("Title") and hasSetTextAction()
         ui.waitUntil(10_000) { ui.onAllNodes(title).fetchSemanticsNodes().isNotEmpty() }
         ui.onNode(title).performTextReplacement("Heat 2")
