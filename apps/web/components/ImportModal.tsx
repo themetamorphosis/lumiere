@@ -87,7 +87,7 @@ export default function ImportModal({
         </div>
         <div className="space-y-4 overflow-y-auto p-4">
           <div>
-            <p className="mb-2 text-sm">Use one title per line, CSV with headers, or a JSON array. Include a release year to distinguish editions.</p>
+            <p className="mb-2 text-sm">Use one title per line, CSV with headers, a JSON array, or a Lumière backup (.json). Include a release year to distinguish editions.</p>
             <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="border border-tui-border px-3 py-2">
               Upload TXT, CSV, or JSON
             </button>

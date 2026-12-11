@@ -1,0 +1,33 @@
+{
+  "format": "lumiere-backup",
+  "version": 1,
+  "exportedAt": "2026-12-11T10:00:00.000Z",
+  "app": "web",
+  "items": [
+    {
+      "title": "Dark",
+      "mediaType": "tv",
+      "status": "pending",
+      "favorite": true,
+      "year": 2017,
+      "endYear": 2020,
+      "running": false,
+      "tmdbId": 70523,
+      "genres": ["Drama", "Mystery"],
+      "notes": "Season 2 next",
+      "description": "A child goes missing.",
+      "runtime": 53,
+      "coverUrl": "https://image.tmdb.org/t/p/w780/dark.jpg",
+      "createdAt": 1765000000000,
+      "updatedAt": 1765100000000
+    },
+    {
+      "title": "Heat",
+      "mediaType": "movie",
+      "status": "watched",
+      "favorite": false,
+      "createdAt": 1764000000000,
+      "updatedAt": 1764000000000
+    }
+  ]
+}

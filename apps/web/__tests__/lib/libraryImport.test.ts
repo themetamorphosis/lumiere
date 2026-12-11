@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseLibraryImport } from "@/lib/libraryImport";
 
@@ -36,5 +38,34 @@ describe("library import", () => {
     const rows = parseLibraryImport("X - A Story (1982)\nDark (2017–2020)", "tv", "watched");
     expect(rows[0]).toMatchObject({ title: "X - A Story", entry: { year: 1982 } });
     expect(rows[1]).toMatchObject({ entry: { year: 2017, endYear: 2020 } });
+  });
+
+  it("reads a backup made on the phone", () => {
+    const file = readFileSync(path.resolve(__dirname, "../fixtures/phone-export.json"), "utf8");
+    expect(parseLibraryImport(file, "anime", "wishlist", "json")).toEqual([
+      { row: 1, title: "Dark", entry: {
+        title: "Dark", mediaType: "tv", status: "pending", favorite: true, year: 2017, endYear: 2020,
+        running: false, tmdbId: 70523, genres: ["Drama", "Mystery"], notes: "Season 2 next",
+        description: "A child goes missing.", runtime: 53, coverUrl: "https://image.tmdb.org/t/p/w780/dark.jpg",
+      } },
+      { row: 2, title: "Heat", entry: {
+        title: "Heat", mediaType: "movie", status: "watched", favorite: false, running: false, genres: [],
+      } },
+    ]);
+  });
+
+  it("refuses a backup from a newer Lumière rather than reading part of it", () => {
+    const file = JSON.stringify({ format: "lumiere-backup", version: 2, items: [{ title: "Heat" }] });
+    expect(parseLibraryImport(file, "movie", "watched")).toEqual([
+      { row: 1, title: "", error: "This backup was made by a newer Lumière and can't be imported here." },
+    ]);
+  });
+
+  it("does not take any other object for a list", () => {
+    for (const file of ['{"items":[{"title":"Heat"}]}', '{"format":"lumiere-backup","version":1}', "null"]) {
+      expect(parseLibraryImport(file, "movie", "watched", "json")).toMatchObject([
+        { error: expect.stringContaining("valid array") },
+      ]);
+    }
   });
 });

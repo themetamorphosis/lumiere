@@ -13,6 +13,7 @@ import LibraryLoadNotice from "@/components/LibraryLoadNotice";
 import { findCatalogTitle } from "@/lib/titleIdentity";
 import EditorModal from "@/components/EditorModal";
 import ImportModal from "@/components/ImportModal";
+import ExportButton from "@/components/ExportButton";
 import TmdbSearchInput from "@/components/TmdbSearchInput";
 import type { TMDBSearchResult } from "@/lib/tmdb";
 import ExpandableCardOverlay from "@/components/ExpandableCardOverlay";
@@ -552,6 +553,11 @@ export default function LibraryPage({
               >
                 Import
               </button>
+              <ExportButton
+                items={items}
+                complete={loadState === "complete"}
+                className="px-5 h-[52px] flex items-center justify-center text-xs font-semibold text-tui-text-muted hover:text-tui-text bg-tui-input/60 border border-tui-border hover:bg-tui-input transition-all uppercase disabled:opacity-50"
+              />
               <Link
                 href="/profile#share"
                 className="px-5 h-[52px] flex items-center justify-center gap-2 text-xs font-semibold text-tui-text-muted hover:text-tui-text bg-tui-input/60 border border-tui-border hover:bg-tui-input transition-all uppercase"
