@@ -11,7 +11,8 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). Next: Phase 1. Phases run in order. A phase
+**Phase 0 is done** (2026-12-11). **Phase 1 is done** (2026-12-11), except the
+walk on a real phone. Next: Phase 2. Phases run in order. A phase
 starts only when the one before it has passed its gate (see "The gate, every
 step").
 
@@ -19,6 +20,19 @@ Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
 a test removed (`:core` lines and branches, `:app` lines); the debug APK and a
 test-signed minified release APK run on an Android 16 emulator, and the app
 comes back after process death. **Not done: the walk on a real phone.**
+
+Phase 1 results: ktlint, Android Lint, the Kover gates (`:core` 100% lines and
+branches, `:app` 100% lines), the minified release build and no-pragmas pass;
+screenshots of the welcome (light, dark, animations off), Home, More, the
+tablet rail and the building blocks were reviewed and their faults fixed. On
+the Android 16 emulator: the welcome, choosing this phone, the pill bar,
+switching to Light live, the place coming back with "Don't keep activities"
+on, and a cold start keeping the mode. **Not done: the walk on a real phone,
+and a frame-time check of the glass and stage on a low-end device** (risk
+table). Two bugs found by tests and fixed with them: More kept showing the
+old theme after a change (Navigation 3 keeps a page's content), and a theme
+chosen just before a rotation could be lost (written in the composition's
+scope). Sign in on the welcome says accounts come later (Phase 6).
 
 Choices made while building it:
 
