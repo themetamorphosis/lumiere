@@ -30,7 +30,6 @@ import kotlinx.coroutines.delay
 
 // Long enough that a word being typed is asked about once.
 private const val PAUSE_MS = 400L
-private const val SHOWN = 5
 
 /** What the catalogue has by the name being typed. Choosing one saves it. */
 @Composable
@@ -38,6 +37,9 @@ fun Suggestions(
     catalogue: Catalogue,
     type: MediaType,
     typed: String,
+    shown: Int = 5,
+    /** Said after a failure, if there is something else to do. */
+    fallback: String = " You can still save it now.",
     onPick: (CatalogueTitle) -> Unit,
 ) {
     val words = typed.trim()
@@ -51,7 +53,7 @@ fun Suggestions(
         null -> {}
 
         is Fetched.Failed -> {
-            val still = if (found.problem == Problem.NO_SOURCE) "" else " You can still save it now."
+            val still = if (found.problem == Problem.NO_SOURCE) "" else fallback
             Text(
                 found.problem.message + still,
                 style = MaterialTheme.typography.bodySmall,
@@ -60,8 +62,9 @@ fun Suggestions(
             )
         }
 
-        is Fetched.Ok -> {
-            val titles = found.value.value.take(SHOWN)
+        // Only an answer is left. (A last "is" branch would leave an unreachable line.)
+        else -> {
+            val titles = (found as Fetched.Ok).value.value.take(shown)
             if (titles.isNotEmpty()) Panel { titles.forEach { Suggestion(it) { onPick(it) } } }
         }
     }

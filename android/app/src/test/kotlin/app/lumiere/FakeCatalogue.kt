@@ -34,7 +34,7 @@ class FakeCatalogue : ExternalResource() {
                     return when {
                         path.startsWith("/search/") && request.url.queryParameter("query") == "nothing" -> MockResponse(body = NONE)
                         path == "/movie/949" -> MockResponse(body = HEAT_PAGE)
-                        path == "/movie/8" -> MockResponse(body = """{"title":"Ronin"}""")
+                        path == "/movie/8" -> MockResponse(body = RONIN_PAGE)
                         else -> MockResponse(body = LIST)
                     }
                 }
@@ -50,11 +50,13 @@ class FakeCatalogue : ExternalResource() {
     }
 
     private companion object {
+        // A bare page: no director, no cast, only a trailer.
+        const val RONIN_PAGE = """{"title":"Ronin","videos":{"results":[{"site":"YouTube","key":"r"}]}}"""
         const val NONE = """{"results":[]}"""
         const val LIST =
             """{"results":[{"id":949,"title":"Heat","name":"Heat","release_date":"1995-12-15","poster_path":"/heat.png",
             "overview":"A thief and a detective.","genre_ids":[80],"vote_average":7.9},
-            {"id":8,"title":"Ronin","name":"Ronin","vote_average":7.0}]}"""
+            {"id":8,"title":"Ronin","name":"Ronin"}]}"""
         const val HEAT_PAGE =
             """{"title":"Heat","release_date":"1995-12-15","overview":"A thief and a detective.","runtime":170,
             "poster_path":"/heat.png","backdrop_path":"/wide.png","genres":[{"name":"Crime"}],"vote_average":7.9,

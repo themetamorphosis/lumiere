@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
@@ -53,7 +54,7 @@ fun Page(
 ) {
     Scene(null, Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().testTag("page"),
             contentPadding =
                 PaddingValues(
                     start = 24.dp,
@@ -69,26 +70,23 @@ fun Page(
     }
 }
 
-/** What a place says until its feature arrives: (icon, title, line). */
-private fun Place.empty(): Triple<Int, String, String> =
-    if (this == Place.Discover) {
-        Triple(R.drawable.ic_explore, "Discover is on its way", "Trending, popular and top-rated titles arrive in a coming update.")
-    } else {
-        // Social: every other place has a page of its own.
-        Triple(R.drawable.ic_group, "Friends and chats", "Add friends, chat and send each other titles. Coming in a later update.")
-    }
-
-/** A place whose feature has not arrived yet: its title and a calm empty state. */
+/** Social, until it arrives: every other place has a page of its own. */
 @Composable
 fun EmptyPlacePage(
     place: Place,
     online: () -> Boolean,
     onBack: (() -> Unit)?,
 ) {
-    val (icon, title, line) = place.empty()
     Page(place.title, onBack) {
         if (!online()) item(key = "offline") { OfflineBanner() }
-        item(key = "empty") { EmptyState(icon, title, line, Modifier.padding(top = 72.dp)) }
+        item(key = "empty") {
+            EmptyState(
+                R.drawable.ic_group,
+                "Friends and chats",
+                "Add friends, chat and send each other titles. Coming in a later update.",
+                Modifier.padding(top = 72.dp),
+            )
+        }
     }
 }
 
@@ -104,6 +102,7 @@ fun MorePage(
     onOpen: (Place) -> Unit,
     onChooseAgain: () -> Unit,
     onBack: (() -> Unit)?,
+    catalogue: @Composable () -> Unit,
 ) {
     var ask by rememberSaveable { mutableStateOf(false) }
     val current = theme()
@@ -129,6 +128,7 @@ fun MorePage(
             SectionTitle("Appearance")
             Segments(ThemeMode.entries, current, { it.label }, onTheme)
         }
+        item(key = "catalogue") { catalogue() }
         item(key = "mode") {
             val local = mode == AppMode.Local
             SectionTitle("How you use Lumière")

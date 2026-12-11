@@ -37,6 +37,9 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import app.lumiere.AppGraph
 import app.lumiere.Notice
+import app.lumiere.core.library.SaveResult
+import app.lumiere.core.media.CatalogueTitle
+import app.lumiere.core.media.draft
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
@@ -44,6 +47,7 @@ import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.discover.DiscoverPage
 import app.lumiere.ui.home.HomeActions
 import app.lumiere.ui.home.HomePage
 import app.lumiere.ui.item.Editing
@@ -146,6 +150,22 @@ fun Shell(
         }
     }
 
+    // A title kept from Discover.
+    fun keep(
+        title: CatalogueTitle,
+        status: Status,
+    ) {
+        graph.scope.launch {
+            val result = graph.library.add(title.draft(status))
+            graph.notice.value =
+                if (result is SaveResult.Duplicate) {
+                    Notice("You already have ${title.title}, marked ${result.existing.status.label}")
+                } else {
+                    Notice("Added ${title.title} to your ${if (status == Status.WISHLIST) "wishlist" else "library"}")
+                }
+        }
+    }
+
     fun delete(id: String) {
         viewing = null
         graph.scope.launch {
@@ -209,7 +229,19 @@ fun Shell(
                                                 }
 
                                                 Place.More -> {
-                                                    MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain, back)
+                                                    MorePage(mode, theme, onTheme, { stack.add(it) }, onChooseAgain, back) {
+                                                        CatalogueSettings(graph.prefs, graph.scope)
+                                                    }
+                                                }
+
+                                                Place.Discover -> {
+                                                    DiscoverPage(
+                                                        graph.catalogue,
+                                                        { online },
+                                                        ::keep,
+                                                        { stack.add(Place.More) },
+                                                        back,
+                                                    )
                                                 }
 
                                                 else -> {

@@ -82,7 +82,7 @@ class ShellTest {
         open("Library")
         ui.waitForText("No watched movies yet")
         open("Discover")
-        ui.onNodeWithText("Discover is on its way").assertIsDisplayed()
+        ui.waitForText("Add a TMDB key under More to browse titles.")
         open("Wishlist")
         ui.waitForText("No movies on your wishlist")
         home()
