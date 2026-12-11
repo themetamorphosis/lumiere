@@ -1,12 +1,13 @@
 package app.lumiere.core.model
 
-/** The three kinds of title, named as the server names them. */
+/** The three kinds of title. [wire] is the server's name, [label] the one people read. */
 enum class MediaType(
     val wire: String,
+    val label: String,
 ) {
-    MOVIE("movie"),
-    TV("tv"),
-    ANIME("anime"),
+    MOVIE("movie", "Movies"),
+    TV("tv", "TV"),
+    ANIME("anime", "Anime"),
     ;
 
     companion object {
