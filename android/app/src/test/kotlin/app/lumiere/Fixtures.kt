@@ -11,15 +11,19 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ApplicationProvider
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
 
-/** An app graph on its own settings file, with the mode and theme already saved. */
+/** An app graph with its own settings and library, with the mode and theme already saved. It is online unless told otherwise. */
 fun testGraph(
     mode: AppMode? = null,
     theme: ThemeMode? = null,
+    online: Flow<Boolean> = flowOf(true),
 ): AppGraph {
-    val graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), "test-${UUID.randomUUID()}")
+    val name = "test-${UUID.randomUUID()}"
+    val graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), name, databaseName = "$name.db", online = online)
     runBlocking {
         if (mode != null) graph.prefs.setMode(mode)
         if (theme != null) graph.prefs.setTheme(theme)

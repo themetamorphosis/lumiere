@@ -91,6 +91,7 @@ dependencies {
     implementation(libs.datastore.preferences)
     implementation(libs.coroutines.android)
     implementation(libs.backdrop)
+    implementation(libs.sqlite.bundled)
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
@@ -99,6 +100,14 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
+}
+
+// Unit tests run on this machine's Java, so they need SQLite built for it rather than for Android.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("androidx.sqlite:sqlite-bundled-android"))
+            .using(module("androidx.sqlite:sqlite-bundled-jvm:${libs.versions.sqlite.get()}"))
+    }
 }
 
 // Every line of the app runs in a test. Only code the build generates is left out.
