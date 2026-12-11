@@ -11,8 +11,8 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 0 is done** (2026-12-11). **Phase 1 is done** (2026-12-11), except the
-walk on a real phone. Next: Phase 2. Phases run in order. A phase
+**Phase 0 is done** (2026-12-11). **Phases 1 and 2 are done** (2026-12-11),
+except their walks on a real phone. Next: Phase 3. Phases run in order. A phase
 starts only when the one before it has passed its gate (see "The gate, every
 step").
 
@@ -44,6 +44,32 @@ Choices made while building it:
   libraries, at the ticket app's versions (D1).
 - `make android-apk API=…` passes the address to Gradle; the app reads it from
   Phase 6 on.
+
+Phase 2 results: `make verify` passes (`:core` 100% lines and branches, `:app`
+100% lines); screenshots of the Library (grid and list), the Wishlist, the empty
+and offline shelves and the item sheet were reviewed. On the Android 16
+emulator, from a fresh install in airplane mode: 50 titles added through the
+screens; one edited, one searched for, one deleted and brought back with Undo;
+the shelf kept through a rotation; a half-typed title back with "Don't keep
+activities" on; a half-edited one back after the process was killed; a cold
+start showing everything; and the offline banner leaving when the network came
+back. A test-signed minified release build saves, searches and reopens its
+database. **Not done: the walk on a real phone.** The offline matrix's
+"restoring" and "signed in" cases, and the walk in Account mode, wait for
+Phases 4 and 6. One bug found in the screenshots and fixed with a test: on a
+narrow card a long title ran into the film mark.
+
+Choices made while building it:
+
+- The `item` table has three columns the plan did not (`title_key`,
+  `title_sort`, `search_text`), because SQLite's `lower()` only knows ASCII.
+  Search ignores case and accents.
+- `details_cache` and `list_cache` do not exist yet. Phase 3 adds them as
+  migration 2.
+- A title saved without a cover, genres, runtime or description is marked
+  `needs_enrich` whether or not the phone is online, since nothing can fetch
+  them before Phase 3.
+- Editing keeps a title's type and catalogue ID, as the server does.
 
 ---
 
@@ -209,12 +235,14 @@ android/
 - `RemoteLibrary` calls the API and writes every response into the same SQLite tables as a **read cache**. Offline, it reads the cache and refuses writes with a clear "You're offline" message. There is no offline write queue against the server in v1: it avoids sync conflicts. (A later version could add one.)
 - `ModeSwitch` moves data between modes. **Local → Account**: uploads in chunks of 100 through `POST /watchlist/batch` (the server's limit), then shows "imported / duplicate / unconfirmed" counts. **Account → Local**: copies the cache, with posters, into the local store.
 
-**Local schema** (`PRAGMA user_version` migrations, idempotent, tested from every old version up to the newest):
+**Local schema** (`PRAGMA user_version` migrations, idempotent, tested from every old version up to the newest; `core/store/Schema.kt` is the real thing):
 
 ```sql
 CREATE TABLE item (
   id TEXT PRIMARY KEY,            -- uuid
   title TEXT NOT NULL, media_type TEXT NOT NULL CHECK (media_type IN ('movie','tv','anime')),
+  title_key TEXT NOT NULL,        -- lower case: a typed title's identity
+  title_sort TEXT NOT NULL, search_text TEXT NOT NULL,  -- lower case, no accents
   status TEXT NOT NULL CHECK (status IN ('watched','pending','wishlist')),
   favorite INTEGER NOT NULL DEFAULT 0, genres TEXT NOT NULL DEFAULT '[]', notes TEXT, description TEXT,
   year INTEGER, end_year INTEGER, running INTEGER NOT NULL DEFAULT 0, tmdb_id INTEGER, runtime INTEGER,
@@ -224,11 +252,14 @@ CREATE TABLE item (
 );
 -- The same identity rules as the server (0001_baseline.sql):
 CREATE UNIQUE INDEX item_catalogue ON item (media_type, tmdb_id) WHERE tmdb_id IS NOT NULL;
-CREATE UNIQUE INDEX item_manual ON item (media_type, lower(title), ifnull(year, -1)) WHERE tmdb_id IS NULL;
+CREATE UNIQUE INDEX item_manual ON item (media_type, title_key, ifnull(year, -1)) WHERE tmdb_id IS NULL;
 CREATE INDEX item_updated ON item (updated_at DESC);
+CREATE INDEX item_shelf ON item (media_type, status, updated_at DESC);
+-- Phase 3:
 CREATE TABLE details_cache (media_type TEXT, tmdb_id INTEGER, json TEXT, fetched_at INTEGER, PRIMARY KEY (media_type, tmdb_id));
 CREATE TABLE list_cache (key TEXT PRIMARY KEY, json TEXT, fetched_at INTEGER);   -- Discover, cached for offline browsing
-CREATE TABLE activity (id INTEGER PRIMARY KEY, item_id TEXT, kind TEXT, at INTEGER); -- feeds the heatmap and activity feed
+-- Phase 2:
+CREATE TABLE activity (id INTEGER PRIMARY KEY, item_id TEXT NOT NULL, kind TEXT NOT NULL, at INTEGER NOT NULL); -- feeds the heatmap and activity feed
 ```
 
 **Backup `library.json`** (version 1; the reader also accepts the web's plain array):

@@ -6,10 +6,17 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`MediaType`, `Status`: the server's wire names), `auth/BeamMood` (the stage's moods), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit, **100% lines and branches** |
-| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/Prefs` (DataStore), `ui/theme`, `ui/common` (glass, stage, building blocks), `ui/welcome` (mode choice), `ui/shell` (pill bar or rail, pages) | Robolectric + Compose UI tests, **100% lines** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf and editor state), `auth/BeamMood` (the stage's moods), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite, **100% lines and branches** |
+| `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`), `ui/theme`, `ui/common` (glass, stage, building blocks), `ui/welcome` (mode choice), `ui/shell` (pill bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (the add and edit sheet) | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
+
+## Data
+
+- **Screens talk to `Library`**, never to SQLite or HTTP. Its `changes` counter moves on every write that changed something; read again when it does.
+- **Migrations** (`core/store/Schema.kt`): a step that has shipped is never edited; add another, and test the upgrade from every old version.
+- **Text identity and search** use the `title_key`, `title_sort` and `search_text` columns, filled in Kotlin, because SQLite's `lower()` only knows ASCII.
+- **App tests use real SQLite too**: `app/build.gradle.kts` swaps the Android SQLite library for the JVM one in unit tests.
 
 ## Rules
 
@@ -32,7 +39,9 @@ Lumière's own look; the ticket app's patterns, not its colours.
 - **Building blocks** (`ui/common/Pieces.kt`): `PosterCard` (title card when there is no poster), `StatusChip`, `PillChip`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
 - **Icons**: Material Symbols Rounded vector drawables, `ic_<name>` and `ic_<name>_fill`, mapped in `ui/shell/Icons.kt`. Lint fails on an unused one.
 - **Navigation**: `Shell` keeps a Navigation 3 back stack of `Place`s (saved by name). Choosing a place restarts from Home; places under More stack on it. A page's content is kept once built, so pass changing values in as readers (`theme: () -> ThemeMode`), not plain values.
-- **Settings writes** run in `AppGraph.scope` (process-long, off the main thread), never in a composition's scope, so a choice made just before a rotation is still saved.
+- **Writes** (settings and library) run in `AppGraph.scope` (process-long, off the main thread), never in a composition's scope, so a choice made just before a rotation is still saved.
+- **State that must survive process death** (shelf filters, the open sheet and what is typed in it) goes through `rememberSaveable` with a saver (`ShelfViewSaver`, `EditingSaver`, `FormSaver`).
+- **Label the extended FAB** with `contentDescription`: Material hides its text from accessibility.
 
 ## Commands (from the repo root, all in the pinned `infra/android/Dockerfile` image)
 
@@ -45,3 +54,13 @@ make verify          # everything: no-pragmas, API tests, web checks, Android
 ```
 
 Gradle and its downloads are cached in `.cache/` at the repo root.
+
+## On a device
+
+Open the app from the launcher, or:
+
+```bash
+adb shell monkey -p com.lumiere.app.debug -c android.intent.category.LAUNCHER 1
+```
+
+A task first started with a bare `am start -n` gets a new activity on every later launch, which looks like lost state.
