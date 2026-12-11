@@ -10,6 +10,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { LumiereApp((application as LumiereApplication).graph) }
+        val graph = (application as LumiereApplication).graph
+        graph.keepEnriching()
+        setContent { LumiereApp(graph) }
     }
 }

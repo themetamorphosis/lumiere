@@ -7,6 +7,25 @@ plugins {
     alias(libs.plugins.ktlint)
 }
 
+// The TMDB key comes from the environment or the repo's .env, which is not in git. Without one,
+// the app asks for it under More. Anyone holding the APK can read a key built into it.
+val tmdbKey: String =
+    providers
+        .environmentVariable("TMDB_API_KEY")
+        .orElse(
+            providers.fileContents(rootProject.layout.projectDirectory.file("../.env")).asText.map { env ->
+                env
+                    .lineSequence()
+                    .firstOrNull { it.startsWith("TMDB_API_KEY=") }
+                    ?.substringAfter('=')
+                    .orEmpty()
+            },
+        ).getOrElse("")
+        .filter { it.isLetterOrDigit() }
+
+// A Lumière server to look titles up on: make android-apk API=https://…/api/v1
+val apiBaseUrl: String = providers.gradleProperty("lumiere.apiBaseUrl").getOrElse("")
+
 android {
     namespace = "app.lumiere"
     buildToolsVersion = "37.0.0"
@@ -20,6 +39,8 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0-dev"
+        buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     }
 
     buildTypes {
@@ -35,6 +56,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     compileOptions {
@@ -92,8 +114,11 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.backdrop)
     implementation(libs.sqlite.bundled)
+    implementation(libs.work.runtime)
 
     testImplementation(libs.junit)
+    testImplementation(libs.work.testing)
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.coroutines.test)

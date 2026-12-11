@@ -25,14 +25,35 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import java.util.UUID
 
+/** An address where nothing answers: tests never touch the internet. */
+const val NOWHERE = "http://127.0.0.1:1"
+
+/** The app process as tests run it: the same, but with no catalogue to reach. */
+class TestApplication : LumiereApplication() {
+    override fun createGraph() =
+        AppGraph(this, endpoints = Endpoints(NOWHERE, NOWHERE, NOWHERE, NOWHERE), builtIn = BuiltIn("", ""), later = {})
+}
+
 /** An app graph with its own settings and library, with the mode and theme already saved. It is online unless told otherwise. */
 fun testGraph(
     mode: AppMode? = null,
     theme: ThemeMode? = null,
     online: Flow<Boolean> = flowOf(true),
+    web: String = NOWHERE,
+    key: String = "",
+    later: () -> Unit = {},
 ): AppGraph {
     val name = "test-${UUID.randomUUID()}"
-    val graph = AppGraph(ApplicationProvider.getApplicationContext<Context>(), name, databaseName = "$name.db", online = online)
+    val graph =
+        AppGraph(
+            ApplicationProvider.getApplicationContext<Context>(),
+            name,
+            databaseName = "$name.db",
+            online = online,
+            endpoints = Endpoints(web, web, web, "$web/img/"),
+            builtIn = BuiltIn(key, ""),
+            later = later,
+        )
     runBlocking {
         if (mode != null) graph.prefs.setMode(mode)
         if (theme != null) graph.prefs.setTheme(theme)

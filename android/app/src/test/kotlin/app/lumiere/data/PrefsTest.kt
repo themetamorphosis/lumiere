@@ -32,6 +32,18 @@ class PrefsTest {
         }
 
     @Test
+    fun keepsTheCatalogueSettingsTrimmed() =
+        runTest {
+            val prefs = Prefs(newStore())
+            assertEquals("", prefs.tmdbKey.first())
+            assertEquals("", prefs.server.first())
+            prefs.setTmdbKey(" abc ")
+            prefs.setServer(" https://x/api/v1 ")
+            assertEquals("abc", prefs.tmdbKey.first())
+            assertEquals("https://x/api/v1", prefs.server.first())
+        }
+
+    @Test
     fun keepsTheThemeAndTheModeAndForgetsTheModeWhenAskedToChooseAgain() =
         runTest {
             val store = newStore()

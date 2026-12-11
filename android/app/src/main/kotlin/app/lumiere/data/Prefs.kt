@@ -27,7 +27,23 @@ class Prefs(
         store.edit { if (mode == null) it.remove(MODE) else it[MODE] = mode.stored }
     }
 
+    /** The TMDB key typed under More; blank means the one built into the app, if any. */
+    val tmdbKey: Flow<String> = store.data.map { it[TMDB_KEY].orEmpty() }
+
+    suspend fun setTmdbKey(key: String) {
+        store.edit { it[TMDB_KEY] = key.trim() }
+    }
+
+    /** The address of a Lumière server to look titles up on, if one was typed. */
+    val server: Flow<String> = store.data.map { it[SERVER].orEmpty() }
+
+    suspend fun setServer(address: String) {
+        store.edit { it[SERVER] = address.trim() }
+    }
+
     private companion object {
+        val TMDB_KEY = stringPreferencesKey("tmdb_key")
+        val SERVER = stringPreferencesKey("server_address")
         val THEME = stringPreferencesKey("theme_mode")
         val MODE = stringPreferencesKey("app_mode")
     }
