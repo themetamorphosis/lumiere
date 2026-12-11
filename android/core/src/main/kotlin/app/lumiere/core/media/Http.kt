@@ -34,7 +34,7 @@ class Http(
                             .build(),
                     ).execute()
                     .use { response ->
-                        if (response.isSuccessful) parse(response.body.string(), read) else Fetched.Failed(problem(response.code))
+                        if (response.isSuccessful) parse(response.body.string(), read) else Fetched.Failed(problemOf(response.code))
                     }
             } catch (_: IOException) {
                 Fetched.Failed(Problem.OFFLINE)
@@ -48,12 +48,12 @@ class Http(
     ): Fetched<T> =
         runCatching { Fetched.Ok(read(Json.parseToJsonElement(body))) }
             .getOrElse { Fetched.Failed(Problem.MALFORMED) }
-
-    private fun problem(code: Int) =
-        when (code) {
-            401, 403 -> Problem.BAD_KEY
-            404 -> Problem.NOT_FOUND
-            429 -> Problem.BUSY
-            else -> Problem.UNAVAILABLE
-        }
 }
+
+internal fun problemOf(code: Int): Problem =
+    when (code) {
+        401, 403 -> Problem.BAD_KEY
+        404 -> Problem.NOT_FOUND
+        429 -> Problem.BUSY
+        else -> Problem.UNAVAILABLE
+    }

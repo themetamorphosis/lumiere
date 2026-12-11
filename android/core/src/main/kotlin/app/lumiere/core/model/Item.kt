@@ -27,6 +27,9 @@ data class Item(
     val needsEnrich: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
+    /** The names of the pictures saved on the phone, once they are. */
+    val poster: String? = null,
+    val backdrop: String? = null,
 ) {
     val title: String get() = draft.title
     val mediaType: MediaType get() = draft.mediaType

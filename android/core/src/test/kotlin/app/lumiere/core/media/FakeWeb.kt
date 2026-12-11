@@ -6,6 +6,7 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import okio.Buffer
 import org.junit.rules.ExternalResource
 import java.util.Collections
 import java.util.concurrent.TimeUnit
@@ -49,6 +50,13 @@ class FakeWeb : ExternalResource() {
     /** An answer that does not come in time. */
     fun stall(path: String) {
         routes[path] = MockResponse.Builder().headersDelay(2, TimeUnit.SECONDS).build()
+    }
+
+    fun bytes(
+        path: String,
+        body: ByteArray,
+    ) {
+        routes[path] = MockResponse.Builder().body(Buffer().write(body)).build()
     }
 
     /** What was asked of [path] last. */

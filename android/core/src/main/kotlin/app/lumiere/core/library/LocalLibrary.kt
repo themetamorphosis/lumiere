@@ -1,11 +1,14 @@
 package app.lumiere.core.library
 
 import androidx.sqlite.SQLiteDriver
+import app.lumiere.core.media.EnrichStore
 import app.lumiere.core.media.Kept
+import app.lumiere.core.media.Metadata
 import app.lumiere.core.media.ResponseCache
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.Status
+import app.lumiere.core.rules.DESCRIPTION_MAX
 import app.lumiere.core.store.ActivityStore
 import app.lumiere.core.store.CacheStore
 import app.lumiere.core.store.Db
@@ -21,6 +24,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
+// How often fetching a title's details may fail before it is left alone.
+private const val TRIES = 5
+
 /**
  * The library kept on this phone, in the SQLite database at [path]. The
  * database is opened on first use, and everything runs on [io], one at a time.
@@ -31,7 +37,8 @@ class LocalLibrary(
     private val now: () -> Long = System::currentTimeMillis,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : Library,
-    ResponseCache {
+    ResponseCache,
+    EnrichStore {
     private val db by lazy {
         File(path).absoluteFile.parentFile!!.mkdirs()
         Db.open(driver, path)
@@ -91,6 +98,54 @@ class LocalLibrary(
         json: String,
         at: Long,
     ) = locked { db.transaction { answers.put(key, json, at) } }
+
+    override suspend fun awaiting(): List<Item> = locked { items.awaiting(TRIES) }
+
+    override suspend fun enriched(
+        asked: Item,
+        found: Metadata,
+        poster: String?,
+        backdrop: String?,
+        done: Boolean,
+    ) {
+        changing {
+            val item = items.get(asked.id) ?: return@changing null
+            // A typed title is found by its name and year, so a changed one needs asking about again.
+            val another = item.draft.tmdbId == null && (item.title != asked.title || item.year != asked.year)
+            if (another) return@changing null
+            val d = item.draft
+            val draft =
+                d.copy(
+                    coverUrl = d.coverUrl ?: found.coverUrl,
+                    genres = d.genres.ifEmpty { found.genres },
+                    description = d.description ?: found.description?.take(DESCRIPTION_MAX),
+                    runtime = d.runtime ?: found.runtime,
+                )
+            // Not if the cover was changed while its picture was on the way.
+            val fits = draft.coverUrl == (asked.draft.coverUrl ?: found.coverUrl)
+            val filled =
+                item.copy(
+                    draft = draft,
+                    needsEnrich = item.needsEnrich && !done,
+                    poster = item.poster ?: poster.takeIf { fits },
+                    backdrop = item.backdrop ?: backdrop,
+                )
+            // Filling in is not an edit, so it keeps its place on the shelf.
+            filled.takeIf { it != item }?.also(items::rewrite)
+        }
+    }
+
+    override suspend fun enrichFailed(id: String) = locked { items.failed(id) }
+
+    override suspend fun pictures(): Set<String> = locked { items.pictures() }
+
+    override suspend fun forgetPictures(names: Set<String>) {
+        if (names.isEmpty()) return
+        locked {
+            db.transaction { names.forEach(items::forgetPicture) }
+            revision.value++
+        }
+    }
 
     private fun edit(
         id: String,

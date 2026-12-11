@@ -20,12 +20,12 @@ import kotlinx.serialization.json.jsonPrimitive
 
 private const val COLUMNS =
     "id, title, media_type, status, favorite, genres, notes, description, year, end_year, running, tmdb_id, runtime, cover_url, " +
-        "needs_enrich, created_at, updated_at"
+        "needs_enrich, created_at, updated_at, poster_file, backdrop_file"
 
 // The columns a save writes, and a placeholder for each.
 private const val WRITTEN =
     "title, title_key, title_sort, search_text, media_type, status, favorite, genres, notes, description, year, " +
-        "end_year, running, tmdb_id, runtime, cover_url, needs_enrich, created_at, updated_at"
+        "end_year, running, tmdb_id, runtime, cover_url, needs_enrich, created_at, updated_at, poster_file, backdrop_file"
 private val MARKS = WRITTEN.split(",").joinToString { "?" }
 
 /** The `item` table: what can be done to a title, and the shelves they stand on. */
@@ -50,9 +50,42 @@ internal class ItemStore(
         val old = get(id) ?: return SaveResult.Missing
         val clean = draft.copy(mediaType = old.mediaType, tmdbId = old.draft.tmdbId).cleaned()
         refusal(clean, except = id)?.let { return it }
-        val item = old.copy(draft = clean, needsEnrich = old.needsEnrich && clean.metadataMissing(), updatedAt = now())
-        write("UPDATE item SET ($WRITTEN) = ($MARKS) WHERE id = ?", item, item.id)
+        val newCover = clean.coverUrl != old.draft.coverUrl
+        val item =
+            old.copy(
+                draft = clean,
+                needsEnrich = old.needsEnrich && clean.metadataMissing(),
+                updatedAt = now(),
+                // The saved poster was the old cover's.
+                poster = old.poster.takeUnless { newCover },
+            )
+        rewrite(item)
+        if (newCover) db.execute("UPDATE item SET enrich_tries = 0 WHERE id = ?", id)
         return SaveResult.Saved(item)
+    }
+
+    /** Writes every column of a title that is already there. */
+    fun rewrite(item: Item) = write("UPDATE item SET ($WRITTEN) = ($MARKS) WHERE id = ?", item, item.id)
+
+    /** The titles wanting details or a poster, but for those that have failed [tries] times. */
+    fun awaiting(tries: Int): List<Item> =
+        db.query(
+            "SELECT $COLUMNS FROM item WHERE enrich_tries < ? " +
+                "AND (needs_enrich = 1 OR (cover_url IS NOT NULL AND poster_file IS NULL)) ORDER BY created_at, id",
+            tries,
+            row = ::read,
+        )
+
+    fun failed(id: String) = db.execute("UPDATE item SET enrich_tries = enrich_tries + 1 WHERE id = ?", id)
+
+    fun pictures(): Set<String> =
+        listOf("poster_file", "backdrop_file")
+            .flatMap { column -> db.query("SELECT $column FROM item WHERE $column IS NOT NULL") { it.getText(0) } }
+            .toSet()
+
+    fun forgetPicture(name: String) {
+        db.execute("UPDATE item SET poster_file = NULL, enrich_tries = 0 WHERE poster_file = ?", name)
+        db.execute("UPDATE item SET backdrop_file = NULL WHERE backdrop_file = ?", name)
     }
 
     fun toggleFavorite(id: String): Item? {
@@ -147,6 +180,8 @@ internal class ItemStore(
             item.needsEnrich,
             item.createdAt,
             item.updatedAt,
+            item.poster,
+            item.backdrop,
             last,
         )
     }
@@ -195,6 +230,8 @@ private fun read(row: SQLiteStatement) =
         needsEnrich = row.getBoolean(14),
         createdAt = row.getLong(15),
         updatedAt = row.getLong(16),
+        poster = row.text(17),
+        backdrop = row.text(18),
     )
 
 private fun SQLiteStatement.text(column: Int): String? = if (isNull(column)) null else getText(column)
