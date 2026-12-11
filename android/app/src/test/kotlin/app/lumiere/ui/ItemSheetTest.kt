@@ -1,6 +1,7 @@
 package app.lumiere.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -79,7 +81,8 @@ class ItemSheetTest {
 
     private fun openNew() {
         ui.waitForDescription("Add")
-        ui.onNodeWithContentDescription("Add").performClick()
+        // Pressed as a screen reader would: a touch can land while the shelf is still sliding in, and be dropped.
+        ui.onNodeWithContentDescription("Add").performSemanticsAction(SemanticsActions.OnClick)
         waitForSheet("New title")
     }
 
