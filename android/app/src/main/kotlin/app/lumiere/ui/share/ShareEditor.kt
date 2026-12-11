@@ -58,7 +58,8 @@ val EditSaver: Saver<ShareEdit?, Any> =
     listSaver(
         save = { edit ->
             if (edit == null) {
-                emptyList()
+                // A list saver drops an empty list, so "no editor" is a list of its own.
+                listOf("closed")
             } else {
                 listOf(
                     edit.id.orEmpty(),
@@ -71,7 +72,7 @@ val EditSaver: Saver<ShareEdit?, Any> =
             }
         },
         restore = { saved ->
-            if (saved.isEmpty()) {
+            if (saved.size == 1) {
                 null
             } else {
                 ShareEdit(

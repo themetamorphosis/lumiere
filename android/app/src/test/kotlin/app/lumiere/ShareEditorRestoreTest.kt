@@ -45,4 +45,22 @@ class ShareEditorRestoreTest {
         ui.onNode(hasText("kept-handle")).assertExists()
         ui.onNodeWithText("Shows: Anime. Nothing chosen on a row means all of it. Notes are never shown.").assertExists()
     }
+
+    @Test
+    fun theLinksPageComesBackWithNoEditorOpen() {
+        val graph = (ui.activity.application as LumiereApplication).graph
+        runBlocking {
+            graph.prefs.setServer(lumiere.address)
+            graph.prefs.setMode(AppMode.Account)
+        }
+        graph.signInTo(lumiere)
+        ui.waitForHome()
+        ui.goTo("More")
+        ui.waitForText("Share links")
+        ui.onNodeWithText("Share links").performClick()
+        ui.waitForText("New link")
+        ui.activityRule.scenario.recreate()
+        ui.waitForText("New link")
+        ui.onNodeWithText("Create link").assertDoesNotExist()
+    }
 }

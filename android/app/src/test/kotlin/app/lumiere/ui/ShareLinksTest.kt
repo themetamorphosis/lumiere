@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.lumiere.AppGraph
 import app.lumiere.FakeLumiere
+import app.lumiere.core.api.SERVER_TROUBLE
 import app.lumiere.core.settings.AppMode
 import app.lumiere.goTo
 import app.lumiere.signInTo
@@ -185,5 +186,12 @@ class ShareLinksTest {
         submit()
         ui.waitForText("You're offline. Try again when you're connected.")
         assertTrue(lumiere.shares.links.isEmpty())
+    }
+
+    @Test
+    fun aListThatCannotBeReadSaysWhy() {
+        lumiere.instead["GET /share"] = FakeLumiere.detail(500, "boom")
+        open()
+        ui.waitForText(SERVER_TROUBLE)
     }
 }
