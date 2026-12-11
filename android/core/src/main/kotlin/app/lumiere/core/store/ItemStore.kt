@@ -138,8 +138,8 @@ internal class ItemStore(
         return twin(draft, except)?.let(SaveResult::Duplicate)
     }
 
-    // The saved title this draft would be a second copy of, by the rules of the unique indexes.
-    private fun twin(
+    /** The saved title this draft would be a second copy of, by the rules of the unique indexes. */
+    fun twin(
         draft: ItemDraft,
         except: String? = null,
     ): Item? {
