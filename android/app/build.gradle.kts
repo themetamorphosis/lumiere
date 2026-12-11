@@ -29,7 +29,7 @@ val apiBaseUrl: String = providers.gradleProperty("lumiere.apiBaseUrl").getOrEls
 val debugApiBaseUrl: String = apiBaseUrl.ifEmpty { "http://10.0.2.2:8000/api/v1" }
 
 // Where the web app is, so its password reset links open the app: make android-apk WEB=lumiere.example.com
-val webHost: String = providers.gradleProperty("lumiere.webHost").getOrElse("localhost")
+val webHost: String = providers.gradleProperty("lumiere.webHost").getOrElse("lumiere.example.com")
 
 android {
     namespace = "app.lumiere"
