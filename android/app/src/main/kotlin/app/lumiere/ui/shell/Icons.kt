@@ -13,6 +13,7 @@ private val PLACE_ICONS =
         Place.Social to (R.drawable.ic_group to R.drawable.ic_group_fill),
         Place.Wishlist to (R.drawable.ic_bookmark to R.drawable.ic_bookmark_fill),
         Place.Data to (R.drawable.ic_save to R.drawable.ic_save),
+        Place.Share to (R.drawable.ic_share to R.drawable.ic_share),
         Place.More to (R.drawable.ic_more_horiz to R.drawable.ic_more_horiz),
     )
 

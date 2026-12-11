@@ -150,6 +150,9 @@ class AppGraph(
     /** The token of a password reset link the app was opened with, until the screen takes it. */
     val resetLink = MutableStateFlow<String?>(null)
 
+    /** The handle of a share link the app was opened with, until the screen takes it. */
+    val shareLink = MutableStateFlow<String?>(null)
+
     /** What is being done with a file, while it is: "Restoring…". */
     val working = MutableStateFlow<String?>(null)
 

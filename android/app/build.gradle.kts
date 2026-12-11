@@ -28,7 +28,7 @@ val tmdbKey: String =
 val apiBaseUrl: String = providers.gradleProperty("lumiere.apiBaseUrl").getOrElse("")
 val debugApiBaseUrl: String = apiBaseUrl.ifEmpty { "http://10.0.2.2:8000/api/v1" }
 
-// Where the web app is, so its password reset links open the app: make android-apk WEB=lumiere.example.com
+// Where the web app is, so its password reset and share links open the app: make android-apk WEB=lumiere.example.com
 val webHost: String = providers.gradleProperty("lumiere.webHost").getOrElse("lumiere.example.com")
 
 android {
@@ -46,6 +46,7 @@ android {
         versionName = "0.1.0-dev"
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
+        buildConfigField("String", "WEB_HOST", "\"$webHost\"")
         manifestPlaceholders["webHost"] = webHost
     }
 

@@ -61,6 +61,7 @@ import app.lumiere.ui.item.TitlePage
 import app.lumiere.ui.library.ShelfActions
 import app.lumiere.ui.library.ShelfPage
 import app.lumiere.ui.library.rememberShelfView
+import app.lumiere.ui.share.ShareLinksPage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
@@ -260,6 +261,10 @@ fun Shell(
 
                                                 Place.Data -> {
                                                     DataPage(graph, back)
+                                                }
+
+                                                Place.Share -> {
+                                                    ShareLinksPage(graph, { online }, back)
                                                 }
 
                                                 Place.Discover -> {

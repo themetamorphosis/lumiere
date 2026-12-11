@@ -29,6 +29,7 @@ import app.lumiere.ui.account.AccountSheet
 import app.lumiere.ui.account.ResetSheet
 import app.lumiere.ui.common.LocalPictures
 import app.lumiere.ui.common.Pictures
+import app.lumiere.ui.share.PublicListSheet
 import app.lumiere.ui.shell.Notices
 import app.lumiere.ui.shell.Shell
 import app.lumiere.ui.theme.LumiereTheme
@@ -59,6 +60,15 @@ fun LumiereApp(graph: AppGraph) {
         link?.let {
             resetting = it
             graph.resetLink.value = null
+        }
+    }
+    // A share link being looked at, likewise.
+    var viewing by rememberSaveable { mutableStateOf<String?>(null) }
+    val shared by graph.shareLink.collectAsStateWithLifecycle()
+    LaunchedEffect(shared) {
+        shared?.let {
+            viewing = it
+            graph.shareLink.value = null
         }
     }
     // An account's pictures are kept apart from the phone's own.
@@ -107,6 +117,7 @@ fun LumiereApp(graph: AppGraph) {
                     onClose = { signingIn = false },
                 )
             }
+            viewing?.let { slug -> PublicListSheet(graph, slug) { viewing = null } }
             resetting?.let { token ->
                 ResetSheet(
                     graph,

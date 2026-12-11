@@ -36,6 +36,9 @@ class FakeLumiere : ExternalResource() {
     var handle: String? = null
     var image: String? = null
 
+    /** The account's share links, and the public lists they open. */
+    val shares = FakeShares { items }
+
     /** The watchlist, oldest first. */
     val items: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
     private var next = 1
@@ -99,6 +102,7 @@ class FakeLumiere : ExternalResource() {
             "/auth/password-reset/request" -> return MockResponse(code = 202, body = "{}")
             "/auth/password-reset/confirm" -> return ok()
         }
+        shares.answer(method, path, body, bearer != null && bearer == access)?.let { return it }
         if (bearer == null || bearer != access) return detail(401, "Not authenticated")
         return when {
             path == "/auth/me" && method == "GET" -> json(me())

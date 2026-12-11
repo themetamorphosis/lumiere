@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import app.lumiere.core.auth.resetToken
+import app.lumiere.core.share.shareSlug
 import app.lumiere.ui.LumiereApp
 
 class MainActivity : ComponentActivity() {
@@ -25,8 +26,9 @@ class MainActivity : ComponentActivity() {
         open(intent)
     }
 
-    // A password reset link from the server's email.
+    // A password reset link from the server's email, or a share link from a friend.
     private fun open(intent: Intent) {
         resetToken(intent.dataString)?.let { graph.resetLink.value = it }
+        shareSlug(intent.dataString)?.let { graph.shareLink.value = it }
     }
 }

@@ -34,6 +34,15 @@
                 <data android:host="${webHost}" />
                 <data android:path="/reset-password" />
             </intent-filter>
+            <!-- A shared list's link opens it in the app, signed in or not. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${webHost}" />
+                <data android:pathPrefix="/share/" />
+            </intent-filter>
         </activity>
         <!-- Hands another app a picture to share, such as the stats card. -->
         <provider

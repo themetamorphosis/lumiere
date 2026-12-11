@@ -247,6 +247,59 @@ class ScreenshotTest {
         shoot("reset-dark", ui.onNode(hasTestTag("reset")))
     }
 
+    @Test
+    fun shareLinksLight() = shareLinks("share-links-light", ThemeMode.Light)
+
+    @Test
+    fun shareLinksDark() = shareLinks("share-links-dark", ThemeMode.Dark)
+
+    @Test
+    fun shareEditorDark() {
+        open(signedIn(ThemeMode.Dark), "More")
+        ui.waitForText("Share links")
+        ui.onNodeWithText("Share links").performClick()
+        ui.waitForText("New link")
+        ui.onNodeWithText("New link").performClick()
+        ui.waitForText("Create link")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("share-editor-dark", ui.onNode(hasTestTag("share-editor")))
+    }
+
+    @Test
+    fun publicListLight() = publicList("public-list-light", ThemeMode.Light)
+
+    @Test
+    fun publicListDark() = publicList("public-list-dark", ThemeMode.Dark)
+
+    private fun shareLinks(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        lumiere.shares.add("heat-fans", "Films I loved", listOf("watched"), listOf("movie"), true)
+        lumiere.shares.add("everything")
+        open(signedIn(theme), "More")
+        ui.waitForText("Share links")
+        ui.onNodeWithText("Share links").performClick()
+        ui.waitForText("Films I loved")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun publicList(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        lumiere.seed("Heat")
+        lumiere.seed("Dune: Part Two")
+        lumiere.shares.add("heat-fans", "Films I loved")
+        val graph = testGraph(theme = theme, server = lumiere.address)
+        graph.shareLink.value = "heat-fans"
+        ui.setContent { LumiereApp(graph) }
+        ui.waitForText("Dune: Part Two")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("public-list")))
+    }
+
     private fun signedIn(theme: ThemeMode): AppGraph {
         lumiere.name = "Ada Lovelace"
         lumiere.handle = "ada"
