@@ -8,6 +8,7 @@ other recommendations.
 |---|---|
 | `apps/web` | Next.js 16 / React 19 / Tailwind 4 app, including the `/admin` panel |
 | `services/api` | Go API (chi, pgx, go-redis) |
+| `android` | Android app (Kotlin, Compose), in progress: [plan](android/PLAN.md) |
 | `docs/PLAN.md` | Architecture, Redis usage, admin design |
 | `docker-compose.yml` | Postgres 17, Redis 8, API, web |
 
@@ -47,6 +48,8 @@ for admins).
 make test        # Go vet + integration tests, web typecheck/lint/unit tests
 make test-api
 make test-web
+make verify      # all of the above plus the Android gates; run before pushing
+make android-apk # debug APK of the Android app
 ```
 
 Run the pieces outside Docker:
