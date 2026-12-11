@@ -1,0 +1,6 @@
+# Disables the web app had before the Android plan. Fix one, then delete its line.
+apps/web/app/login/page.tsx:// eslint-disable-next-line react-hooks/set-state-in-effect
+apps/web/components/DiscoveryPage.tsx:// eslint-disable-next-line react-hooks/set-state-in-effect
+apps/web/components/DiscoveryPage.tsx:// eslint-disable-next-line react-hooks/set-state-in-effect
+apps/web/components/admin/UserAvatar.tsx:// eslint-disable-next-line @next/next/no-img-element
+apps/web/hooks/useDashboardStats.ts:// eslint-disable-next-line react-hooks/purity -- stable timestamp for "this week" filter
