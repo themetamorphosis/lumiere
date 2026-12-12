@@ -56,6 +56,7 @@ import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.account.AccountSettings
+import app.lumiere.ui.admin.AdminPage
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
@@ -114,6 +115,8 @@ fun Shell(
     val top = stack.last { it in bar }
     val libraryView = rememberShelfView(Status.WATCHED)
     val wishlistView = rememberShelfView(Status.WISHLIST)
+    val account by graph.session.account.collectAsStateWithLifecycle()
+    val isAdmin = account?.admin == true
     val online by graph.online.collectAsStateWithLifecycle(true)
     var editing by rememberSaveable(stateSaver = EditingSaver) { mutableStateOf<Editing?>(null) }
     // The title whose page is open, if any.
@@ -285,6 +288,7 @@ fun Shell(
                                                 Place.More -> {
                                                     MorePage(
                                                         mode,
+                                                        isAdmin,
                                                         theme,
                                                         onTheme,
                                                         { stack.add(it) },
@@ -299,6 +303,10 @@ fun Shell(
 
                                                 Place.Share -> {
                                                     ShareLinksPage(graph, { online }, back)
+                                                }
+
+                                                Place.Admin -> {
+                                                    AdminPage(graph, { online }, back)
                                                 }
 
                                                 Place.Discover -> {

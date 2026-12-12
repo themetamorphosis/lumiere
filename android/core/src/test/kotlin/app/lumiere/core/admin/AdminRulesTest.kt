@@ -44,6 +44,7 @@ class AdminRulesTest {
             assertTrue(it.label.isNotBlank())
             assertTrue(it.question.endsWith("?"))
             assertTrue(it.effect.endsWith("."))
+            assertTrue(it.done.isNotBlank())
         }
         assertTrue(UserAction.Delete.destructive)
         assertFalse(UserAction.Suspend.destructive)

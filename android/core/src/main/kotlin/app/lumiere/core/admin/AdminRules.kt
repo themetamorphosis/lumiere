@@ -5,14 +5,26 @@ enum class UserAction(
     val label: String,
     val question: String,
     val effect: String,
+    val done: String,
     val destructive: Boolean = false,
 ) {
-    MakeAdmin("Make admin", "Make this person an admin?", "They will see and can use everything in the admin panel."),
-    MakeUser("Remove admin", "Remove this person's admin role?", "They will lose access to the admin panel."),
-    Suspend("Suspend", "Suspend this account?", "They are signed out everywhere and cannot sign in until restored."),
-    Restore("Restore", "Restore this account?", "They can sign in again."),
-    SignOut("Sign out everywhere", "Sign this person out everywhere?", "Every session they have is ended; they can sign in again."),
-    Delete("Delete", "Delete this account?", "Their library, links and messages are removed for good.", destructive = true),
+    MakeAdmin("Make admin", "Make this person an admin?", "They will see and can use everything in the admin panel.", "Role changed"),
+    MakeUser("Remove admin", "Remove this person's admin role?", "They will lose access to the admin panel.", "Role changed"),
+    Suspend("Suspend", "Suspend this account?", "They are signed out everywhere and cannot sign in until restored.", "Account suspended"),
+    Restore("Restore", "Restore this account?", "They can sign in again.", "Account restored"),
+    SignOut(
+        "Sign out everywhere",
+        "Sign this person out everywhere?",
+        "Every session they have is ended; they can sign in again.",
+        "Signed out everywhere",
+    ),
+    Delete(
+        "Delete",
+        "Delete this account?",
+        "Their library, links and messages are removed for good.",
+        "Account deleted",
+        destructive = true,
+    ),
 }
 
 /**
