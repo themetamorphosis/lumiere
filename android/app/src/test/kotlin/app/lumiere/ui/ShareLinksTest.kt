@@ -87,7 +87,11 @@ class ShareLinksTest {
         chip("Favourites only")
         submit()
         ui.waitForText("Films I loved")
-        ui.onNode(hasText("Watched · Movies · Favourites", substring = true)).assertExists()
+        // "Films I loved" is also what was typed, so wait for the editor to close and the list to show the link.
+        ui.waitForNoText("Create link")
+        ui.waitUntil(10_000) {
+            ui.onAllNodes(hasText("Watched · Movies · Favourites", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
         val made = lumiere.shares.links.single()
         assertEquals("heat-fans", made.getString("slug"))
         assertEquals("watched", made.getJSONArray("statuses").getString(0))
