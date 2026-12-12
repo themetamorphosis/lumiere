@@ -132,6 +132,9 @@ func (s *Server) aiChat(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), aiRequestTimeout)
 	defer cancel()
 	out := &aiStream{w: w, rc: http.NewResponseController(w)}
+	// The server's write timeout is shorter than an answer may take; this stream gets the assistant's
+	// whole allowance (plus a little to send the closing event) instead.
+	_ = out.rc.SetWriteDeadline(time.Now().Add(aiRequestTimeout + 10*time.Second))
 	conversation := []map[string]any{{"role": "system", "content": aiSystemPrompt}}
 	for _, m := range in.Messages {
 		conversation = append(conversation, map[string]any{"role": m.Role, "content": m.Content})

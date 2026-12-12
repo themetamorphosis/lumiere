@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/themetamorphosis/lumiere/services/api/internal/config"
 )
@@ -530,5 +531,74 @@ func TestAILibraryReportsUnreadableRows(t *testing.T) {
 	_, _, evs := e.chat(s.access, userMsg("x"))
 	if r := evs[0]["result"].(map[string]any); r["error"] == nil {
 		t.Fatalf("want an error result: %v", evs[0])
+	}
+}
+
+// slowSSE streams first, then holds the rest of the answer until gate is closed.
+func slowSSE(first string, gate <-chan struct{}, delay time.Duration, rest string) func(http.ResponseWriter) {
+	return func(w http.ResponseWriter) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		raw, _ := json.Marshal(textDelta(first))
+		fmt.Fprintf(w, "data: %s\n\n", raw)
+		w.(http.Flusher).Flush()
+		if gate != nil {
+			select {
+			case <-gate:
+			case <-time.After(5 * time.Second):
+			}
+		}
+		time.Sleep(delay)
+		raw, _ = json.Marshal(textDelta(rest))
+		fmt.Fprintf(w, "data: %s\n\ndata: [DONE]\n\n", raw)
+	}
+}
+
+// A short answer must reach the client as it is written, not when the request ends: the logging
+// middleware wraps the writer, and the wrapper has to let the stream flush through.
+func TestAIChatFlushesEachEventThroughTheMiddleware(t *testing.T) {
+	gate := make(chan struct{})
+	p := newProvider(t, slowSSE("Hello ", gate, 0, "there."))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	raw, _ := json.Marshal(map[string]any{"messages": userMsg("hi")})
+	req, _ := http.NewRequest("POST", e.ts.URL+"/api/v1/ai/chat", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+s.access)
+	first := make(chan string, 1)
+	go func() {
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			first <- "error: " + err.Error()
+			return
+		}
+		defer res.Body.Close()
+		line, _ := bufio.NewReader(res.Body).ReadString('\n')
+		first <- line
+	}()
+	select {
+	case line := <-first:
+		if !strings.Contains(line, "Hello ") {
+			t.Fatalf("first event: %q", line)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("the first event was held back until the answer finished")
+	}
+	close(gate)
+}
+
+// The server's write timeout is shorter than the assistant's allowance, so a long answer must
+// extend its own deadline rather than be cut off part-way.
+func TestAIChatOutlivesTheServersWriteTimeout(t *testing.T) {
+	p := newProvider(t, slowSSE("Hello ", nil, 900*time.Millisecond, "there."))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	short := httptest.NewUnstartedServer(e.srv.Router())
+	short.Config.WriteTimeout = 400 * time.Millisecond
+	short.Start()
+	t.Cleanup(short.Close)
+	e.ts = short
+	code, _, evs := e.chat(s.access, userMsg("hi"))
+	if code != 200 || types(evs) != "text,text,done" || joinText(evs) != "Hello there." {
+		t.Fatalf("code %d, events: %v", code, evs)
 	}
 }
