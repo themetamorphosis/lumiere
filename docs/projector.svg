@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1120" height="376" viewBox="0 0 1120 376" role="img" aria-labelledby="title desc">
+  <title id="title">Lumière — Movies, TV and anime</title>
+  <desc id="desc">A vintage film projector casts the Lumière title across an amber beam of light.</desc>
+  <style>
+    text { font-family: "DejaVu Sans Mono", monospace; fill: #f4b443; letter-spacing: 3px }
+    @media (prefers-reduced-motion: no-preference) {
+      .spool {animation: wind 14s linear infinite}
+      .takeup {animation-duration: 10s}
+      .lamp {animation: glow 4s ease-in-out infinite}
+      .dust {animation: drift 8s ease-in-out infinite}
+      .film {animation: advance 3s linear infinite}
+      @keyframes wind {to {transform:rotate(360deg)}}
+      @keyframes glow {50% {opacity:.68}}
+      @keyframes drift {50% {transform:translate(-32px,-19px);opacity:.3}}
+      @keyframes advance {to {transform:translateX(-40px)}}
+    }
+  </style>
+  <defs>
+    <clipPath id="frame"><rect width="1120" height="376" rx="20"/></clipPath>
+    <pattern id="holes" width="40" height="26" patternUnits="userSpaceOnUse">
+      <rect x="11" y="7" width="18" height="12" rx="3" fill="#514332"/>
+    </pattern>
+    <pattern id="lines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path stroke="#000" opacity=".14" d="M0 1H4"/>
+    </pattern>
+    <radialGradient id="room" cx=".7" cy=".62" r=".71">
+      <stop stop-color="#6c3915"/><stop offset=".44" stop-color="#2b1c0f"/><stop offset="1" stop-color="#0d0c0b"/>
+    </radialGradient>
+    <linearGradient id="light">
+      <stop stop-color="#ffad24" stop-opacity="0"/><stop offset=".72" stop-color="#ffb32f" stop-opacity=".2"/><stop offset="1" stop-color="#fff1b3" stop-opacity=".97"/>
+    </linearGradient>
+    <radialGradient id="halo">
+      <stop stop-color="#fffedd"/><stop offset=".14" stop-color="#ffe490" stop-opacity=".86"/><stop offset="1" stop-color="#ffa619" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metal" x2=".3" y2="1">
+      <stop stop-color="#fff0bf"/><stop offset=".3" stop-color="#e19c42"/><stop offset=".75" stop-color="#865221"/><stop offset="1" stop-color="#e8a951"/>
+    </linearGradient>
+    <g id="reel">
+      <circle r="70" fill="#110f0d" stroke="url(#metal)" stroke-width="3"/>
+      <circle r="62" fill="none" stroke="#6e4928" stroke-width="3"/>
+      <circle r="56" fill="#d59749"/>
+      <g fill="#1c150e">
+        <circle cy="-36" r="15"/><circle cx="31" cy="-18" r="15"/><circle cx="31" cy="18" r="15"/>
+        <circle cy="36" r="15"/><circle cx="-31" cy="18" r="15"/><circle cx="-31" cy="-18" r="15"/>
+        <circle r="14"/><circle r="6" fill="#ffdc8e"/>
+      </g>
+    </g>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1120" height="376" fill="#0c0b09"/>
+    <rect y="26" width="1120" height="324" fill="url(#room)"/>
+    <g class="film">
+      <rect width="1160" height="26" fill="url(#holes)"/>
+      <rect width="1160" height="26" transform="translate(0 350)" fill="url(#holes)"/>
+    </g>
+    <path d="M0 26H1120M0 350H1120" stroke="#57402a"/>
+    <g class="lamp">
+      <path fill="url(#light)" d="M0 26H142L760 213V237L0 350Z"/>
+      <path fill="url(#light)" opacity=".42" d="M0 85L760 222V230L0 319Z"/>
+      <path fill="url(#light)" opacity=".32" d="M0 26L760 215V220Z"/>
+    </g>
+    <g class="dust" fill="#ffe5a2" opacity=".77">
+      <circle cx="699" cy="225" r="2"/><circle cx="661" cy="235" r="1.4"/><circle cx="644" cy="196" r="1"/>
+      <circle cx="601" cy="244" r="1"/><circle cx="567" cy="173" r="1.7"/><circle cx="502" cy="249" r="1"/>
+      <circle cx="452" cy="146" r="1.2"/><circle cx="371" cy="269" r="1.4"/><circle cx="293" cy="121" r="1"/>
+      <circle cx="280" cy="298" r="1.3"/><circle cx="634" cy="217" r="2"/><circle cx="532" cy="202" r="1.3"/>
+    </g>
+    <g transform="translate(72 106)">
+      <path fill="#f0a500" d="M0-14L14-6 0 2Z"/>
+      <text x="28" font-size="17" font-weight="bold">PERSONAL MEDIA TRACKER</text>
+      <text x="-6" y="115" style="font-family:'DejaVu Sans',sans-serif;letter-spacing:-6px;fill:#fff0d2;font-weight:900;font-size:114px">LUMIÈRE</text>
+      <path stroke="#cca465" opacity=".62" d="M0 142H508"/>
+      <text y="182" font-size="20" style="fill:#ffe6b5">MOVIES  /  TV  /  ANIME</text>
+    </g>
+    <g fill="#141210" stroke="url(#metal)" stroke-width="2">
+      <path d="M813 306L788 350H816L842 306M972 306L994 350H966L944 306"/>
+      <rect x="792" y="158" width="209" height="151" rx="17"/>
+      <rect x="802" y="169" width="189" height="128" rx="10" stroke="#684220"/>
+      <path d="M802 208H779L753 195V255L779 242H802Z"/>
+      <rect x="744" y="193" width="13" height="64" rx="4"/>
+    </g>
+    <g transform="translate(813 117)"><g class="spool"><use xlink:href="#reel"/></g></g>
+    <g transform="translate(972 117)"><g class="spool takeup"><use xlink:href="#reel"/></g></g>
+    <path d="M808 48H972" stroke="#ba813c" stroke-width="2"/>
+    <g stroke="#996636" stroke-width="4" stroke-linecap="round">
+      <path d="M828 215H897M828 226H897M828 237H897M828 248H897"/>
+    </g>
+    <circle cx="945" cy="229" r="20" fill="#090909" stroke="#eeb464" stroke-width="2"/>
+    <path d="M945 229L954 218" stroke="#f4b443" stroke-width="3"/>
+    <circle cx="833" cy="275" r="5" fill="#f0a500" class="lamp"/>
+    <text x="850" y="280" font-size="14">35 MM</text>
+    <ellipse class="lamp" cx="745" cy="225" rx="53" ry="73" fill="url(#halo)"/>
+    <rect y="26" width="1120" height="324" fill="url(#lines)"/>
+  </g>
+</svg>

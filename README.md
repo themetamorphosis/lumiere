@@ -1,74 +1,150 @@
-# Lumière
+<p align="center">
+  <img src="docs/projector.svg" width="100%" alt="Lumière — a personal tracker for movies, TV and anime">
+</p>
 
-Track the movies, TV and anime you've watched, want to watch, and are
-watching. Share read-only lists by link, add friends by handle, and send each
-other recommendations.
+<p align="center">
+  <strong>“What was that movie you told me to watch?”</strong><br>
+  Save the recommendation, keep track of what you’re watching, and send a favorite back.
+</p>
 
-| Path | What |
-|---|---|
-| `apps/web` | Next.js 16 / React 19 / Tailwind 4 app, including the `/admin` panel |
-| `services/api` | Go API (chi, pgx, go-redis) |
-| `android` | Android app (Kotlin, Compose), in progress: [plan](android/PLAN.md) |
-| `docs/PLAN.md` | Architecture, Redis usage, admin design |
-| `docker-compose.yml` | Postgres 17, Redis 8, API, web |
+<p align="center">
+  <a href="#your-library">Your library</a> &nbsp; / &nbsp;
+  <a href="#quick-start"><strong>Quick start</strong></a> &nbsp; / &nbsp;
+  <a href="#android">Android</a> &nbsp; / &nbsp;
+  <a href="#behind-the-scenes">Behind the scenes</a> &nbsp; / &nbsp;
+  <a href="#development">Development</a>
+</p>
 
-The two former repositories (`lumiere-frontend`, `lumiere-backend`) were merged
-here with their full history. The original Python/FastAPI backend lives on in
-git history (`git log -- legacy/api-python`); the Go API replaced it with the
-same routes and JSON, and adopts its database in place.
+## Your library
 
-## Run it
+Lumière keeps your movies, TV shows and anime together. Add friends by handle to trade recommendations in direct messages, or send a read-only link to a list when it’s someone else’s turn to pick.
 
-Requires Docker only.
+| | List | What goes here |
+| :---: | :--- | :--- |
+| 🎟️ | **Wishlist** | The film your friend swears you’ll love. Save it before it disappears up the chat. |
+| 🍿 | **Pending** | The show you’re halfway through and the anime you’re watching as it airs. |
+| 🎬 | **Watched** | Everything you’ve finished, including that movie you remember only by its poster. |
+| ⭐ | **Favorites** | The ones you’d happily watch again with someone seeing them for the first time. |
+
+## Quick start
+
+From the repository root, use **Docker with Compose** and **Make**. For a fresh checkout, copy the example configuration and generate a secret with OpenSSL.
 
 ```bash
 cp .env.example .env
+openssl rand -base64 48
 ```
 
-Set `SECRET_KEY` (`openssl rand -base64 48`), and optionally `TMDB_API_KEY`
-and `ADMIN_EMAILS`. Then:
+Paste the generated value into `SECRET_KEY` in `.env`. Add a [TMDB API key](https://www.themoviedb.org/settings/api) as `TMDB_API_KEY` to enable title search, discovery and posters. Keep `.env` private.
 
 ```bash
 make up
 ```
 
-Open http://localhost:3000. Register, then restart the api so an address
-listed in `ADMIN_EMAILS` is promoted (registering alone never grants the role),
-or promote an existing account directly:
+Open **[Lumière on localhost](http://localhost:3000)** and register. Try searching for a film a friend recommended and saving it to **Wishlist**. The API listens on port `8000`.
+
+<details>
+<summary><strong>Admin access</strong></summary>
+
+After registering, promote your account from the repository root.
 
 ```bash
 make promote-admin EMAIL=you@example.com
 ```
 
-The admin panel is at http://localhost:3000/admin (also in the profile menu
-for admins).
+Alternatively, set `ADMIN_EMAILS` to a comma-separated list in `.env` and run `make up` to apply the configuration. If you register a listed account after the API starts, restart it with `docker compose restart api` to apply the promotion. Registration alone never grants admin access.
 
-## Develop
+Open the [admin panel](http://localhost:3000/admin) or use the admin entry in your profile menu.
+
+</details>
+
+<details>
+<summary><strong>Optional services, logs and shutdown</strong></summary>
+
+See [`.env.example`](.env.example) for the complete configuration.
+
+| Feature | Settings |
+| --- | --- |
+| Password recovery | Set `SMTP_HOST` and the mail server credentials, port, sender and TLS settings |
+| Assistant | Configure `AI_API_KEY`, `AI_API_URL` and `AI_MODEL` for your provider |
+| Android App Links | Set `ANDROID_CERT_SHA256` to the signing certificate fingerprint |
+
+Use `make logs` to follow API and web logs. Run `make down` to stop the stack and keep the data volumes.
+
+</details>
+
+## Android
+
+The native **Kotlin and Jetpack Compose** app is in development. Choose **Local mode** to keep your library on your phone without an account or server, or connect to your Lumière instance. Local mode still uses the network for online features such as fetching title details and posters.
 
 ```bash
-make test        # Go vet + integration tests, web typecheck/lint/unit tests
-make test-api
-make test-web
-make verify      # all of the above plus the Android gates; run before pushing
-make android-apk # debug APK of the Android app
+make android-apk
 ```
 
-Run the pieces outside Docker:
+The debug build lands at `android/app/build/outputs/apk/debug/app-debug.apk`. To target a hosted instance, replace the example addresses below with your API URL and web host.
 
 ```bash
-docker compose up -d postgres redis
-cd services/api && cp .env.example .env && go run ./cmd/api
-cd apps/web && cp .env.example .env.local && npm ci && npm run dev
+make android-apk API=https://api.example.com/api/v1 WEB=example.com
 ```
 
-For the API outside Docker, expose the Postgres and Redis ports or point
-`DATABASE_URL` / `REDIS_URL` at your own instances.
+[Android source](android/) · [Build plan and device checks](android/PLAN.md)
 
-## Moving from the Python backend
+## Behind the scenes
 
-Point the Go API at the existing database. On start it runs
-`services/api/internal/db/migrations`, which are idempotent and match the last
-Alembic revision, then adds the admin columns and audit table. Existing
-passwords (bcrypt) and sessions (same JWT claims and secret) keep working.
-`DATABASE_URL` values in SQLAlchemy form (`postgresql+asyncpg://…`) are
-accepted.
+| Component | Stack | Where to look |
+| --- | --- | --- |
+| Web and admin | Next.js 16, React 19, Tailwind CSS 4 | [`apps/web`](apps/web/) |
+| API | Go, chi, pgx, go-redis | [`services/api`](services/api/) |
+| Android | Kotlin, Jetpack Compose | [`android`](android/) |
+| Database and cache | PostgreSQL 17, Redis 8 | [`docker-compose.yml`](docker-compose.yml) |
+
+[Architecture and design decisions](docs/PLAN.md) · [Build commands](Makefile)
+
+## Development
+
+Run these from the repository root. The Makefile uses pinned toolchain containers.
+
+```bash
+make test-api    # Go vet and tests with disposable Postgres and Redis
+make test-web    # TypeScript, lint and unit tests
+make test        # Both API and web checks
+make verify      # Full pre-push checks, including Android lint, coverage and release build
+```
+
+<details>
+<summary><strong>Run the API and web app outside Docker</strong></summary>
+
+The default Compose stack keeps PostgreSQL and Redis on its internal network. To use those containers from the host, publish their ports locally with a Compose override and start them with `docker compose up -d postgres redis`. You can also use your own instances.
+
+**API** — In one terminal, copy the example file on first setup.
+
+```bash
+cd services/api
+cp .env.example .env
+```
+
+Set `SECRET_KEY`, `DATABASE_URL` and `REDIS_URL` in that file, then run `go run ./cmd/api` from the same directory.
+
+**Web** — Open another terminal at the repository root.
+
+```bash
+cd apps/web
+cp .env.example .env.local
+npm ci
+npm run dev
+```
+
+</details>
+
+<details>
+<summary><strong>Moving from the Python backend</strong></summary>
+
+The original `lumiere-frontend` and `lumiere-backend` repositories were merged here with their history. Find the former FastAPI service with `git log -- legacy/api-python`.
+
+The Go API keeps the same routes and JSON format. Back up the existing database, point `DATABASE_URL` at it and keep the same JWT secret to preserve sessions. SQLAlchemy URLs beginning with `postgresql+asyncpg://` are accepted.
+
+On startup the API runs [idempotent migrations](services/api/internal/db/migrations/) matching the last Alembic revision, then adds the admin columns and audit table. Existing bcrypt passwords continue to work.
+
+</details>
+
+<p align="center"><a href="#your-library">↑ Back to your library</a></p>
