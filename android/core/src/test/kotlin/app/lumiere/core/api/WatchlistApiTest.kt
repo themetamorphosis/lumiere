@@ -58,24 +58,36 @@ class WatchlistApiTest {
     private val heatJson = itemJson("w1", "Heat", tmdbId = 949, year = 1995, cover = "https://image.tmdb.org/p.jpg")
 
     @Test
-    fun theWholeWatchlistIsReadPageByPage() =
+    fun theWholeWatchlistIsReadInOneRequest() =
         runTest {
-            server.answer = { seen ->
-                if (seen.query == "limit=500&offset=0") {
-                    json("""{"items":[$heatJson],"total":2,"limit":500,"offset":0,"has_more":true}""")
-                } else {
-                    json(
-                        """{"items":[${itemJson("w2", "Dark", "pending", "tv", updated = "2026-12-11T11:00:00+01:00")}],
-                        "total":2,"limit":500,"offset":1,"has_more":false}""",
-                    )
-                }
+            server.answer = {
+                json(
+                    """{"items":[$heatJson,${itemJson("w2", "Dark", "pending", "tv", updated = "2026-12-11T11:00:00+01:00")}],
+                    "total":2,"limit":0,"offset":0,"has_more":false}""",
+                )
             }
             val items = server.api().watchlist().value()
             assertEquals(listOf(heat, items[1]), items)
             assertEquals(ItemDraft("Dark", MediaType.TV, Status.WATCHING, genres = listOf("Crime"), runtime = 170), items[1].draft)
             assertEquals(heat.updatedAt - 500, items[1].updatedAt)
-            assertEquals(listOf("limit=500&offset=0", "limit=500&offset=1"), server.to("/watchlist").map { it.query })
-            assertEquals(listOf("a1", "a1"), server.to("/watchlist").map { it.bearer })
+            // One request is one snapshot: titles changing between pages cannot slip through.
+            assertEquals(listOf("limit=0"), server.to("/watchlist").map { it.query })
+            assertEquals(listOf("a1"), server.to("/watchlist").map { it.bearer })
+        }
+
+    @Test
+    fun aLibraryPastOnePageIsStillReadWhole() =
+        runTest {
+            val fake = FakeWatchlist(server)
+            repeat(501) { fake.seed("Title $it", tmdbId = it + 1L) }
+            assertEquals(
+                501,
+                server
+                    .api()
+                    .watchlist()
+                    .value()
+                    .size,
+            )
         }
 
     @Test

@@ -88,14 +88,15 @@ class FakeWatchlist(
     private fun page(query: String): MockResponse {
         val params = query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
         val limit = params.getValue("limit").toInt()
-        val offset = params.getValue("offset").toInt()
+        val offset = params["offset"]?.toInt() ?: 0
         val sorted = items.values.sortedByDescending { Instant.parse(it.getValue("updatedAt").jsonPrimitive.content) }
-        val slice = sorted.drop(offset).take(limit)
+        // As the server does: a limit of 0 is everything.
+        val slice = sorted.drop(offset).let { if (limit == 0) it else it.take(limit) }
         return json(
             buildJsonObject {
                 put("items", JsonArray(slice))
                 put("total", sorted.size)
-                put("has_more", offset + limit < sorted.size)
+                put("has_more", limit > 0 && offset + limit < sorted.size)
             }.toString(),
         )
     }

@@ -23,26 +23,15 @@ import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.OffsetDateTime
 
-// The most the server hands over in one page.
-private const val PAGE = 500
 private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
-/** The signed-in person's whole watchlist, newest change first. */
-suspend fun LumiereApi.watchlist(): ApiResult<List<Item>> {
-    val all = mutableListOf<Item>()
-    while (true) {
-        val page =
-            call("GET", "watchlist", query = mapOf("limit" to "$PAGE", "offset" to "${all.size}")) { json ->
-                json.list("items").map(::itemOf) to
-                    json.jsonObject
-                        .getValue("has_more")
-                        .jsonPrimitive.boolean
-            }
-        if (page !is ApiResult.Ok) return page as ApiResult.Problem
-        all += page.value.first
-        if (!page.value.second) return ApiResult.Ok(all)
-    }
-}
+/**
+ * The signed-in person's whole watchlist, newest change first. It is asked for in one request (a limit
+ * of 0 is everything), because pages by offset shift whenever a title changes meanwhile, and a title
+ * that slips between two pages would silently be missing here.
+ */
+suspend fun LumiereApi.watchlist(): ApiResult<List<Item>> =
+    call("GET", "watchlist", query = mapOf("limit" to "0")) { json -> json.list("items").map(::itemOf) }
 
 suspend fun LumiereApi.create(draft: ItemDraft): ApiResult<Item> = call("POST", "watchlist", draft.json().body(), read = ::itemOf)
 
