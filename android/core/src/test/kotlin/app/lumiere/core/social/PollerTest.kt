@@ -90,4 +90,15 @@ class PollerTest {
             assertEquals(paused + 1, ticks)
             second.cancel()
         }
+
+    @Test
+    fun theGapCanBeChosenAndASecondPollerKeepsIt() =
+        runTest {
+            val ticks = mutableListOf<Long>()
+            val second = Poller(now = { currentTime }, every = 1_000).another()
+            val job = launch { second.poll { ticks += currentTime } }
+            advanceTimeBy(2_500)
+            assertEquals(listOf(0L, 1_000L, 2_000L), ticks)
+            job.cancel()
+        }
 }

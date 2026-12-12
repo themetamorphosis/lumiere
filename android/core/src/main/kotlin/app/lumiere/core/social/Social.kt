@@ -67,6 +67,9 @@ class Social(
     /** Checks the badge now and every 15 seconds while the app is in front (see [Poller]). */
     suspend fun poll() = poller.poll { checkUnread() }
 
+    /** Checks [chat] for new messages on a rhythm of its own, for as long as it is not cancelled. */
+    suspend fun follow(chat: Chat) = poller.another().poll { chat.check() }
+
     /** People whose handle starts with [typed]; nothing is asked until it is long enough. */
     suspend fun search(typed: String): ApiResult<List<Found>> {
         val term = searchTerm(typed) ?: return ApiResult.Ok(emptyList())

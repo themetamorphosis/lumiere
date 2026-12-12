@@ -289,4 +289,15 @@ class SocialTest {
         assertEquals("@ada", Person("1", "ada", null, null).label)
         assertEquals("Someone", Person("1", null, null, null).label)
     }
+
+    @Test
+    fun followingAChatChecksItOnItsOwnTick() =
+        runBlocking {
+            val social = social()
+            server.answer = { json("""{"messages":[],"has_more":false}""") }
+            val chat = social.chat(Person("u2", "ada", null, null), "me")
+            val job = launch { social.follow(chat) }
+            withTimeout(5_000) { while (server.seen.none { it.path == "/messages/u2" }) delay(10) }
+            job.cancel()
+        }
 }

@@ -14,6 +14,7 @@ private const val IDLE_MS = 30 * 60_000L
  * Cancel [poll] when the app goes to the background.
  */
 class Poller(
+    private val every: Long = EVERY_MS,
     private val now: () -> Long,
 ) {
     private data class Touched(
@@ -22,6 +23,9 @@ class Poller(
     )
 
     private val touched = MutableStateFlow(Touched(0, 0))
+
+    /** A poller of its own with the same clock and gap, for one chat. */
+    fun another() = Poller(every, now)
 
     /** Someone used the app. */
     fun touch() = touched.update { Touched(it.count + 1, now()) }
@@ -35,7 +39,7 @@ class Poller(
                 touched.first { it != last }
             } else {
                 tick()
-                delay(EVERY_MS)
+                delay(every)
             }
         }
     }
