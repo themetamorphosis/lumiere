@@ -46,6 +46,7 @@ import app.lumiere.Notice
 import app.lumiere.R
 import app.lumiere.core.assistant.ToolCard
 import app.lumiere.core.assistant.Turn
+import app.lumiere.core.assistant.line
 import app.lumiere.core.assistant.runsOf
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.media.CatalogueTitle
@@ -229,28 +230,8 @@ private fun CardView(
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().testTag("tool-card"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        when (card) {
-            is ToolCard.Search -> {
-                card.titles.forEach { FoundTitle(it, graph) }
-            }
-
-            is ToolCard.Library -> {
-                if (card.error ==
-                    null
-                ) {
-                    Text("Read your library · ${card.titles} titles", style = MaterialTheme.typography.labelLarge, color = muted)
-                }
-            }
-
-            is ToolCard.Added -> {
-                val line = if (card.error == null) "Added ${card.title} to your library" else "Could not add ${card.title}: ${card.error}"
-                Text(line, style = MaterialTheme.typography.labelLarge, color = muted)
-            }
-
-            is ToolCard.Other -> {}
-        }
-        // What a tool said went wrong (an add says it above).
-        if (card !is ToolCard.Added) card.error?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = muted) }
+        if (card is ToolCard.Search) card.titles.forEach { FoundTitle(it, graph) }
+        card.line()?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = muted) }
     }
 }
 

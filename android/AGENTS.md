@@ -39,6 +39,13 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Checking** (`Poller`): every 15 s only while the app is in front, paused after 30 minutes without a touch. The shell runs it while `STARTED` and signed in; tests set `pollEvery` short.
 - **Tests** use `FakeSocial` (inside `FakeLumiere`): `befriend`, `asks`, `says`, `sentTo`, `stateOf`.
 
+## Assistant
+
+- **One implementation, on the server**: `POST /ai/chat` (`services/api/internal/handlers/ai.go`) holds the provider (`AI_API_URL` / `AI_MODEL` / `AI_API_KEY` on the API), the three tools, the caps (20 messages, 4000 characters, 8 tool turns) and the per-user rate limit. The web's `/api/chat` only proxies it and turns the events into plain text.
+- **Events** are `data:` lines of JSON: `text`, `tool` (with its result), `error`, `done`. A stream with neither `error` nor `done` was cut, and shows Retry.
+- **App**: `LumiereApi.stream` (same renewal as `call`, no whole-call timeout), `core/assistant` (`Assistant` keeps the conversation; `ToolCard`s; the server keeps no history, so each question resends the latest 20 turns). The screen is under More, Account mode only; `AppGraph.assistant` is cleared on sign-out.
+- **Tests** use `FakeAssistant` (inside `FakeLumiere`): `answers`, `questions`, `refuse`, `enabled`.
+
 ## Backup and import
 
 - **The web reads and writes the same file.** Both test suites use `apps/web/__tests__/fixtures/web-export.json` and `phone-export.json` (here `WebContractTest`), so a changed field has to change on both sides. A new layout raises `BACKUP_VERSION` in `core/backup/Format.kt` and `apps/web/lib/libraryExport.ts`; older apps then refuse the file.

@@ -64,6 +64,14 @@ sealed interface ToolCard {
     ) : ToolCard
 }
 
+/** The line a card shows under the answer; null when the tool has nothing to say (a search shows its titles instead). */
+fun ToolCard.line(): String? =
+    when (this) {
+        is ToolCard.Library -> error ?: "Read your library · $titles ${if (titles == 1) "title" else "titles"}"
+        is ToolCard.Added -> if (error == null) "Added $title to your library" else "Could not add $title: $error"
+        else -> error
+    }
+
 /** One `data:` line as an event; null for anything that is not one this app knows. */
 fun assistantEvent(data: String): AssistantEvent? {
     val json = runCatching { Json.parseToJsonElement(data) }.getOrNull() as? JsonObject ?: return null

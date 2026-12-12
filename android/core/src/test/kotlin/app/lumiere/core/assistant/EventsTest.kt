@@ -104,4 +104,17 @@ class EventsTest {
         assertEquals("", unnamed.id)
         assertEquals(ToolCard.Other("", null), unnamed.card)
     }
+
+    @Test
+    fun eachCardHasItsLine() {
+        assertEquals("Read your library · 12 titles", ToolCard.Library(12, null).line())
+        assertEquals("Read your library · 1 title", ToolCard.Library(1, null).line())
+        assertEquals("Failed to fetch user library.", ToolCard.Library(0, "Failed to fetch user library.").line())
+        assertEquals("Added Arrival to your library", ToolCard.Added("Arrival", null).line())
+        assertEquals("Could not add Arrival: Nope", ToolCard.Added("Arrival", "Nope").line())
+        assertNull(ToolCard.Search(emptyList(), null).line())
+        assertEquals("Failed to search media.", ToolCard.Search(emptyList(), "Failed to search media.").line())
+        assertNull(ToolCard.Other("x", null).line())
+        assertEquals("Unknown tool: x", ToolCard.Other("x", "Unknown tool: x").line())
+    }
 }
