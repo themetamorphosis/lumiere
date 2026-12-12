@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.lumiere.core.api.LumiereApi
+import app.lumiere.core.assistant.Assistant
 import app.lumiere.core.auth.AccountSession
 import app.lumiere.core.backup.BackupEvery
 import app.lumiere.core.backup.Backups
@@ -110,6 +111,9 @@ class AppGraph(
     /** Friends, chats and the unread count of the signed-in account. */
     val social = Social(api, Poller(pollEvery, System::currentTimeMillis))
 
+    /** The conversation with the server's assistant. */
+    val assistant = Assistant(api)
+
     /** Who is signed in, if anyone. */
     val session = AccountSession(api, tokens)
 
@@ -205,6 +209,7 @@ class AppGraph(
         leaving = true
         session.signOut()
         social.clear()
+        assistant.clear()
         forgetAccount()
         prefs.setMode(AppMode.Local)
         leaving = false
@@ -214,6 +219,7 @@ class AppGraph(
     private suspend fun leaveAccount(why: String?) {
         session.ended()
         social.clear()
+        assistant.clear()
         forgetAccount()
         prefs.setMode(null)
         if (why != null) notice.value = Notice(why)

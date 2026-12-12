@@ -28,6 +28,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import app.lumiere.core.backup.BackupKind
 import app.lumiere.core.model.Status
@@ -374,6 +375,35 @@ class ScreenshotTest {
         ui.waitForText("Have you seen this yet?")
         ui.mainClock.advanceTimeBy(2_000)
         shoot(name, ui.onNode(hasTestTag("chat")))
+    }
+
+    @Test
+    fun assistantLight() = assistant("assistant-light", ThemeMode.Light)
+
+    @Test
+    fun assistantDark() = assistant("assistant-dark", ThemeMode.Dark)
+
+    private fun assistant(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        lumiere.assistant.answers +=
+            listOf(
+                listOf(
+                    FakeAssistant.library(12),
+                    FakeAssistant.search("Dune", "Arrival"),
+                    FakeAssistant.text("You like **slow, serious science fiction**. Two to try next:"),
+                    FakeAssistant.DONE,
+                ),
+            )
+        open(signedIn(theme), "More")
+        ui.waitForText("Assistant")
+        ui.onNodeWithText("Assistant").performClick()
+        ui.onNode(hasText("Message") and hasSetTextAction()).performTextReplacement("Recommend something like my library")
+        ui.onNodeWithContentDescription("Send").performClick()
+        ui.waitForText("Dune")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("assistant")))
     }
 
     @Test

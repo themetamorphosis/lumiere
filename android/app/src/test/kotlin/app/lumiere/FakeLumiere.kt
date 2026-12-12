@@ -42,6 +42,9 @@ class FakeLumiere : ExternalResource() {
     /** The account's friends and chats, and the people it can find. */
     val social = FakeSocial()
 
+    /** The server's assistant. */
+    val assistant = FakeAssistant()
+
     /** The watchlist, oldest first. */
     val items: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
     private var next = 1
@@ -109,6 +112,7 @@ class FakeLumiere : ExternalResource() {
         shares.answer(method, path, body, bearer != null && bearer == access)?.let { return it }
         if (bearer == null || bearer != access) return detail(401, "Not authenticated")
         social.answer(method, path, body)?.let { return it }
+        assistant.answer(method, path, body)?.let { return it }
         return when {
             path == "/auth/me" && method == "GET" -> json(me())
             path == "/auth/me" -> profile(JSONObject(body))
@@ -248,6 +252,8 @@ class FakeLumiere : ExternalResource() {
     }
 
     companion object {
+        fun ok(body: String) = MockResponse(body = body)
+
         fun detail(
             code: Int,
             text: String,

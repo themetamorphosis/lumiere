@@ -20,7 +20,7 @@ is an ancestor of `android/plan`). `make verify` passes on the merged code,
 which has not yet been run on an emulator or a phone. Still open: Phase 6's
 checks against `make up` and its App Link verification, Phase 7's and Phase 8's
 walks on devices (two real phones for Social).
-Next: those checks against the real server and on devices, then Phase 9. Phases run in order. A phase starts only when the one before it
+**Phase 9 is built and tested** (2026-12-12, branch `android/phase-9`, `make verify` passes): the Go endpoint, the web route on it, and the app's Assistant under More. Not yet done: the walk on devices, and a real provider key (tests fake the provider). Next: those checks against the real server and on devices, then Phase 10. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with

@@ -36,6 +36,7 @@ import java.util.concurrent.TimeUnit
 
 // Long enough for an avatar to go up on a slow connection.
 private const val TIMEOUT_SECONDS = 30L
+private const val STREAM_SILENCE_SECONDS = 60L
 private val JSON_TYPE = "application/json; charset=utf-8".toMediaType()
 
 /** A signed-in person, as the server describes them. */
@@ -83,6 +84,13 @@ class LumiereApi(
     private val tokens: TokenStore,
     private val client: OkHttpClient = OkHttpClient.Builder().callTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS).build(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    // An answer can take minutes to finish, so the whole-call limit is lifted; a silence still ends it.
+    private val streaming: OkHttpClient =
+        client
+            .newBuilder()
+            .callTimeout(0, TimeUnit.SECONDS)
+            .readTimeout(STREAM_SILENCE_SECONDS, TimeUnit.SECONDS)
+            .build(),
 ) {
     private val renewing = Mutex()
     private val ended = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -190,12 +198,36 @@ class LumiereApi(
         val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
         val url = base.at(path, query)
         if (!authed) return answer(exchange(url, method, body, null) ?: return ApiResult.Offline, read)
+        return withSession(base, { exchange(url, method, body, it) }) { answer(it, read) }
+    }
+
+    /**
+     * POSTs [body] to [path] and hands every `data:` line of the Server-Sent Events it answers
+     * with to [onData] as it arrives. Ok once the stream ends, cut short or not: the caller
+     * decides whether what it got was complete.
+     */
+    internal suspend fun stream(
+        path: String,
+        body: RequestBody,
+        onData: (String) -> Unit,
+    ): ApiResult<Unit> {
+        val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
+        val url = base.at(path)
+        return withSession(base, { open(url, body, it, onData) }) { if (it.code / 100 == 2) ApiResult.Ok(Unit) else problemOf(it) }
+    }
+
+    // Sends with the session's token, renewing it once if the server says it has expired.
+    private suspend fun <T> withSession(
+        base: HttpUrl,
+        send: suspend (String) -> Reply?,
+        finish: (Reply) -> ApiResult<T>,
+    ): ApiResult<T> {
         val held = tokens.read() ?: return end(SESSION_ENDED)
-        var reply = exchange(url, method, body, held.access) ?: return ApiResult.Offline
+        var reply = send(held.access) ?: return ApiResult.Offline
         if (reply.code == 401) {
             val renewal = renew(held, base)
             if (renewal is Renewal.Not) return renewal.problem
-            reply = exchange(url, method, body, (renewal as Renewal.Fresh).tokens.access) ?: return ApiResult.Offline
+            reply = send((renewal as Renewal.Fresh).tokens.access) ?: return ApiResult.Offline
             if (reply.code == 401) return end(SESSION_ENDED)
         }
         // Only a suspended account is refused outright once signed in.
@@ -203,7 +235,7 @@ class LumiereApi(
             val said = detailOf(reply)
             return end(if (said is JsonPrimitive) said.content else SUSPENDED)
         }
-        return answer(reply, read)
+        return finish(reply)
     }
 
     // Renews [stale] unless another call already has; one renewal at a time.
@@ -277,6 +309,42 @@ class LumiereApi(
             if (access != null) request.header("Authorization", "Bearer $access")
             try {
                 client.newCall(request.build()).execute().use { Reply(it.code, it.body.string(), it.header("Retry-After")) }
+            } catch (_: IOException) {
+                null
+            }
+        }
+
+    // One streamed request. A failure answer is read whole; a good one is read line by line, and a
+    // connection that drops part-way just ends the lines (null only when nothing was answered).
+    private suspend fun open(
+        url: HttpUrl,
+        body: RequestBody,
+        access: String,
+        onData: (String) -> Unit,
+    ): Reply? =
+        withContext(io) {
+            val request =
+                Request
+                    .Builder()
+                    .url(url)
+                    .post(body)
+                    .header("Accept", "text/event-stream")
+                    .header("Authorization", "Bearer $access")
+                    .build()
+            try {
+                streaming.newCall(request).execute().use { res ->
+                    if (res.code / 100 != 2) return@use Reply(res.code, res.body.string(), res.header("Retry-After"))
+                    try {
+                        val source = res.body.source()
+                        while (true) {
+                            val line = source.readUtf8Line() ?: break
+                            if (line.startsWith("data: ")) onData(line.removePrefix("data: "))
+                        }
+                    } catch (_: IOException) {
+                        // Cut short: the lines so far stand.
+                    }
+                    Reply(res.code, "", null)
+                }
             } catch (_: IOException) {
                 null
             }

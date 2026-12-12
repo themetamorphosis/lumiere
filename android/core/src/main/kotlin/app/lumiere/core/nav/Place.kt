@@ -13,6 +13,7 @@ enum class Place(
     Wishlist("Wishlist"),
     Data("Your data"),
     Share("Share links"),
+    Assistant("Assistant"),
     More("More"),
     ;
 
@@ -26,8 +27,8 @@ enum class Place(
         /**
          * The places listed under More because the bar has no room for them. Your data
          * backs up and imports the phone's own library, so it is not offered with an account.
-         * Share links need an account to keep them.
+         * Share links need an account to keep them, and the assistant lives on the server.
          */
-        fun underMore(mode: AppMode): List<Place> = if (mode == AppMode.Account) listOf(Wishlist, Share) else listOf(Data)
+        fun underMore(mode: AppMode): List<Place> = if (mode == AppMode.Account) listOf(Wishlist, Share, Assistant) else listOf(Data)
     }
 }

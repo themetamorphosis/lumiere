@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -229,23 +230,37 @@ func (s *Server) createWatchlistItem(w http.ResponseWriter, r *http.Request) {
 		v.Write(w)
 		return
 	}
-	it := in.toItem(currentUser(r).ID)
-	if in.TmdbID == nil {
-		fillFrom(it, cachedMetadata(s.Media.GetCached(r.Context(), it.Title, it.MediaType, it.Year)))
-	}
-	created, err := models.ScanWatchlistItem(s.DB.QueryRow(r.Context(), insertItemSQL+` RETURNING `+models.WatchlistColumns, itemArgs(it)...))
-	if db.IsUniqueViolation(err) {
-		httpx.Error(w, 400, "Item already exists in your watchlist")
+	created, err := s.insertItem(r.Context(), currentUser(r).ID, &in)
+	var es errStatus
+	if errors.As(err, &es) {
+		httpx.Error(w, es.code, es.msg)
 		return
 	}
 	if err != nil {
 		s.internal(w, r, err)
 		return
 	}
+	httpx.JSON(w, 200, created)
+}
+
+// insertItem stores a validated item for the user and queues enrichment. A
+// duplicate comes back as an errStatus so callers can word it their own way.
+func (s *Server) insertItem(ctx context.Context, userID string, in *itemInput) (*models.WatchlistItem, error) {
+	it := in.toItem(userID)
+	if in.TmdbID == nil {
+		fillFrom(it, cachedMetadata(s.Media.GetCached(ctx, it.Title, it.MediaType, it.Year)))
+	}
+	created, err := models.ScanWatchlistItem(s.DB.QueryRow(ctx, insertItemSQL+` RETURNING `+models.WatchlistColumns, itemArgs(it)...))
+	if db.IsUniqueViolation(err) {
+		return nil, errStatus{400, "Item already exists in your watchlist"}
+	}
+	if err != nil {
+		return nil, err
+	}
 	if anyMetadataMissing(created) {
 		s.enrichLater(created.ID, created.Title, created.MediaType, created.Year, created.TmdbID)
 	}
-	httpx.JSON(w, 200, created)
+	return created, nil
 }
 
 type identity struct {
