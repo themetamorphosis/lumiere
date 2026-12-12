@@ -153,10 +153,8 @@ private fun UserSheet(
     onClose: () -> Unit,
 ) {
     val user = detail.user
-    val me =
-        graph.session.account.value
-            ?.id
-            .orEmpty()
+    val account by graph.session.account.collectAsStateWithLifecycle()
+    val me = account?.id.orEmpty()
     var pending by remember { mutableStateOf<UserAction?>(null) }
     var typed by remember { mutableStateOf("") }
     val screen = rememberCoroutineScope()
