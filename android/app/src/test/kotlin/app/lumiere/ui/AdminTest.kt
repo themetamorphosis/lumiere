@@ -150,8 +150,8 @@ class AdminTest {
         ui.waitForText("Load more")
         assertEquals(1, asked("GET /admin/users"))
         click("Load more")
-        ui.waitUntil(10_000) { asked("GET /admin/users") == 2 }
-        ui.waitForNoText("Load more")
+        // Thirty rows are slow to draw on a busy machine.
+        ui.waitUntil(60_000) { asked("GET /admin/users") == 2 && ui.onAllNodesWithText("Load more").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

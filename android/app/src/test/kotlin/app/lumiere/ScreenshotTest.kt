@@ -283,7 +283,7 @@ class ScreenshotTest {
     @Test
     fun adminUserSheetDark() {
         admin(null, ThemeMode.Dark, "Users", "Bo")
-        ui.onNodeWithText("Bo").performClick()
+        ui.onNodeWithText("Bo").performSemanticsAction(SemanticsActions.OnClick)
         ui.waitForText("Titles: 3")
         ui.mainClock.advanceTimeBy(2_000)
         shoot("admin-user-sheet-dark", ui.onNode(hasTestTag("user-sheet")))
@@ -300,7 +300,9 @@ class ScreenshotTest {
         ui.waitForText("Admin")
         ui.onNodeWithText("Admin").performClick()
         ui.waitForText("Overview")
-        if (section != "Overview") ui.onNode(hasText(section) and hasAnyAncestor(hasTestTag("page"))).performClick()
+        if (section != "Overview") {
+            ui.onNode(hasText(section) and hasAnyAncestor(hasTestTag("page"))).performSemanticsAction(SemanticsActions.OnClick)
+        }
         ui.waitForText(ready)
         ui.mainClock.advanceTimeBy(2_000)
         if (name != null) shoot(name)
