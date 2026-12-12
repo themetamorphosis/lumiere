@@ -45,6 +45,9 @@ fun Item.attachment(): Attachment = Attachment(title, mediaType, year, draft.cov
 
 fun Message.isFrom(person: String): Boolean = from == person
 
+/** One line for a chat row: the text, else the title that was sent. */
+fun Message.preview(): String = body ?: attachment?.let { "Sent ${it.title}" }.orEmpty()
+
 /** Titles in your whole library whose name contains [text], newest change first: what a chat can send. */
 suspend fun Library.picks(
     text: String,

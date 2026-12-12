@@ -80,4 +80,12 @@ class RulesTest {
         assertTrue(message.isFrom("me"))
         assertFalse(message.isFrom("u2"))
     }
+
+    @Test
+    fun aChatRowShowsTheTextOrTheTitleSent() {
+        val dune = Attachment("Dune", MediaType.MOVIE, null, null)
+        assertEquals("hi", Message("m", "u2", "me", "hi", dune, null, 1).preview())
+        assertEquals("Sent Dune", Message("m", "u2", "me", null, dune, null, 1).preview())
+        assertEquals("", Message("m", "u2", "me", null, null, null, 1).preview())
+    }
 }

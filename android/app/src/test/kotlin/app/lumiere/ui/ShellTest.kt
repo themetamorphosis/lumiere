@@ -112,7 +112,7 @@ class ShellTest {
     fun withAnAccountSocialTakesTheWishlistsSeatAndTheWishlistIsUnderMore() {
         show(testGraph(AppMode.Account))
         open("Social")
-        ui.onNodeWithText("Friends and chats").assertIsDisplayed()
+        ui.onNodeWithText("No friends yet").assertIsDisplayed()
         assertEquals(0, ui.onAllNodes(navTab("Wishlist")).fetchSemanticsNodes().size)
         home()
         more()

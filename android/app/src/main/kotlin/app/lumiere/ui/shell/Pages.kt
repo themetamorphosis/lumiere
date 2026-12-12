@@ -26,10 +26,8 @@ import app.lumiere.R
 import app.lumiere.core.nav.Place
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
-import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.IconBadge
 import app.lumiere.ui.common.LocalBarSpace
-import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.Scene
@@ -60,26 +58,6 @@ fun Page(
         ) {
             item(key = "title") { PageTitle(title, onBack) }
             content()
-        }
-    }
-}
-
-/** Social, until it arrives: every other place has a page of its own. */
-@Composable
-fun EmptyPlacePage(
-    place: Place,
-    online: () -> Boolean,
-    onBack: (() -> Unit)?,
-) {
-    Page(place.title, onBack) {
-        if (!online()) item(key = "offline") { OfflineBanner() }
-        item(key = "empty") {
-            EmptyState(
-                R.drawable.ic_group,
-                "Friends and chats",
-                "Add friends, chat and send each other titles. Coming in a later update.",
-                Modifier.padding(top = 72.dp),
-            )
         }
     }
 }

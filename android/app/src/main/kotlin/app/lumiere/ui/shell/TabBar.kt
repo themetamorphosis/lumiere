@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,6 +52,8 @@ data class TabItem(
     @param:DrawableRes val selectedIcon: Int,
     val selected: Boolean,
     val onClick: () -> Unit,
+    /** How many things wait here; shown as a small count over the icon when above zero. */
+    val badge: Int = 0,
 )
 
 /**
@@ -107,7 +111,9 @@ fun TabBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(painterResource(if (item.selected) item.selectedIcon else item.icon), null, Modifier.size(23.dp), tint = ink)
+                    BadgedBox(badge = { if (item.badge > 0) Badge { Text("${item.badge}") } }) {
+                        Icon(painterResource(if (item.selected) item.selectedIcon else item.icon), null, Modifier.size(23.dp), tint = ink)
+                    }
                     Text(item.label, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
                 }
             }

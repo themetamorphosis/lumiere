@@ -36,6 +36,9 @@ class FakeLumiere : ExternalResource() {
     var handle: String? = null
     var image: String? = null
 
+    /** The account's friends and chats, and the people it can find. */
+    val social = FakeSocial()
+
     /** The watchlist, oldest first. */
     val items: MutableList<JSONObject> = Collections.synchronizedList(mutableListOf())
     private var next = 1
@@ -75,6 +78,7 @@ class FakeLumiere : ExternalResource() {
                     instead[key]?.let { return it }
                     val body = request.body?.utf8().orEmpty()
                     val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
+                    social.url = request.url
                     return answer(request.method, path, body, bearer, request.url.queryParameter("offset"))
                 }
             }
@@ -100,6 +104,7 @@ class FakeLumiere : ExternalResource() {
             "/auth/password-reset/confirm" -> return ok()
         }
         if (bearer == null || bearer != access) return detail(401, "Not authenticated")
+        social.answer(method, path, body)?.let { return it }
         return when {
             path == "/auth/me" && method == "GET" -> json(me())
             path == "/auth/me" -> profile(JSONObject(body))

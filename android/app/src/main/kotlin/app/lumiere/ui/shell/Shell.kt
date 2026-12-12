@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +20,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,9 +33,14 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import app.lumiere.AppGraph
@@ -61,6 +69,7 @@ import app.lumiere.ui.item.TitlePage
 import app.lumiere.ui.library.ShelfActions
 import app.lumiere.ui.library.ShelfPage
 import app.lumiere.ui.library.rememberShelfView
+import app.lumiere.ui.social.SocialPage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
@@ -198,8 +207,29 @@ fun Shell(
         select(if (wished) Place.Wishlist else Place.Library)
     }
 
+    // Friends' messages waiting, over the Social place; only an account has any.
+    val unread by graph.social.unread.collectAsStateWithLifecycle()
+
+    fun Place.badge() = if (this == Place.Social) unread else 0
+
+    // Checks for new messages every 15 seconds, only while the app is in front.
+    if (mode == AppMode.Account) {
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        LaunchedEffect(lifecycle) { lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { graph.social.poll() } }
+    }
+
     val open = viewing
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize().pointerInput(Unit) {
+            // Any touch counts as use, which keeps the checking going.
+            awaitPointerEventScope {
+                while (true) {
+                    awaitPointerEvent(PointerEventPass.Initial)
+                    graph.social.touch()
+                }
+            }
+        },
+    ) {
         if (open == null) {
             places.SaveableStateProvider("places") {
                 NavigationSuiteScaffold(
@@ -212,7 +242,11 @@ fun Shell(
                             item(
                                 selected = place == top,
                                 onClick = { select(place) },
-                                icon = { Icon(painterResource(place.icon(place == top)), null) },
+                                icon = {
+                                    BadgedBox(badge = { if (place.badge() > 0) Badge { Text("${place.badge()}") } }) {
+                                        Icon(painterResource(place.icon(place == top)), null)
+                                    }
+                                },
                                 label = { Text(place.title) },
                             )
                         }
@@ -272,8 +306,8 @@ fun Shell(
                                                     )
                                                 }
 
-                                                else -> {
-                                                    EmptyPlacePage(place, { online }, back)
+                                                Place.Social -> {
+                                                    SocialPage(graph, { online }, back)
                                                 }
                                             }
                                         }
@@ -283,7 +317,9 @@ fun Shell(
                         }
                         if (phone) {
                             TabBar(
-                                bar.map { place -> TabItem(place.title, place.icon(), place.icon(true), place == top) { select(place) } },
+                                bar.map { place ->
+                                    TabItem(place.title, place.icon(), place.icon(true), place == top, { select(place) }, place.badge())
+                                },
                                 glass,
                                 Modifier
                                     .align(Alignment.BottomCenter)
