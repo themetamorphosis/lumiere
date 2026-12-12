@@ -61,7 +61,7 @@ fun AdminPage(
                     Section.Links -> LinksSection(graph)
                     Section.Cache -> CacheSection(graph)
                     Section.Audit -> AuditSection(graph)
-                    Section.System -> SystemSection(graph)
+                    else -> SystemSection(graph)
                 }
             }
         }

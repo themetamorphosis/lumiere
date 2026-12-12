@@ -112,14 +112,3 @@ internal fun Asking(
         dismissButton = { TextButton(onCancel, Modifier.testTag("cancel")) { Text("Cancel") } },
     )
 }
-
-/** A line of small print under a heading. */
-@Composable
-internal fun Fine(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 6.dp),
-    )
-}

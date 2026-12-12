@@ -364,6 +364,22 @@ class AdminTest {
     }
 
     @Test
+    fun aSystemPageThatCannotBeReadSaysWhy() {
+        lumiere.instead["GET /admin/system"] = FakeLumiere.detail(500, "boom")
+        open("System")
+        ui.waitForText("The server had a problem. Try again in a moment.")
+    }
+
+    @Test
+    fun aPersonWhoIsGoneByTheTimeTheyAreOpenedIsSaidSo() {
+        open("Users")
+        ui.waitForText("Bo")
+        lumiere.instead["GET /admin/users/u2"] = FakeLumiere.detail(404, "User not found")
+        ui.onNodeWithText("Bo").performClick()
+        ui.waitForText("User not found")
+    }
+
+    @Test
     fun offlineTheCalmBannerShowsAndNothingIsAsked() {
         open(online = false)
         ui.waitForText("You're offline")
