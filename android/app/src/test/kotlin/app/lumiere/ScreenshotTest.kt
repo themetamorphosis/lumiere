@@ -266,6 +266,47 @@ class ScreenshotTest {
     }
 
     @Test
+    fun adminOverviewLight() = admin("admin-overview-light", ThemeMode.Light, "Overview", "Total users")
+
+    @Test
+    fun adminOverviewDark() = admin("admin-overview-dark", ThemeMode.Dark, "Overview", "Total users")
+
+    @Test
+    fun adminUsersLight() = admin("admin-users-light", ThemeMode.Light, "Users", "Bo")
+
+    @Test
+    fun adminUsersDark() = admin("admin-users-dark", ThemeMode.Dark, "Users", "Bo")
+
+    @Test
+    fun adminSystemDark() = admin("admin-system-dark", ThemeMode.Dark, "System", "1.4.0")
+
+    @Test
+    fun adminUserSheetDark() {
+        admin(null, ThemeMode.Dark, "Users", "Bo")
+        ui.onNodeWithText("Bo").performClick()
+        ui.waitForText("Titles: 3")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot("admin-user-sheet-dark", ui.onNode(hasTestTag("user-sheet")))
+    }
+
+    private fun admin(
+        name: String?,
+        theme: ThemeMode,
+        section: String,
+        ready: String,
+    ) {
+        lumiere.role = "admin"
+        open(signedIn(theme), "More")
+        ui.waitForText("Admin")
+        ui.onNodeWithText("Admin").performClick()
+        ui.waitForText("Overview")
+        if (section != "Overview") ui.onNode(hasText(section) and hasAnyAncestor(hasTestTag("page"))).performClick()
+        ui.waitForText(ready)
+        ui.mainClock.advanceTimeBy(2_000)
+        if (name != null) shoot(name)
+    }
+
+    @Test
     fun publicListLight() = publicList("public-list-light", ThemeMode.Light)
 
     @Test

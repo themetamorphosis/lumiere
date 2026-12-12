@@ -6,7 +6,7 @@ Native Android app for Lumière (Kotlin, Jetpack Compose, Material 3). The build
 
 | Module | What it holds today | Tests |
 |---|---|---|
-| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `backup/` (the backup file, its reader and writer, restoring, backups left in a folder), `importer/` (CSV, JSON and text lists), `api/` (`LumiereApi`, the watchlist calls), `auth/` (`AccountSession`, the account form's rules), `share/` (links, filters, handle rules, the share API calls), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
+| `:core` (pure Kotlin/JVM, `app.lumiere.core`) | `model/` (`Item`; `MediaType` and `Status` with the server's wire names), `rules/` (validation, text folding), `store/` (SQLite: `Db`, migrations, items, activity), `library/` (the `Library` seam, `LocalLibrary`, shelf, editor and Home feed state), `media/` (the catalogue clients and the chain over them, its cache, `PosterStore`, `EnrichQueue`, Discover's filters), `backup/` (the backup file, its reader and writer, restoring, backups left in a folder), `importer/` (CSV, JSON and text lists), `api/` (`LumiereApi`, the watchlist calls), `auth/` (`AccountSession`, the account form's rules), `share/` (links, filters, handle rules, the share API calls), `admin/` (admin models, calls, rules, paged-list state), `settings/` (`AppMode`, `ThemeMode`), `nav/Place` (the bar per mode), `art/titleHue` | JUnit against real SQLite and MockWebServer, **100% lines and branches** |
 | `:app` (Android, `app.lumiere`) | `AppGraph` (hand-wired), `data/` (`Prefs` on DataStore, `Connectivity`, `EnrichWorker`, `LibraryFiles` for picked files, `SafFolder`, `AutoBackupWorker`), `ui/theme`, `ui/common` (glass, artwork, building blocks), `ui/welcome` (mode choice), `ui/home`, `ui/shell` (tab bar or rail, pages, snackbar notices), `ui/library` (the Library and Wishlist shelves), `ui/item` (a title's page, the add and edit sheet with search), `ui/discover`, `ui/data` (Your data: back up, restore, import), `ui/account` (sign in, reset, profile, the account under More), `ui/share` (Share links, the public list), `data/TokenVault` | Robolectric + Compose UI tests, **100% lines** |
 
 Logic with branches belongs in `:core` as plain classes; `:app` draws it and holds the Android glue.
@@ -38,6 +38,13 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **A stranger is a 404** (never 403), as the server does it; the screens show the server's words.
 - **Checking** (`Poller`): every 15 s only while the app is in front, paused after 30 minutes without a touch. The shell runs it while `STARTED` and signed in; tests set `pollEvery` short.
 - **Tests** use `FakeSocial` (inside `FakeLumiere`): `befriend`, `asks`, `says`, `sentTo`, `stateOf`.
+
+## Admin
+
+- **Only for an admin's account.** `Place.underMore(mode, admin)` lists Admin under More when signed in to an account whose `Account.admin` is true; the server answers 404 to anyone else, and every admin call turns that 404 into `NOT_ADMIN` (a demoted admin sees it on the next read).
+- **Calls are extensions** on `LumiereApi` in `core/admin/AdminApi.kt` (`LumiereApi` itself is untouched). Rules (`actionsFor`: nobody acts on themselves, `deleteConfirmed`) are in `AdminRules.kt`; the last admin staying is the server's rule and its words are shown as it said them.
+- **One page, six sections** (`ui/admin`): Overview, Users (a person's sheet holds the actions), Share links, Media cache (with flush by scope), Audit log, System. Lists are paged 25 at a time (`ListState`, `rememberListing`); every action is asked first, and deleting a person asks for their email typed in the sheet.
+- **Tests** use `FakeAdmin` (inside `FakeLumiere`; set `lumiere.role = "admin"`): people, links, cache and audit log with the server's rules. Buttons far down a long page are pressed by their click action, since the floating bar can sit over them.
 
 ## Backup and import
 

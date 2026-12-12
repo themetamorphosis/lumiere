@@ -20,6 +20,7 @@ is an ancestor of `android/plan`). `make verify` passes on the merged code,
 which has not yet been run on an emulator or a phone. Still open: Phase 6's
 checks against `make up` and its App Link verification, Phase 7's and Phase 8's
 walks on devices (two real phones for Social).
+**Phase 10 (Admin)** is built and tested on `android/phase-10` (2026-12-12), side by side with Phase 9: Overview, Users with actions, Share links, Media cache, Audit log and System, for admin accounts only; not yet run against `make up` or on a device.
 Next: those checks against the real server and on devices, then Phase 9. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
