@@ -42,4 +42,9 @@ sealed interface SaveResult {
 
     /** There is no such title any more. */
     data object Missing : SaveResult
+
+    /** It could not be saved now, for the reason in [message]: offline, say, in Account mode. */
+    data class Refused(
+        val message: String,
+    ) : SaveResult
 }

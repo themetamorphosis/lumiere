@@ -34,15 +34,14 @@ class MainActivityTest {
     }
 
     @Test
-    fun firstLaunchOffersBothWaysAndSignInSaysItIsNotHereYet() {
+    fun firstLaunchOffersBothWaysAndSignInOpensTheAccountForm() {
         ui.waitForText("Use on this phone")
         ui.onNodeWithText("LUMIÈRE").assertIsDisplayed()
         ui.onNodeWithText("Sign in").performClick()
-        ui.waitForText("Accounts come in a later update")
-        ui.onNodeWithText("Not now").performClick()
-        ui.waitForNoText("Accounts come in a later update")
-        ui.onNodeWithText("Sign in").performClick()
-        ui.onNodeWithText("Start on this phone").performClick()
+        ui.waitForText("Forgot password?")
+        ui.onNodeWithContentDescription("Close").performClick()
+        ui.waitForNoText("Forgot password?")
+        ui.onNodeWithText("Use on this phone").performClick()
         ui.waitForHome()
     }
 

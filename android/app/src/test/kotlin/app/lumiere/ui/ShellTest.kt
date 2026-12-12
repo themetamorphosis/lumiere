@@ -139,22 +139,6 @@ class ShellTest {
     }
 
     @Test
-    fun choosingAgainAsksFirstThenGoesBackToTheWelcome() {
-        val graph = testGraph(AppMode.Local)
-        show(graph)
-        more()
-        ui.onNodeWithText("On this phone").assertIsDisplayed()
-        ui.onNodeWithText("Change").performClick()
-        ui.waitForText("Choose again?")
-        ui.onNodeWithText("Cancel").performClick()
-        ui.waitForNoText("Choose again?")
-        ui.onNodeWithText("Change").performClick()
-        ui.onNodeWithText("Choose again").performClick()
-        ui.waitForText("Use on this phone")
-        assertNull(runBlocking { graph.prefs.mode.first() })
-    }
-
-    @Test
     @Config(qualifiers = "w1000dp-h800dp")
     fun aTabletGetsARail() {
         show(testGraph(AppMode.Local))

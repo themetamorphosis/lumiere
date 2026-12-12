@@ -58,8 +58,8 @@ android-test: android-cache android-image ## Unit and Robolectric UI tests with 
 android-build: android-cache android-image ## Unsigned release APK (minified), as CI builds it
 	$(GRADLE) :app:assembleRelease
 
-android-apk: android-cache android-image ## Debug APK: make android-apk [API=http://10.0.2.2:8000/api/v1] (API is read from Phase 6 on)
-	$(GRADLE) :app:assembleDebug $(if $(API),-Plumiere.apiBaseUrl=$(API))
+android-apk: android-cache android-image ## Debug APK: make android-apk [API=https://…/api/v1] [WEB=web.host] (API defaults to the local stack)
+	$(GRADLE) :app:assembleDebug $(if $(API),-Plumiere.apiBaseUrl=$(API)) $(if $(WEB),-Plumiere.webHost=$(WEB))
 	@echo "APK: android/app/build/outputs/apk/debug/app-debug.apk"
 
 # ---------- Gate ----------

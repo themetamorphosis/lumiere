@@ -14,7 +14,7 @@ class PlaceTest {
     @Test
     fun withAnAccountSocialIsInTheBarAndTheWishlistMovesUnderMore() {
         assertEquals(listOf(Place.Home, Place.Library, Place.Discover, Place.Social), Place.bar(AppMode.Account))
-        assertEquals(listOf(Place.Wishlist, Place.Data), Place.underMore(AppMode.Account))
+        assertEquals(listOf(Place.Wishlist, Place.Share), Place.underMore(AppMode.Account))
     }
 
     @Test
@@ -26,6 +26,11 @@ class PlaceTest {
         // More has a button of its own on Home.
         val reachable = AppMode.entries.flatMap { Place.bar(it) + Place.underMore(it) } + Place.More
         assertEquals(Place.entries.toSet(), reachable.toSet())
-        assertEquals(listOf("Home", "Library", "Discover", "Social", "Wishlist", "Your data", "More"), Place.entries.map { it.title })
+        assertEquals(
+            listOf("Home", "Library", "Discover", "Social", "Wishlist", "Your data", "Share links", "More"),
+            Place.entries.map {
+                it.title
+            },
+        )
     }
 }

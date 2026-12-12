@@ -176,6 +176,57 @@ class LocalLibrary(
         }
     }
 
+    /** The saved title [draft] would be a second copy of, other than [except]. */
+    internal suspend fun twin(
+        draft: ItemDraft,
+        except: String? = null,
+    ): Item? = locked { items.twin(draft, except) }
+
+    /**
+     * Makes this library hold exactly [incoming], as a server has it, keeping
+     * each title's pictures while its cover is the same. A title new to the
+     * phone is logged as added, and a changed status as reached.
+     */
+    internal suspend fun mirror(incoming: List<Item>) {
+        locked {
+            db.transaction {
+                val before = items.all().associateBy { it.id }
+                items.clear()
+                for (item in incoming) {
+                    val old = before[item.id]
+                    items.restore(item.pictured(old))
+                    if (old == null) {
+                        log.add(item.id, ActivityKind.ADDED, item.createdAt)
+                    } else if (old.status != item.status) {
+                        log.add(item.id, item.status.reached(), item.updatedAt)
+                    }
+                }
+            }
+            revision.value++
+        }
+    }
+
+    /** Saves [item] as a server answered it, keeping its pictures while its cover is the same, and logs [kind]. */
+    internal suspend fun put(
+        item: Item,
+        kind: ActivityKind?,
+    ): Item =
+        locked {
+            val kept =
+                db.transaction {
+                    val old = items.get(item.id)
+                    val kept = item.pictured(old)
+                    if (old == null) items.restore(kept) else items.rewrite(kept)
+                    if (kind != null) log.add(item.id, kind, item.updatedAt)
+                    kept
+                }
+            revision.value++
+            kept
+        }
+
+    /** Forgets a title a server no longer has. */
+    internal suspend fun drop(id: String): Item? = changing { items.delete(id) }
+
     private fun create(draft: ItemDraft): SaveResult =
         items.create(draft).also { if (it is SaveResult.Saved) log.add(it.item.id, ActivityKind.ADDED, it.item.createdAt) }
 
@@ -248,13 +299,6 @@ class LocalLibrary(
         return result
     }
 
-    private fun Status.reached() =
-        when (this) {
-            Status.WATCHED -> ActivityKind.WATCHED
-            Status.WATCHING -> ActivityKind.STARTED
-            Status.WISHLIST -> ActivityKind.WISHLISTED
-        }
-
     private suspend fun <T> locked(block: () -> T): T = withContext(io) { lock.withLock { block() } }
 
     // A change happens entirely or not at all, and is announced only if something did change.
@@ -263,3 +307,15 @@ class LocalLibrary(
 
     private suspend fun changing(block: () -> Item?): Item? = locked { db.transaction(block)?.also { revision.value++ } }
 }
+
+/** What reaching this status is called in the activity log. */
+internal fun Status.reached() =
+    when (this) {
+        Status.WATCHED -> ActivityKind.WATCHED
+        Status.WATCHING -> ActivityKind.STARTED
+        Status.WISHLIST -> ActivityKind.WISHLISTED
+    }
+
+// This title with [old]'s pictures, if they show the same cover.
+private fun Item.pictured(old: Item?): Item =
+    if (old == null || old.draft.coverUrl != draft.coverUrl) this else copy(poster = old.poster, backdrop = old.backdrop)

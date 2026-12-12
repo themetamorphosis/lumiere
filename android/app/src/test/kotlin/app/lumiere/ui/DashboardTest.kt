@@ -21,12 +21,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import app.lumiere.AppGraph
+import app.lumiere.FakeLumiere
 import app.lumiere.chosenTab
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
 import app.lumiere.movie
 import app.lumiere.seed
+import app.lumiere.signInTo
 import app.lumiere.testGraph
 import app.lumiere.waitForDescription
 import app.lumiere.waitForHome
@@ -48,6 +50,9 @@ import org.robolectric.annotation.GraphicsMode
 class DashboardTest {
     @get:Rule
     val ui = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val lumiere = FakeLumiere()
 
     private fun show(graph: AppGraph) {
         ui.setContent { LumiereApp(graph) }
@@ -148,7 +153,10 @@ class DashboardTest {
 
     @Test
     fun withAnAccountTheWishlistTileStillOpensItAndBackLeadsHome() {
-        show(stocked(AppMode.Account))
+        val graph = testGraph(AppMode.Account, server = lumiere.address)
+        lumiere.seed("Ronin", status = "wishlist")
+        graph.signInTo(lumiere)
+        show(graph)
         tap("Wishlist: 1")
         assertPage("Wishlist")
         ui.onNodeWithContentDescription("Back").performClick()

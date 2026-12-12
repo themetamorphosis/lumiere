@@ -10,19 +10,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -91,8 +85,8 @@ fun EmptyPlacePage(
 }
 
 /**
- * More: the places the bar has no room for, then the settings: appearance,
- * and how Lumière is used on this phone (with a way to choose again).
+ * More: how Lumière is used on this phone ([account]: the account, or a way to
+ * sign in), the places the bar has no room for, then the settings.
  */
 @Composable
 fun MorePage(
@@ -100,27 +94,25 @@ fun MorePage(
     theme: () -> ThemeMode,
     onTheme: (ThemeMode) -> Unit,
     onOpen: (Place) -> Unit,
-    onChooseAgain: () -> Unit,
     onBack: (() -> Unit)?,
+    account: @Composable () -> Unit,
     catalogue: @Composable () -> Unit,
 ) {
-    var ask by rememberSaveable { mutableStateOf(false) }
     val current = theme()
     val places = Place.underMore(mode)
     val row = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page(Place.More.title, onBack) {
-        if (places.isNotEmpty()) {
-            item(key = "places") {
-                Panel {
-                    places.forEachIndexed { i, place ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        ListItem(
-                            leadingContent = { IconBadge(place.icon()) },
-                            trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null) },
-                            colors = row,
-                            modifier = Modifier.clickable { onOpen(place) },
-                        ) { Text(place.title) }
-                    }
+        item(key = "account") { account() }
+        item(key = "places") {
+            Panel {
+                places.forEachIndexed { i, place ->
+                    if (i > 0) HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    ListItem(
+                        leadingContent = { IconBadge(place.icon()) },
+                        trailingContent = { Icon(painterResource(R.drawable.ic_chevron_right), null) },
+                        colors = row,
+                        modifier = Modifier.clickable { onOpen(place) },
+                    ) { Text(place.title) }
                 }
             }
         }
@@ -129,33 +121,5 @@ fun MorePage(
             Segments(ThemeMode.entries, current, { it.label }, onTheme)
         }
         item(key = "catalogue") { catalogue() }
-        item(key = "mode") {
-            val local = mode == AppMode.Local
-            SectionTitle("How you use Lumière")
-            Panel {
-                ListItem(
-                    supportingContent = {
-                        Text(if (local) "No account. Everything is stored on this device." else "Your library lives on the server.")
-                    },
-                    leadingContent = { IconBadge(if (local) R.drawable.ic_smartphone else R.drawable.ic_login) },
-                    trailingContent = { TextButton(onClick = { ask = true }) { Text("Change") } },
-                    colors = row,
-                ) { Text(if (local) "On this phone" else "Signed in to a Lumière server") }
-            }
-        }
-    }
-    if (ask) {
-        AlertDialog(
-            onDismissRequest = { ask = false },
-            title = { Text("Choose again?") },
-            text = { Text("You'll go back to the welcome screen. Nothing on this phone is deleted.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    ask = false
-                    onChooseAgain()
-                }) { Text("Choose again") }
-            },
-            dismissButton = { TextButton(onClick = { ask = false }) { Text("Cancel") } },
-        )
     }
 }

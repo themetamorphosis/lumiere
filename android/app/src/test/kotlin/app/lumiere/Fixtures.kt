@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -38,6 +39,7 @@ class TestApplication : LumiereApplication() {
             builtIn = BuiltIn("", ""),
             later = {},
             scheduleBackups = {},
+            sessionKey = { TEST_KEY },
         )
 }
 
@@ -48,6 +50,8 @@ fun testGraph(
     online: Flow<Boolean> = flowOf(true),
     web: String = NOWHERE,
     key: String = "",
+    /** The Lumière server typed under More. */
+    server: String? = null,
     later: () -> Unit = {},
     scheduleBackups: (BackupEvery) -> Unit = {},
 ): AppGraph {
@@ -62,8 +66,10 @@ fun testGraph(
             builtIn = BuiltIn(key, ""),
             later = later,
             scheduleBackups = scheduleBackups,
+            sessionKey = { TEST_KEY },
         )
     runBlocking {
+        if (server != null) graph.prefs.setServer(server)
         if (mode != null) graph.prefs.setMode(mode)
         if (theme != null) graph.prefs.setTheme(theme)
     }
@@ -86,14 +92,14 @@ fun ComposeContentTestRule.goTo(place: String) {
 }
 
 /** Waits for text to appear: settings are read and written off the main thread. */
-fun ComposeContentTestRule.waitForText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+fun ComposeTestRule.waitForText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
 
 /** Waits for the control labelled [text] to be the chosen one: choices are saved, then read back. */
 fun ComposeContentTestRule.waitForSelected(text: String) =
     waitUntil(10_000) { onAllNodes(hasText(text) and isSelected()).fetchSemanticsNodes().isNotEmpty() }
 
 /** Waits for text to go. */
-fun ComposeContentTestRule.waitForNoText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+fun ComposeTestRule.waitForNoText(text: String) = waitUntil(10_000) { onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
 
 fun movie(
     title: String,
@@ -111,3 +117,13 @@ fun ComposeContentTestRule.waitForDescription(description: String) =
 
 fun ComposeContentTestRule.waitForNoDescription(description: String) =
     waitUntil(10_000) { onAllNodesWithContentDescription(description).fetchSemanticsNodes().isEmpty() }
+
+/** Signs in to [server] (already typed under More) and reads the account's library. */
+fun AppGraph.signInTo(server: FakeLumiere) =
+    runBlocking {
+        session.signIn(server.email, server.password)
+        account.sync()
+    }
+
+/** Seals the session in tests, which have no Android Keystore. */
+val TEST_KEY = javax.crypto.spec.SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
