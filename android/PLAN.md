@@ -13,10 +13,14 @@ brand are Lumière's own (see "Design system").
 
 **Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
 except their walks on a real phone, Phase 3's check against the real TMDB, and
-Phase 4's backup through Google Drive from one phone to another. **Phase 6 is
-built and tested** (2026-12-12) but not yet checked against `make up` or on a
-device (see its results).
-Next: Phase 6's checks against the real server, then Phase 7. Phases run in order. A phase starts only when the one before it
+Phase 4's backup through Google Drive from one phone to another. **Phases 6, 7
+and 8 are built and tested** (2026-12-12) and merged on `android/plan`
+(Phase 7 and Phase 8 were built side by side from Phase 6; `android/phase-6`
+is an ancestor of `android/plan`). `make verify` passes on the merged code,
+which has not yet been run on an emulator or a phone. Still open: Phase 6's
+checks against `make up` and its App Link verification, Phase 7's and Phase 8's
+walks on devices (two real phones for Social).
+Next: those checks against the real server and on devices, then Phase 9. Phases run in order. A phase starts only when the one before it
 has passed its gate (see "The gate, every step").
 
 Phase 0 results: `make verify` passes; the coverage gates were seen to fail with
@@ -199,7 +203,7 @@ Choices made while building it:
   `SecureTextField`s and never saved with the screen's state.
 
 Phase 8 results (on `android/phase-8`, from `android/phase-6`; Phase 7 was built
-in parallel and is not merged here): `make verify` passes (`:core` 100% lines
+in parallel and is merged beside it on `android/plan`): `make verify` passes (`:core` 100% lines
 and branches, `:app` 100% lines). Every social call is tested against
 MockWebServer (the overview, search with each relationship, requests, accepting,
 declining, removing, conversations, paged threads, sending with and without a

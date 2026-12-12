@@ -38,6 +38,7 @@ class FakeLumiere : ExternalResource() {
 
     /** The account's share links, and the public lists they open. */
     val shares = FakeShares { items }
+
     /** The account's friends and chats, and the people it can find. */
     val social = FakeSocial()
 

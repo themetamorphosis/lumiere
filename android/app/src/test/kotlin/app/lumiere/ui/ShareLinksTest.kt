@@ -69,7 +69,7 @@ class ShareLinksTest {
     @Test
     fun sharingIsOnlyUnderMoreWithAnAccountAndStartsEmpty() {
         open()
-        ui.onNodeWithText("No share links yet").assertExists()
+        ui.waitForText("No share links yet")
     }
 
     @Test
