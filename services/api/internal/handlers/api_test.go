@@ -30,11 +30,12 @@ import (
 )
 
 type env struct {
-	t    *testing.T
-	ts   *httptest.Server
-	pool *pgxpool.Pool
-	srv  *handlers.Server
-	mail []string
+	t     *testing.T
+	ts    *httptest.Server
+	pool  *pgxpool.Pool
+	srv   *handlers.Server
+	media *media.Service
+	mail  []string
 }
 
 func setup(t *testing.T, mutate ...func(*config.Config)) *env {
@@ -76,7 +77,7 @@ func setup(t *testing.T, mutate ...func(*config.Config)) *env {
 	ms := media.New(pool, rc, "")
 	ms.TMDBBase, ms.TVMazeBase, ms.JikanBase = "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1"
 	srv := handlers.New(cfg, pool, rc, ms)
-	e := &env{t: t, pool: pool, srv: srv}
+	e := &env{t: t, pool: pool, srv: srv, media: ms}
 	srv.SendMail = func(to, token string) error { e.mail = append(e.mail, to+"|"+token); return nil }
 	wctx, cancel := context.WithCancel(ctx)
 	srv.StartWorkers(wctx)
