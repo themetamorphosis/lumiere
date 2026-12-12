@@ -6,6 +6,7 @@ import app.lumiere.core.api.FakeServer
 import app.lumiere.core.api.FakeWatchlist
 import app.lumiere.core.api.SERVER_TROUBLE
 import app.lumiere.core.api.SESSION_ENDED
+import app.lumiere.core.api.Seen
 import app.lumiere.core.api.detail
 import app.lumiere.core.api.json
 import app.lumiere.core.auth.Tokens
@@ -14,7 +15,10 @@ import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.Field
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,6 +28,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class RemoteLibraryTest {
     @get:Rule
@@ -46,6 +52,30 @@ class RemoteLibraryTest {
     fun signIn() {
         server.tokens.held = Tokens("a1", "r1", server.address)
         web = FakeWatchlist(server)
+    }
+
+    // Holds the server's answer to the first request [on] picks out, until [release] is called.
+    private inner class Held(
+        on: (Seen) -> Boolean,
+    ) {
+        private val arrived = CountDownLatch(1)
+        private val go = CountDownLatch(1)
+
+        init {
+            val real = server.answer
+            server.answer = {
+                val reply = real(it)
+                if (on(it) && arrived.count > 0) {
+                    arrived.countDown()
+                    go.await(10, TimeUnit.SECONDS)
+                }
+                reply
+            }
+        }
+
+        suspend fun reached() = withContext(Dispatchers.IO) { assertTrue(arrived.await(10, TimeUnit.SECONDS)) }
+
+        fun release() = go.countDown()
     }
 
     private suspend fun titles(query: LibraryQuery = watched) = library.shelf(query, 100).items.map { it.title }
@@ -280,5 +310,70 @@ class RemoteLibraryTest {
         runTest {
             server.tokens.held = null
             assertEquals(SaveResult.Refused(SESSION_ENDED), library.add(heat))
+        }
+
+    @Test
+    fun aSyncThatFinishesAfterSigningOutLeavesNothingOfTheOldAccount() =
+        runTest {
+            web.seed("Heat", year = 1995)
+            val held = Held { it.method == "GET" }
+            val syncing = async(Dispatchers.IO) { library.sync() }
+            held.reached()
+            library.forget()
+            held.release()
+            assertEquals(SIGNED_OUT_MIDWAY, syncing.await()!!.message)
+            assertEquals(emptyList<String>(), titles())
+            // The next account's own sync is not affected.
+            assertNull(library.sync())
+            assertEquals(listOf("Heat"), titles())
+        }
+
+    @Test
+    fun anUploadStopsWhenTheAccountSignsOut() =
+        runTest {
+            val drafts = List(150) { ItemDraft("Title $it", MediaType.MOVIE, Status.WATCHED, year = 1995) }
+            val held = Held { it.path == "/watchlist/batch" }
+            val sending = async(Dispatchers.IO) { library.upload(drafts) }
+            held.reached()
+            library.forget()
+            held.release()
+            val results = sending.await()
+            assertEquals(150, results.size)
+            assertTrue(results.all { it is SaveResult.Refused })
+            // Only the batch already on its way was sent; none went under whoever signs in next.
+            assertEquals(1, server.to("/watchlist/batch").size)
+            assertEquals(emptyList<String>(), titles())
+        }
+
+    @Test
+    fun aChangeThatFinishesAfterSigningOutIsNotKept() =
+        runTest {
+            val id = web.seed("Heat", year = 1995)
+            library.sync()
+            val held = Held { it.method != "GET" }
+            val adding = async(Dispatchers.IO) { library.add(ItemDraft("Dark", MediaType.MOVIE, Status.WATCHED, year = 2015)) }
+            held.reached()
+            library.forget()
+            held.release()
+            assertEquals(SaveResult.Refused(SIGNED_OUT_MIDWAY), adding.await())
+            assertEquals(emptyList<String>(), titles())
+            library.sync()
+            val toggling = Held { it.method == "PATCH" }
+            val favouriting = async(Dispatchers.IO) { library.toggleFavorite(id) }
+            toggling.reached()
+            library.forget()
+            toggling.release()
+            assertNull(favouriting.await())
+            assertEquals(emptyList<String>(), titles())
+            library.sync()
+            val removal = Held { it.method == "DELETE" }
+            val deleting = async(Dispatchers.IO) { library.delete(id) }
+            removal.reached()
+            library.forget()
+            removal.release()
+            assertNull(deleting.await())
+            assertEquals(emptyList<String>(), titles())
+            // Nothing was said to the new account about the old one's change.
+            assertEquals(emptyList<String>(), refused)
         }
 }

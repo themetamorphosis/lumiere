@@ -16,8 +16,12 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.rules.cleaned
 import app.lumiere.core.rules.problems
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 const val ACCOUNT_OFFLINE = "You're offline. Your library still opens, but changes need a connection."
+
+const val SIGNED_OUT_MIDWAY = "You signed out before that finished, so it was dropped."
 
 // The server takes no more in one batch.
 private const val BATCH = 100
@@ -37,16 +41,38 @@ class RemoteLibrary(
 ) : Library {
     override val changes: StateFlow<Int> = cache.changes
 
+    // Counts the times the account was forgotten. An answer that arrives after that belongs to whoever was signed
+    // in before, so it is dropped rather than written to the phone's copy for the next account to see.
+    @Volatile
+    private var epoch = 0
+    private val writing = Mutex()
+
+    // Runs [write] unless the account was forgotten since [started].
+    private suspend fun <T> ifSame(
+        started: Int,
+        otherwise: T,
+        write: suspend () -> T,
+    ): T = writing.withLock { if (started == epoch) write() else otherwise }
+
     /** Brings the phone's copy up to date with the server; null when it is, or why it could not be. */
-    suspend fun sync(): ApiResult.Problem? {
+    suspend fun sync(): ApiResult.Problem? = syncFor(epoch)
+
+    // Reads the server for whoever was signed in at [started]; if they are gone by the time it answers, it is dropped.
+    private suspend fun syncFor(started: Int): ApiResult.Problem? {
         val answer = api.watchlist()
         if (answer !is ApiResult.Ok) return answer as ApiResult.Problem
-        cache.mirror(answer.value)
-        return null
+        return ifSame<ApiResult.Problem?>(started, ApiResult.Failure(0, SIGNED_OUT_MIDWAY)) {
+            cache.mirror(answer.value)
+            null
+        }
     }
 
     /** Takes the account's copy off the phone, as when signing out. */
-    suspend fun forget() = cache.mirror(emptyList())
+    suspend fun forget() =
+        writing.withLock {
+            epoch++
+            cache.mirror(emptyList())
+        }
 
     override suspend fun shelf(
         query: LibraryQuery,
@@ -62,7 +88,8 @@ class RemoteLibrary(
         val problems = clean.problems()
         if (problems.isNotEmpty()) return SaveResult.Invalid(problems)
         cache.twin(clean)?.let { return SaveResult.Duplicate(it) }
-        return saved(api.create(clean), ActivityKind.ADDED)
+        val started = epoch
+        return saved(started, api.create(clean), ActivityKind.ADDED)
     }
 
     override suspend fun addAll(drafts: List<ItemDraft>): List<SaveResult> = upload(drafts)
@@ -75,17 +102,19 @@ class RemoteLibrary(
         drafts: List<ItemDraft>,
         progress: (Int) -> Unit = {},
     ): List<SaveResult> {
+        val started = epoch
         val clean = drafts.map { it.cleaned() }
         val valid = clean.filter { it.problems().isEmpty() }
         // What the server said of each valid draft: true if added, false if already there, or why it could not say.
         val said = mutableListOf<Any>()
         for (chunk in valid.chunked(BATCH)) {
-            val answer = api.batch(chunk)
+            // Signed out meanwhile: nothing more goes to the server, which now belongs to someone else.
+            val answer = if (started != epoch) ApiResult.Failure(0, SIGNED_OUT_MIDWAY) else api.batch(chunk)
             val each = if (answer is ApiResult.Ok) answer.value else List(chunk.size) { (answer as ApiResult.Problem).message }
             said.addAll(each)
             progress(said.size)
         }
-        val unread = sync()?.message
+        val unread = syncFor(started)?.message
         val answers = said.iterator()
         return clean.map { draft ->
             val problems = draft.problems()
@@ -108,7 +137,8 @@ class RemoteLibrary(
         val problems = clean.problems()
         if (problems.isNotEmpty()) return SaveResult.Invalid(problems)
         cache.twin(clean, except = id)?.let { return SaveResult.Duplicate(it) }
-        return saved(api.update(id, clean), if (clean.status == old.status) ActivityKind.EDITED else clean.status.reached(), id)
+        val started = epoch
+        return saved(started, api.update(id, clean), if (clean.status == old.status) ActivityKind.EDITED else clean.status.reached(), id)
     }
 
     override suspend fun setStatus(
@@ -116,23 +146,26 @@ class RemoteLibrary(
         status: Status,
     ): SaveResult {
         cache.item(id) ?: return SaveResult.Missing
-        return saved(api.setStatus(id, status), status.reached(), id)
+        val started = epoch
+        return saved(started, api.setStatus(id, status), status.reached(), id)
     }
 
     override suspend fun toggleFavorite(id: String): Item? {
         val item = cache.item(id) ?: return null
+        val started = epoch
         val answer = api.toggleFavorite(id)
-        if (answer !is ApiResult.Ok) return refused(answer, id)
+        if (answer !is ApiResult.Ok) return refused(started, answer, id)
         val on = answer.value
         val flipped = item.copy(draft = item.draft.copy(favorite = on), updatedAt = now())
-        return cache.put(flipped, ActivityKind.FAVOURITED.takeIf { on })
+        return ifSame(started, null) { cache.put(flipped, ActivityKind.FAVOURITED.takeIf { on }) }
     }
 
     override suspend fun delete(id: String): Item? {
         cache.item(id) ?: return null
+        val started = epoch
         val answer = api.delete(id)
-        if (answer !is ApiResult.Ok) return refused(answer, id)
-        return cache.drop(id)
+        if (answer !is ApiResult.Ok) return refused(started, answer, id)
+        return ifSame(started, null) { cache.drop(id) }
     }
 
     // An undone delete is added again, so the server gives it a new id.
@@ -149,29 +182,32 @@ class RemoteLibrary(
 
     // A title the server answered with, saved on the phone too. A title the server no longer has goes from the phone.
     private suspend fun saved(
+        started: Int,
         answer: ApiResult<Item>,
         kind: ActivityKind,
         id: String? = null,
     ): SaveResult {
-        if (answer is ApiResult.Ok) return SaveResult.Saved(cache.put(answer.value, kind))
+        val dropped = SaveResult.Refused(SIGNED_OUT_MIDWAY)
+        if (answer is ApiResult.Ok) return ifSame<SaveResult>(started, dropped) { SaveResult.Saved(cache.put(answer.value, kind)) }
         val problem = answer as ApiResult.Problem
         if (id != null && problem is ApiResult.Failure && problem.status == 404) {
-            cache.drop(id)
-            return SaveResult.Missing
+            return ifSame<SaveResult>(started, dropped) {
+                cache.drop(id)
+                SaveResult.Missing
+            }
         }
         return SaveResult.Refused(problem.messageHere())
     }
 
     // Says why, unless the server no longer has the title, which then goes from the phone too.
     private suspend fun refused(
+        started: Int,
         answer: ApiResult<*>,
         id: String,
     ): Item? {
         val problem = answer as ApiResult.Problem
-        if (problem is ApiResult.Failure && problem.status == 404) {
-            cache.drop(id)
-        } else {
-            onRefused(problem.messageHere())
+        ifSame(started, Unit) {
+            if (problem is ApiResult.Failure && problem.status == 404) cache.drop(id) else onRefused(problem.messageHere())
         }
         return null
     }
