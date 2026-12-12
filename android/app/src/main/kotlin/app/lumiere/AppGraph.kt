@@ -162,14 +162,22 @@ class AppGraph(
 
     init {
         // The server ended the session (revoked, or the account suspended): say why, and go back to the welcome.
-        scope.launch { api.signedOut.collect { why -> leaveAccount(why) } }
+        // A check of the unread count still on its way when the person signs out must not read as the server
+        // ending the session, so only an account that is still in use can be ended.
+        scope.launch { api.signedOut.collect { why -> if (!leaving && prefs.mode.first() == AppMode.Account) leaveAccount(why) } }
         scope.launch { session.restore() }
     }
 
+    // True while the person is leaving the account by choice.
+    @Volatile
+    private var leaving = false
+
     /** Signs out by choice: the account's copy leaves the phone, and the welcome asks again. */
     suspend fun signOut() {
+        leaving = true
         session.signOut()
         leaveAccount(null)
+        leaving = false
     }
 
     /** How moving the phone's titles to an account is going, once it has started. */
@@ -191,10 +199,12 @@ class AppGraph(
     /** Copies the account's library onto the phone, signs out, and carries on on the phone. */
     suspend fun moveToPhone(): RestoreCounts {
         val done = modes.toPhone()
+        leaving = true
         session.signOut()
         social.clear()
         forgetAccount()
         prefs.setMode(AppMode.Local)
+        leaving = false
         return done
     }
 

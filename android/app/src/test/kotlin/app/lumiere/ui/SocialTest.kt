@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -98,13 +99,17 @@ class SocialTest {
     @Test
     fun aRequestToYouIsAcceptedAndTheNewFriendIsListed() {
         lumiere.social.asks("alan")
+        lumiere.social.asks("grace")
         open()
-        ui.waitForText("Requests · 1")
+        ui.waitForText("Requests · 2")
         tab("Requests")
         ui.waitForText("@alan")
+        ui.waitForText("@grace")
+        ui.onAllNodesWithText("Decline")[0].performClick()
+        ui.waitForNoText("@grace")
         click("Accept")
         ui.waitForText("No requests")
-        assertEquals("friends", lumiere.social.stateOf("alan"))
+        assertEquals(listOf("friends", "none"), listOf(lumiere.social.stateOf("alan"), lumiere.social.stateOf("grace")))
         tab("Friends")
         ui.waitForText("@alan")
     }
@@ -201,6 +206,7 @@ class SocialTest {
         chatWith("Grace Hopper")
         typeIn("Message", "hi Grace")
         ui.onNodeWithContentDescription("Send").performClick()
+        ui.waitUntil(10_000) { lumiere.social.sentTo("grace").isNotEmpty() }
         ui.waitForText("hi Grace")
         assertEquals(
             "hi Grace",
@@ -398,5 +404,16 @@ class SocialTest {
         ui.onNodeWithContentDescription("Send").performClick()
         ui.waitForText("The server had a problem. Try again in a moment.")
         ui.onNode(hasText("hello") and hasSetTextAction()).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDraftAloneSurvivesTheScreenTurning() {
+        lumiere.social.befriend("grace")
+        val restore = StateRestorationTester(ui)
+        open(restoring = restore)
+        chatWith("Grace Hopper")
+        typeIn("Message", "just words")
+        restore.emulateSavedInstanceStateRestore()
+        ui.waitForText("just words")
     }
 }

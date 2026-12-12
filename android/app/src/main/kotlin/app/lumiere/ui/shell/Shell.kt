@@ -306,7 +306,8 @@ fun Shell(
                                                     )
                                                 }
 
-                                                Place.Social -> {
+                                                // Social: the one place left, so the `when` needs no branch for what cannot happen.
+                                                else -> {
                                                     SocialPage(graph, { online }, back)
                                                 }
                                             }
