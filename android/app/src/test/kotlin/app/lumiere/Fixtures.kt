@@ -54,6 +54,8 @@ fun testGraph(
     server: String? = null,
     later: () -> Unit = {},
     scheduleBackups: (BackupEvery) -> Unit = {},
+    /** How often friends and chats are checked, in milliseconds: quick, so tests need not wait. */
+    pollEvery: Long = 150,
 ): AppGraph {
     val name = "test-${UUID.randomUUID()}"
     val graph =
@@ -67,6 +69,7 @@ fun testGraph(
             later = later,
             scheduleBackups = scheduleBackups,
             sessionKey = { TEST_KEY },
+            pollEvery = pollEvery,
         )
     runBlocking {
         if (server != null) graph.prefs.setServer(server)

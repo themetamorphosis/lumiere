@@ -258,7 +258,7 @@ class AccountTest {
         assertNull(graph.mode())
         assertEquals(emptyList<String>(), graph.accountTitles())
         assertNull(graph.session.account.value)
-        assertEquals("POST /auth/logout", lumiere.asked.last())
+        assertEquals("POST /auth/logout", lumiere.asked.last { !it.startsWith("GET /messages") && it != "GET /friends" })
     }
 
     @Test
