@@ -15,6 +15,7 @@ private val PLACE_ICONS =
         Place.Data to (R.drawable.ic_save to R.drawable.ic_save),
         Place.Share to (R.drawable.ic_share to R.drawable.ic_share),
         Place.Assistant to (R.drawable.ic_auto_awesome to R.drawable.ic_auto_awesome),
+        Place.Admin to (R.drawable.ic_shield to R.drawable.ic_shield),
         Place.More to (R.drawable.ic_more_horiz to R.drawable.ic_more_horiz),
     )
 

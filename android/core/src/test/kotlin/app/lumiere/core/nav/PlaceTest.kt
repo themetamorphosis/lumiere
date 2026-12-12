@@ -18,16 +18,24 @@ class PlaceTest {
     }
 
     @Test
+    fun adminIsUnderMoreOnlyForAnAdminSignedInToAnAccount() {
+        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant, Place.Admin), Place.underMore(AppMode.Account, admin = true))
+        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant), Place.underMore(AppMode.Account, admin = false))
+        // A phone on its own has no server, so no admin section, whoever it belongs to.
+        assertEquals(listOf(Place.Data), Place.underMore(AppMode.Local, admin = true))
+    }
+
+    @Test
     fun theBarHoldsFourStartingAtHomeAndEveryPlaceIsReachable() {
         AppMode.entries.forEach { mode ->
             assertEquals(4, Place.bar(mode).size)
             assertEquals(Place.Home, Place.bar(mode).first())
         }
         // More has a button of its own on Home.
-        val reachable = AppMode.entries.flatMap { Place.bar(it) + Place.underMore(it) } + Place.More
+        val reachable = AppMode.entries.flatMap { Place.bar(it) + Place.underMore(it, admin = true) } + Place.More
         assertEquals(Place.entries.toSet(), reachable.toSet())
         assertEquals(
-            listOf("Home", "Library", "Discover", "Social", "Wishlist", "Your data", "Share links", "Assistant", "More"),
+            listOf("Home", "Library", "Discover", "Social", "Wishlist", "Your data", "Share links", "Assistant", "Admin", "More"),
             Place.entries.map {
                 it.title
             },

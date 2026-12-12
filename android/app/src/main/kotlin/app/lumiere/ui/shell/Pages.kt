@@ -69,6 +69,7 @@ fun Page(
 @Composable
 fun MorePage(
     mode: AppMode,
+    admin: Boolean,
     theme: () -> ThemeMode,
     onTheme: (ThemeMode) -> Unit,
     onOpen: (Place) -> Unit,
@@ -77,7 +78,7 @@ fun MorePage(
     catalogue: @Composable () -> Unit,
 ) {
     val current = theme()
-    val places = Place.underMore(mode)
+    val places = Place.underMore(mode, admin)
     val row = ListItemDefaults.colors(containerColor = Color.Transparent)
     Page(Place.More.title, onBack) {
         item(key = "account") { account() }

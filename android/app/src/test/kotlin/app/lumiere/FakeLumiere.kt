@@ -39,6 +39,12 @@ class FakeLumiere : ExternalResource() {
     /** The account's share links, and the public lists they open. */
     val shares = FakeShares { items }
 
+    /** The people, links, cache and audit log an admin account manages. */
+    val admin = FakeAdmin()
+
+    /** "user" or "admin"; admin shows the Admin section. */
+    var role = "user"
+
     /** The account's friends and chats, and the people it can find. */
     val social = FakeSocial()
 
@@ -85,6 +91,7 @@ class FakeLumiere : ExternalResource() {
                     val body = request.body?.utf8().orEmpty()
                     val bearer = request.headers["Authorization"]?.removePrefix("Bearer ")
                     social.url = request.url
+                    admin.url = request.url
                     return answer(request.method, path, body, bearer, request.url.queryParameter("offset"))
                 }
             }
@@ -113,6 +120,7 @@ class FakeLumiere : ExternalResource() {
         if (bearer == null || bearer != access) return detail(401, "Not authenticated")
         social.answer(method, path, body)?.let { return it }
         assistant.answer(method, path, body)?.let { return it }
+        admin.answer(method, path, body, role == "admin")?.let { return it }
         return when {
             path == "/auth/me" && method == "GET" -> json(me())
             path == "/auth/me" -> profile(JSONObject(body))
@@ -156,7 +164,7 @@ class FakeLumiere : ExternalResource() {
             .put("name", name ?: JSONObject.NULL)
             .put("handle", handle ?: JSONObject.NULL)
             .put("image", image ?: JSONObject.NULL)
-            .put("role", "user")
+            .put("role", role)
 
     private fun profile(body: JSONObject): MockResponse {
         val wanted = if (body.isNull("handle")) null else body.getString("handle")
