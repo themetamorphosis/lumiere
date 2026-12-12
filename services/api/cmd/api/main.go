@@ -146,7 +146,8 @@ func run(cmd string, args []string) error {
 
 // promote grants admin to existing accounts. With strict, a missing account
 // is an error (CLI); at boot it is only logged, since the account may not
-// have registered yet — registration assigns the role then.
+// have registered yet. Registration never grants the role, because it does
+// not prove who owns the address; the next boot (or the CLI) promotes it.
 func promote(ctx context.Context, pool *pgxpool.Pool, emails []string, strict bool) error {
 	for _, e := range emails {
 		tag, err := pool.Exec(ctx, `UPDATE "User" SET role='admin' WHERE lower(email)=lower($1) AND role<>'admin'`, strings.TrimSpace(e))
@@ -159,7 +160,7 @@ func promote(ctx context.Context, pool *pgxpool.Pool, emails []string, strict bo
 		case !exists && strict:
 			return fmt.Errorf("no account with email %s", e)
 		case !exists:
-			slog.Info("admin email has no account yet; it will be promoted on registration", "email", e)
+			slog.Info("admin email has no account yet; it is promoted at the first boot after it registers", "email", e)
 		case tag.RowsAffected() > 0:
 			slog.Info("promoted to admin", "email", e)
 		}

@@ -369,13 +369,29 @@ func TestFriendsAndMessages(t *testing.T) {
 	e.expect(e.do("GET", "/api/v1/messages/"+a.id, b.access, nil), 404)
 }
 
+// Registration proves nothing about who owns the address, so an address listed
+// in ADMIN_EMAILS must not become an administrator by registering it. The
+// operator grants the role to an existing account (boot or promote-admin).
+func TestRegisterNeverGrantsAdmin(t *testing.T) {
+	e := setup(t)
+	root := e.register("root@example.com", "password1")
+	me := e.expect(e.do("GET", "/api/v1/auth/me", root.access, nil), 200)
+	if me.Body["role"] != "user" {
+		t.Fatalf("registering an ADMIN_EMAILS address granted a role: %s", me.Raw)
+	}
+	e.expect(e.do("GET", "/api/v1/admin/stats", root.access, nil), 404)
+}
+
 func TestAdmin(t *testing.T) {
 	e := setup(t)
 	root := e.register("root@example.com", "password1")
 	u := e.register("user@example.com", "password1")
+	if _, err := e.pool.Exec(context.Background(), `UPDATE "User" SET role='admin' WHERE email='root@example.com'`); err != nil {
+		t.Fatal(err)
+	}
 	me := e.expect(e.do("GET", "/api/v1/auth/me", root.access, nil), 200)
 	if me.Body["role"] != "admin" {
-		t.Fatalf("ADMIN_EMAILS not applied: %s", me.Raw)
+		t.Fatalf("promotion not applied: %s", me.Raw)
 	}
 	// Non-admins can't even see that the admin API exists.
 	e.expect(e.do("GET", "/api/v1/admin/stats", u.access, nil), 404)

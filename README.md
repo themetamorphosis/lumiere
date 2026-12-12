@@ -32,8 +32,9 @@ and `ADMIN_EMAILS`. Then:
 make up
 ```
 
-Open http://localhost:3000. Register with an address listed in
-`ADMIN_EMAILS` to get the admin role, or promote an existing account:
+Open http://localhost:3000. Register, then restart the api so an address
+listed in `ADMIN_EMAILS` is promoted (registering alone never grants the role),
+or promote an existing account directly:
 
 ```bash
 make promote-admin EMAIL=you@example.com
