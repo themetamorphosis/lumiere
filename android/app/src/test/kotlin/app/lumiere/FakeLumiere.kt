@@ -125,7 +125,7 @@ class FakeLumiere : ExternalResource() {
             path == "/auth/me" && method == "GET" -> json(me())
             path == "/auth/me" -> profile(JSONObject(body))
             path == "/upload" -> uploaded()
-            path == "/watchlist" && method == "GET" -> page(offset!!.toInt())
+            path == "/watchlist" && method == "GET" -> page(offset?.toInt() ?: 0)
             path == "/watchlist" -> created(JSONObject(body))
             path == "/watchlist/batch" -> batch(JSONArray(body))
             path.endsWith("/toggle-favorite") -> toggle(path.split('/')[2])
@@ -181,8 +181,9 @@ class FakeLumiere : ExternalResource() {
 
     private fun page(offset: Int): MockResponse {
         val sorted = items.sortedByDescending { it.getString("updatedAt") }
-        val slice = sorted.drop(offset).take(500)
-        return json(JSONObject().put("items", JSONArray(slice)).put("total", sorted.size).put("has_more", offset + 500 < sorted.size))
+        // As the server does: a limit of 0 is everything from the offset.
+        val slice = sorted.drop(offset)
+        return json(JSONObject().put("items", JSONArray(slice)).put("total", sorted.size).put("has_more", false))
     }
 
     private fun created(body: JSONObject): MockResponse {

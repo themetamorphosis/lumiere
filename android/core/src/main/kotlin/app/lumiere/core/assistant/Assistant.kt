@@ -104,8 +104,16 @@ class Assistant(
                     else -> null
                 }
         } finally {
-            current.update { if (it.chat == chat) it.copy(busy = false, failure = why) else it }
+            finish(chat, why)
         }
+    }
+
+    // Ends the answer, unless that chat has been left behind.
+    private fun finish(
+        chat: Int,
+        why: String?,
+    ) {
+        current.update { if (it.chat == chat) it.copy(busy = false, failure = why) else it }
     }
 
     // Changes the assistant's turn that is being written, the last one, unless that chat has been left behind.

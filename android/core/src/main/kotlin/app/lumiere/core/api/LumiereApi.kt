@@ -110,7 +110,7 @@ class LumiereApi(
                 .add("password", password)
                 .build()
         val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
-        val result = callAt(base, "POST", "auth/login", form, authed = false) { tokensOf(it, base) }
+        val result = callAt(base, "POST", "auth/login", form, emptyMap(), authed = false) { tokensOf(it, base) }
         if (result is ApiResult.Ok) tokens.write(result.value)
         return result
     }
@@ -206,9 +206,9 @@ class LumiereApi(
         base: HttpUrl,
         method: String,
         path: String,
-        body: RequestBody? = null,
-        query: Map<String, String> = emptyMap(),
-        authed: Boolean = true,
+        body: RequestBody?,
+        query: Map<String, String>,
+        authed: Boolean,
         read: (JsonElement) -> T,
     ): ApiResult<T> {
         val url = base.at(path, query)
