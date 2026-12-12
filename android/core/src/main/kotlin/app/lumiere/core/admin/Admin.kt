@@ -168,9 +168,7 @@ data class Paged<T>(
     val items: List<T>,
     val total: Int,
     val more: Boolean,
-) {
-    operator fun plus(next: Paged<T>) = Paged(items + next.items, next.total, next.more)
-}
+)
 
 /** A role to filter by, or to give. */
 enum class Role(
@@ -182,7 +180,7 @@ enum class Role(
     ;
 
     companion object {
-        fun label(role: Role?) = role?.label ?: "Anyone"
+        fun label(role: Role?) = if (role == null) "Anyone" else role.label
     }
 }
 
@@ -195,7 +193,7 @@ enum class Standing(
     ;
 
     companion object {
-        fun label(standing: Standing?) = standing?.label ?: "Any status"
+        fun label(standing: Standing?) = if (standing == null) "Any status" else standing.label
     }
 }
 
@@ -209,7 +207,7 @@ enum class MediaKind(
     ;
 
     companion object {
-        fun label(kind: MediaKind?) = kind?.label ?: "All kinds"
+        fun label(kind: MediaKind?) = if (kind == null) "All kinds" else kind.label
     }
 }
 

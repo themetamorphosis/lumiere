@@ -41,7 +41,11 @@ class AdminApiTest {
         server.tokens.held = Tokens("a1", "r1")
     }
 
-    private fun mine(request: String): String = server.seen.single().let { "${it.method} ${it.path}" }.also { assertEquals(request, it) }
+    private fun mine(request: String): String =
+        server.seen
+            .single()
+            .let { "${it.method} ${it.path}" }
+            .also { assertEquals(request, it) }
 
     @Test
     fun theOverviewIsReadWithItsCountsAndSeries() =
@@ -94,19 +98,67 @@ class AdminApiTest {
             val failed = server.api().adminStats().failure()
             assertEquals(404, failed.status)
             assertEquals(NOT_ADMIN, failed.message)
-            assertEquals(NOT_ADMIN, server.api().adminSystem().failure().message)
-            assertEquals(NOT_ADMIN, server.api().adminUsers(UserQuery()).failure().message)
-            assertEquals(NOT_ADMIN, server.api().adminShareLinks("").failure().message)
-            assertEquals(NOT_ADMIN, server.api().adminMediaCache("", null).failure().message)
-            assertEquals(NOT_ADMIN, server.api().adminAudit().failure().message)
+            assertEquals(
+                NOT_ADMIN,
+                server
+                    .api()
+                    .adminSystem()
+                    .failure()
+                    .message,
+            )
+            assertEquals(
+                NOT_ADMIN,
+                server
+                    .api()
+                    .adminUsers(UserQuery())
+                    .failure()
+                    .message,
+            )
+            assertEquals(
+                NOT_ADMIN,
+                server
+                    .api()
+                    .adminShareLinks("")
+                    .failure()
+                    .message,
+            )
+            assertEquals(
+                NOT_ADMIN,
+                server
+                    .api()
+                    .adminMediaCache("", null)
+                    .failure()
+                    .message,
+            )
+            assertEquals(
+                NOT_ADMIN,
+                server
+                    .api()
+                    .adminAudit()
+                    .failure()
+                    .message,
+            )
         }
 
     @Test
     fun otherFailuresKeepTheServersWords() =
         runTest {
             server.answer = { detail(500, "boom") }
-            assertEquals(500, server.api().adminStats().failure().status)
-            assertFalse(server.api().adminStats().failure().message == NOT_ADMIN)
+            assertEquals(
+                500,
+                server
+                    .api()
+                    .adminStats()
+                    .failure()
+                    .status,
+            )
+            assertFalse(
+                server
+                    .api()
+                    .adminStats()
+                    .failure()
+                    .message == NOT_ADMIN,
+            )
         }
 
     @Test
@@ -185,14 +237,27 @@ class AdminApiTest {
     fun aMissingPersonIsNotMistakenForNoAccess() =
         runTest {
             server.answer = { detail(404, "User not found") }
-            assertEquals("User not found", server.api().adminUser("nobody").failure().message)
+            assertEquals(
+                "User not found",
+                server
+                    .api()
+                    .adminUser("nobody")
+                    .failure()
+                    .message,
+            )
         }
 
     @Test
     fun aRoleAndASuspensionAreEachOneRequestAndAnswerWithTheUpdatedPerson() =
         runTest {
             server.answer = { json(userJson(role = "admin")) }
-            assertTrue(server.api().adminSetRole("u1", Role.Admin).value().admin)
+            assertTrue(
+                server
+                    .api()
+                    .adminSetRole("u1", Role.Admin)
+                    .value()
+                    .admin,
+            )
             assertEquals("""{"role":"admin"}""", server.seen.last().body)
             assertEquals("PATCH", server.seen.last().method)
             assertEquals("/admin/users/u1", server.seen.last().path)
@@ -208,11 +273,22 @@ class AdminApiTest {
     fun theServersRefusalsAreShownAsItSaidThem() =
         runTest {
             server.answer = { detail(400, "At least one active admin must remain") }
-            assertEquals("At least one active admin must remain", server.api().adminSetRole("u1", Role.User).failure().message)
+            assertEquals(
+                "At least one active admin must remain",
+                server
+                    .api()
+                    .adminSetRole("u1", Role.User)
+                    .failure()
+                    .message,
+            )
             server.answer = { detail(400, "You cannot change your own role or suspend yourself") }
             assertEquals(
                 "You cannot change your own role or suspend yourself",
-                server.api().adminSetSuspended("u1", true).failure().message,
+                server
+                    .api()
+                    .adminSetSuspended("u1", true)
+                    .failure()
+                    .message,
             )
         }
 
@@ -233,7 +309,14 @@ class AdminApiTest {
             assertEquals("DELETE /admin/users/u1", "${seen.method} ${seen.path}")
             assertEquals("""{"confirmEmail":"ada@example.com"}""", seen.body)
             server.answer = { detail(400, "Type the account's email address to confirm deletion") }
-            assertEquals("Type the account's email address to confirm deletion", server.api().adminDeleteUser("u1", "x").failure().message)
+            assertEquals(
+                "Type the account's email address to confirm deletion",
+                server
+                    .api()
+                    .adminDeleteUser("u1", "x")
+                    .failure()
+                    .message,
+            )
         }
 
     @Test
@@ -271,7 +354,14 @@ class AdminApiTest {
             assertEquals(Unit, server.api().adminRevokeShareLink("l1").value())
             assertEquals("DELETE /admin/share-links/l1", server.seen.single().let { "${it.method} ${it.path}" })
             server.answer = { detail(404, "Share link not found") }
-            assertEquals("Share link not found", server.api().adminRevokeShareLink("l1").failure().message)
+            assertEquals(
+                "Share link not found",
+                server
+                    .api()
+                    .adminRevokeShareLink("l1")
+                    .failure()
+                    .message,
+            )
         }
 
     @Test
@@ -289,7 +379,12 @@ class AdminApiTest {
                     ),
                 )
             }
-            val entries = server.api().adminMediaCache("heat", MediaKind.Movie).value().items
+            val entries =
+                server
+                    .api()
+                    .adminMediaCache("heat", MediaKind.Movie)
+                    .value()
+                    .items
             assertEquals(
                 CacheEntry("m1", "Heat", "movie", 1995, listOf("Crime"), 949, 1_796_205_600_000, true),
                 entries[0],
@@ -312,7 +407,14 @@ class AdminApiTest {
             server.api().adminFlushCache(FlushScope.All)
             assertEquals("""{"scope":"all"}""", server.seen.last().body)
             server.answer = { detail(503, "Redis is unavailable") }
-            assertEquals("Redis is unavailable", server.api().adminFlushCache(FlushScope.All).failure().message)
+            assertEquals(
+                "Redis is unavailable",
+                server
+                    .api()
+                    .adminFlushCache(FlushScope.All)
+                    .failure()
+                    .message,
+            )
         }
 
     @Test

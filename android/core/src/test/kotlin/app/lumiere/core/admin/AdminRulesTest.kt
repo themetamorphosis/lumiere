@@ -81,24 +81,26 @@ class AdminRulesTest {
         assertEquals("Removed a cache entry", entry("media_cache.delete").title)
         assertEquals("Flushed the cache", entry("cache.flush").title)
         assertEquals("something.new", entry("something.new").title)
-        assertEquals("email: bo@example.com · to: admin", entry("user.role", linkedMapOf("email" to "bo@example.com", "to" to "admin")).summary)
+        assertEquals(
+            "email: bo@example.com · to: admin",
+            entry("user.role", linkedMapOf("email" to "bo@example.com", "to" to "admin")).summary,
+        )
         assertEquals("", entry("cache.flush").summary)
-    }
-
-    @Test
-    fun morePagesAreAppendedAndKnowTheirEnd() {
-        val first = Paged(listOf(1, 2), total = 3, more = true)
-        val all = first + Paged(listOf(3), total = 3, more = false)
-        assertEquals(listOf(1, 2, 3), all.items)
-        assertEquals(3, all.total)
-        assertFalse(all.more)
     }
 
     @Test
     fun filtersHaveLabelsAndTheServersWords() {
         assertEquals(listOf("Anyone", "Admins", "Members"), listOf(null, Role.Admin, Role.User).map { Role.label(it) })
-        assertEquals(listOf("Any status", "Active", "Suspended"), listOf(null, Standing.Active, Standing.Suspended).map { Standing.label(it) })
-        assertEquals(listOf("All kinds", "Movies", "TV", "Anime"), listOf(null, MediaKind.Movie, MediaKind.Tv, MediaKind.Anime).map { MediaKind.label(it) })
+        assertEquals(
+            listOf("Any status", "Active", "Suspended"),
+            listOf(null, Standing.Active, Standing.Suspended).map { Standing.label(it) },
+        )
+        assertEquals(
+            listOf("All kinds", "Movies", "TV", "Anime"),
+            listOf(null, MediaKind.Movie, MediaKind.Tv, MediaKind.Anime).map {
+                MediaKind.label(it)
+            },
+        )
         assertEquals(listOf("newest", "oldest", "email", "lastLogin"), UserSort.entries.map { it.wire })
         assertEquals(listOf("Newest", "Oldest", "Email", "Last sign-in"), UserSort.entries.map { it.label })
         assertEquals(listOf("catalogue", "stats", "all"), FlushScope.entries.map { it.wire })

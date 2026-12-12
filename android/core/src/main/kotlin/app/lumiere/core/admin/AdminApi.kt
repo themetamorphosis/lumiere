@@ -3,7 +3,6 @@ package app.lumiere.core.admin
 import app.lumiere.core.api.ApiResult
 import app.lumiere.core.api.LumiereApi
 import app.lumiere.core.api.required
-import app.lumiere.core.media.field
 import app.lumiere.core.media.int
 import app.lumiere.core.media.list
 import app.lumiere.core.media.strings
@@ -37,7 +36,10 @@ suspend fun LumiereApi.adminUsers(
     offset: Int = 0,
 ): ApiResult<Paged<AdminUser>> {
     val asked = linkedMapOf<String, String>()
-    query.text.trim().takeIf { it.isNotEmpty() }?.let { asked["q"] = it }
+    query.text
+        .trim()
+        .takeIf { it.isNotEmpty() }
+        ?.let { asked["q"] = it }
     query.role?.let { asked["role"] = it.wire }
     query.status?.let { asked["status"] = it.wire }
     asked["sort"] = query.sort.wire
@@ -128,14 +130,24 @@ private fun <T> pagedOf(
     json: JsonElement,
     key: String,
     read: (JsonElement) -> T,
-) = Paged(json.list(key).map(read), json.required("total").toInt(), json.jsonObject.getValue("has_more").jsonPrimitive.boolean)
+) = Paged(
+    json.list(key).map(read),
+    json.required("total").toInt(),
+    json.jsonObject
+        .getValue("has_more")
+        .jsonPrimitive.boolean,
+)
 
-private fun millis(time: String?): Long? = time?.let { OffsetDateTime.parse(it).toInstant().toEpochMilli() }
+private fun instant(time: String): Long = OffsetDateTime.parse(time).toInstant().toEpochMilli()
+
+private fun millis(time: String?): Long? = time?.let(::instant)
 
 private fun flag(
     json: JsonElement,
     name: String,
-) = json.jsonObject.getValue(name).jsonPrimitive.boolean
+) = json.jsonObject
+    .getValue(name)
+    .jsonPrimitive.boolean
 
 private fun counted(json: JsonElement) = Counted(json.required("key"), json.required("count").toInt())
 
@@ -161,8 +173,20 @@ private fun statsOf(json: JsonElement): AdminStats {
                 count(users, "active7d"),
                 count(users, "withHandle"),
             ),
-        items = ItemStats(count(items, "total"), items.list("byMediaType").map(::counted), items.list("byStatus").map(::counted), count(items, "new7d")),
-        social = SocialStats(count(social, "friendships"), count(social, "pendingRequests"), count(social, "messages"), count(social, "messages7d")),
+        items =
+            ItemStats(
+                count(items, "total"),
+                items.list("byMediaType").map(::counted),
+                items.list("byStatus").map(::counted),
+                count(items, "new7d"),
+            ),
+        social =
+            SocialStats(
+                count(social, "friendships"),
+                count(social, "pendingRequests"),
+                count(social, "messages"),
+                count(social, "messages7d"),
+            ),
         shareLinks = count(json, "shareLinks"),
         mediaCache = count(json, "mediaCache"),
         signups30d = json.list("signups30d").map(::day),
@@ -186,7 +210,11 @@ private fun userOf(json: JsonElement) =
     )
 
 private fun detailOf(json: JsonElement): UserDetail {
-    fun numbers(name: String) = json.jsonObject.getValue(name).jsonObject.mapValues { it.value.jsonPrimitive.int }
+    fun numbers(name: String) =
+        json.jsonObject
+            .getValue(name)
+            .jsonObject
+            .mapValues { it.value.jsonPrimitive.int }
     return UserDetail(
         user = userOf(json.jsonObject.getValue("user")),
         counts = numbers("counts"),
@@ -205,7 +233,14 @@ private fun detailOf(json: JsonElement): UserDetail {
             },
         recent =
             json.list("recentItems").map {
-                RecentTitle(it.required("id"), it.required("title"), it.required("mediaType"), it.required("status"), it.int("year"), flag(it, "favorite"))
+                RecentTitle(
+                    it.required("id"),
+                    it.required("title"),
+                    it.required("mediaType"),
+                    it.required("status"),
+                    it.int("year"),
+                    flag(it, "favorite"),
+                )
             },
     )
 }
@@ -220,7 +255,14 @@ private fun linkOf(json: JsonElement): AdminLink {
         mediaTypes = json.strings("mediaTypes"),
         favoritesOnly = flag(json, "favoritesOnly"),
         createdAt = millis(json.text("createdAt")),
-        owner = LinkOwner(owner.required("id"), owner.required("email"), owner.text("handle"), owner.text("name"), flag(owner, "suspended")),
+        owner =
+            LinkOwner(
+                owner.required("id"),
+                owner.required("email"),
+                owner.text("handle"),
+                owner.text("name"),
+                flag(owner, "suspended"),
+            ),
     )
 }
 
@@ -243,8 +285,12 @@ private fun auditOf(json: JsonElement) =
         action = json.required("action"),
         targetType = json.required("targetType"),
         targetId = json.text("targetId"),
-        details = json.field("details")?.jsonObject.orEmpty().mapValues { (it.value as? JsonPrimitive)?.content ?: it.value.toString() },
-        at = millis(json.required("createdAt"))!!,
+        details =
+            json.jsonObject
+                .getValue("details")
+                .jsonObject
+                .mapValues { (_, value) -> if (value is JsonPrimitive) value.content else value.toString() },
+        at = instant(json.required("createdAt")),
     )
 
 private fun systemOf(json: JsonElement): SystemInfo {
@@ -256,7 +302,7 @@ private fun systemOf(json: JsonElement): SystemInfo {
         version = json.required("version"),
         environment = json.required("environment"),
         goVersion = json.required("goVersion"),
-        startedAt = millis(json.required("startedAt"))!!,
+        startedAt = instant(json.required("startedAt")),
         uptimeSeconds = count(json, "uptimeSeconds"),
         goroutines = count(json, "goroutines"),
         memoryMb = count(json, "memoryMB"),
@@ -270,6 +316,10 @@ private fun systemOf(json: JsonElement): SystemInfo {
         migrations = database.strings("migrations"),
         pool = Pool(count(pool, "total"), count(pool, "idle"), count(pool, "inUse"), count(pool, "max")),
         redisOk = flag(redis, "ok"),
-        redisInfo = redis.jsonObject.getValue("info").jsonObject.mapValues { it.value.jsonPrimitive.content },
+        redisInfo =
+            redis.jsonObject
+                .getValue("info")
+                .jsonObject
+                .mapValues { it.value.jsonPrimitive.content },
     )
 }
