@@ -3,6 +3,7 @@ package handlers_test
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -128,7 +129,9 @@ func (e *env) chat(token string, messages any) (int, http.Header, []event) {
 	return res.StatusCode, res.Header, events
 }
 
-func userMsg(s string) []map[string]string { return []map[string]string{{"role": "user", "content": s}} }
+func userMsg(s string) []map[string]string {
+	return []map[string]string{{"role": "user", "content": s}}
+}
 
 func types(evs []event) string {
 	var out []string
@@ -428,5 +431,104 @@ func TestAIChatRateLimitPerUser(t *testing.T) {
 	}
 	if code, _, _ := e.chat(b.access, userMsg("hi")); code != 200 {
 		t.Fatalf("another account is limited too: %d", code)
+	}
+}
+
+func TestAIChatRejectsMalformedBody(t *testing.T) {
+	e := aiEnv(t, newProvider(t, sse()))
+	s := e.register("a@example.com", "password1")
+	req, _ := http.NewRequest("POST", e.ts.URL+"/api/v1/ai/chat", strings.NewReader("not json"))
+	req.Header.Set("Authorization", "Bearer "+s.access)
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != 422 {
+		t.Fatalf("want 422, got %d", res.StatusCode)
+	}
+}
+
+func TestAIChatTextBeforeToolCallIsKept(t *testing.T) {
+	p := newProvider(t,
+		sse(textDelta("Let me look. "), toolDelta(0, "c", "getUserLibrary", `{}`), toolDelta(99, "z", "getUserLibrary", `{}`), toolDelta(-1, "z", "x", `{}`)),
+		sse(textDelta("Done.")))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	_, _, evs := e.chat(s.access, userMsg("x"))
+	// The out-of-range indexes are ignored; only one tool ran.
+	if types(evs) != "text,tool,text,done" {
+		t.Fatalf("events: %v", evs)
+	}
+	follow := p.reqs[1]["messages"].([]any)
+	asst := follow[len(follow)-2].(map[string]any)
+	if asst["content"] != "Let me look. " {
+		t.Fatalf("assistant message lost its text: %v", asst)
+	}
+}
+
+func TestAIChatToolArgumentsThatAreNotJSON(t *testing.T) {
+	p := newProvider(t, sse(toolDelta(0, "c", "addToLibrary", `{oops`)), sse(textDelta("ok")))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	_, _, evs := e.chat(s.access, userMsg("x"))
+	r := evs[0]["result"].(map[string]any)
+	if r["success"] != false || evs[0]["arguments"] == nil {
+		t.Fatalf("event: %v", evs[0])
+	}
+}
+
+func TestAIChatProviderStreamBreaksMidAnswer(t *testing.T) {
+	cut := func(w http.ResponseWriter) {
+		w.Header().Set("Content-Length", "5000")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Half\"}}]}\n\n")
+		w.(http.Flusher).Flush()
+	}
+	e := aiEnv(t, newProvider(t, cut))
+	s := e.register("a@example.com", "password1")
+	_, _, evs := e.chat(s.access, userMsg("hi"))
+	if types(evs) != "text,error" {
+		t.Fatalf("events: %v", evs)
+	}
+}
+
+func TestAIChatBadProviderURL(t *testing.T) {
+	e := aiEnv(t, nil, func(c *config.Config) { c.AIAPIURL = "http://[::1" })
+	s := e.register("a@example.com", "password1")
+	_, _, evs := e.chat(s.access, userMsg("hi"))
+	if types(evs) != "error" {
+		t.Fatalf("events: %v", evs)
+	}
+}
+
+func TestAIToolsReportDatabaseFailure(t *testing.T) {
+	args := `{"title":"Arrival","mediaType":"movie","year":2016,"status":"wishlist"}`
+	p := newProvider(t,
+		sse(toolDelta(0, "a", "getUserLibrary", `{}`), toolDelta(1, "b", "addToLibrary", args)), sse(textDelta("sorry")))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	if _, err := e.pool.Exec(context.Background(), `ALTER TABLE "WatchlistItem" RENAME TO "Gone"`); err != nil {
+		t.Fatal(err)
+	}
+	_, _, evs := e.chat(s.access, userMsg("x"))
+	if types(evs) != "tool,tool,text,done" {
+		t.Fatalf("events: %v", evs)
+	}
+	if evs[0]["result"].(map[string]any)["error"] == nil || evs[1]["result"].(map[string]any)["success"] != false {
+		t.Fatalf("events: %v", evs)
+	}
+}
+
+func TestAILibraryReportsUnreadableRows(t *testing.T) {
+	p := newProvider(t, sse(toolDelta(0, "a", "getUserLibrary", `{}`)), sse(textDelta("sorry")))
+	e := aiEnv(t, p)
+	s := e.register("a@example.com", "password1")
+	e.expect(e.do("POST", "/api/v1/watchlist", s.access, map[string]any{"title": "Dune", "mediaType": "movie", "status": "watched", "year": 2021}), 200)
+	if _, err := e.pool.Exec(context.Background(), `ALTER TABLE "WatchlistItem" ALTER COLUMN year TYPE text USING year::text`); err != nil {
+		t.Fatal(err)
+	}
+	_, _, evs := e.chat(s.access, userMsg("x"))
+	if r := evs[0]["result"].(map[string]any); r["error"] == nil {
+		t.Fatalf("want an error result: %v", evs[0])
 	}
 }

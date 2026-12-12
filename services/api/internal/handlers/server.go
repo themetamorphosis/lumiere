@@ -157,6 +157,10 @@ func (s *Server) Router() http.Handler {
 			m.Post("/{friendId}", s.authed(s.limitUser("send-message", 60, time.Minute, s.sendMessage)))
 			m.Post("/{friendId}/read", s.authed(s.markRead))
 		})
+		api.Route("/ai", func(a chi.Router) {
+			a.Get("/status", s.aiStatus)
+			a.Post("/chat", s.authed(s.limitUser("ai-chat", 10, time.Minute, s.aiChat)))
+		})
 		api.Get("/public/watchlist/{slug}", s.limit("public", 30, time.Minute, s.publicWatchlist))
 
 		api.Route("/admin", func(a chi.Router) {

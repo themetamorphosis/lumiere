@@ -50,6 +50,10 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env (openssl rand -base64 48)}
       DATABASE_URL: postgres://lumiere:${POSTGRES_PASSWORD:-lumiere}@postgres:5432/lumiere_db
+      # The assistant's model provider; the web and the app both go through the API.
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_URL: ${AI_API_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
       REDIS_URL: redis://redis:6379/0
       TMDB_API_KEY: ${TMDB_API_KEY:-}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
@@ -84,9 +88,6 @@ services:
     environment:
       # Server actions reach the API over the internal network.
       API_URL: http://api:8000/api/v1
-      AI_API_KEY: ${AI_API_KEY:-}
-      AI_API_URL: ${AI_API_URL:-}
-      AI_MODEL: ${AI_MODEL:-}
       # Lets the Android app open share and reset links (served at /.well-known/assetlinks.json).
       ANDROID_CERT_SHA256: ${ANDROID_CERT_SHA256:-}
     ports:
