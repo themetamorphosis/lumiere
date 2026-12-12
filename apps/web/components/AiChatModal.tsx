@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useModalA11y } from "@/hooks/useModalA11y";
+import { chatHistory } from "@/lib/chatHistory";
 import { Bot, X, Sparkles, Send } from "lucide-react";
 
 interface ChatMessage {
@@ -45,10 +46,7 @@ export default function AiChatModal() {
       setIsLoading(true);
 
       try {
-        const allMessages = [...messages, userMsg].map((m) => ({
-          role: m.role,
-          content: m.content,
-        }));
+        const allMessages = chatHistory([...messages, userMsg]);
 
         const res = await fetch("/api/chat", {
           method: "POST",
