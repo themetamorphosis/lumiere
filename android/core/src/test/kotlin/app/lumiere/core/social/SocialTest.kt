@@ -39,7 +39,7 @@ class SocialTest {
 
     private fun social(): Social {
         server.answer = { seen ->
-            when (seen.path) {
+            when (if (seen.path.endsWith("/accept")) "/accept" else seen.path) {
                 "/friends" -> {
                     json(friends)
                 }
@@ -56,7 +56,7 @@ class SocialTest {
                     json("""{"results":[${user("u9", "grace").dropLast(1)},"relationship":"none"}]}""")
                 }
 
-                "/friends/requests/f2/accept" -> {
+                "/accept" -> {
                     json("""{"user":${user("u9", "grace")},"friendshipId":"f2","since":null,"unread":0}""")
                 }
 
@@ -299,5 +299,60 @@ class SocialTest {
             val job = launch { social.follow(chat) }
             withTimeout(5_000) { while (server.seen.none { it.path == "/messages/u2" }) delay(10) }
             job.cancel()
+        }
+
+    private val grace = Person("u9", "grace", null, null)
+
+    @Test
+    fun actingOnAPersonDoesWhatTheirRelationshipAllows() =
+        runTest {
+            friends =
+                """{"friends":[],"incoming":[{"id":"fi","user":${user("u9", "grace")},"createdAt":null}],
+                "outgoing":[{"id":"fo","user":${user("u8", "alan")},"createdAt":null}]}"""
+            val social = social()
+            social.refresh()
+            server.seen.clear()
+            assertNull(social.act(grace, PersonAction.Accept))
+            assertEquals("POST /friends/requests/fi/accept", "${server.seen[0].method} ${server.seen[0].path}")
+            server.seen.clear()
+            assertNull(social.act(grace, PersonAction.Decline))
+            assertEquals("DELETE /friends/requests/fi", "${server.seen[0].method} ${server.seen[0].path}")
+            server.seen.clear()
+            assertNull(social.act(Person("u8", "alan", null, null), PersonAction.Cancel))
+            assertEquals("DELETE /friends/requests/fo", "${server.seen[0].method} ${server.seen[0].path}")
+            server.seen.clear()
+            assertNull(social.act(grace, PersonAction.Add))
+            assertEquals("""{"handle":"grace"}""", server.seen[0].body)
+            server.seen.clear()
+            assertNull(social.act(grace, PersonAction.Remove))
+            assertEquals("DELETE /friends/u9", "${server.seen[0].method} ${server.seen[0].path}")
+            server.seen.clear()
+            assertNull(social.act(grace, PersonAction.Message))
+            assertEquals(emptyList<String>(), server.seen.map { it.path })
+        }
+
+    @Test
+    fun aRequestThatIsGoneIsSaidSoAndNothingIsSent() =
+        runTest {
+            val social = social()
+            social.refresh()
+            server.seen.clear()
+            assertEquals("That request is no longer there.", social.act(grace, PersonAction.Accept))
+            assertEquals("That request is no longer there.", social.act(grace, PersonAction.Cancel))
+            assertEquals(emptyList<String>(), server.seen.map { it.path })
+        }
+
+    @Test
+    fun beforeAnythingIsReadThereIsNoRequestToAnswer() =
+        runTest {
+            assertEquals("That request is no longer there.", social().act(grace, PersonAction.Decline))
+        }
+
+    @Test
+    fun aPersonWithNoHandleCannotBeAdded() =
+        runTest {
+            val social = social()
+            assertEquals("They have no handle to add yet.", social.act(Person("u7", null, null, null), PersonAction.Add))
+            assertEquals(emptyList<String>(), server.seen.map { it.path })
         }
 }

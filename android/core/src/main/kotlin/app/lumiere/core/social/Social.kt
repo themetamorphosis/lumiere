@@ -85,6 +85,32 @@ class Social(
 
     suspend fun remove(userId: String): String? = changed(api.removeFriend(userId))
 
+    /** Does [action] to [person]; null when it worked, else why not. [PersonAction.Message] is the screen's to open. */
+    suspend fun act(
+        person: Person,
+        action: PersonAction,
+    ): String? =
+        when (action) {
+            PersonAction.Add -> if (person.handle == null) "They have no handle to add yet." else add(person.handle)
+            PersonAction.Remove -> remove(person.id)
+            PersonAction.Accept -> requestFrom(person, incoming = true, ::accept)
+            PersonAction.Decline -> requestFrom(person, incoming = true, ::decline)
+            PersonAction.Cancel -> requestFrom(person, incoming = false, ::decline)
+            PersonAction.Message -> null
+        }
+
+    // The open request with [person], from them (incoming) or to them, handed to [then].
+    private suspend fun requestFrom(
+        person: Person,
+        incoming: Boolean,
+        then: suspend (String) -> String?,
+    ): String? {
+        val held = overviewNow.value
+        val requests = if (incoming) held?.incoming else held?.outgoing
+        val request = requests?.firstOrNull { it.person.id == person.id } ?: return "That request is no longer there."
+        return then(request.id)
+    }
+
     /** The conversation with [person], as [me]. */
     fun chat(
         person: Person,

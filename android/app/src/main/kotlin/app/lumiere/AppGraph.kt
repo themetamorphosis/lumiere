@@ -25,6 +25,8 @@ import app.lumiere.core.media.SourceChain
 import app.lumiere.core.media.TmdbSource
 import app.lumiere.core.media.TvMazeSource
 import app.lumiere.core.settings.AppMode
+import app.lumiere.core.social.Poller
+import app.lumiere.core.social.Social
 import app.lumiere.data.AesGcmCipher
 import app.lumiere.data.AutoBackupWorker
 import app.lumiere.data.EnrichWorker
@@ -88,6 +90,8 @@ class AppGraph(
     scheduleBackups: (BackupEvery) -> Unit = { AutoBackupWorker.schedule(context, it) },
     /** Seals the session; the Android Keystore's own key on a phone. */
     sessionKey: () -> SecretKey = KeystoreKey(),
+    /** How often friends and chats are checked while the app is in front, in milliseconds. */
+    pollEvery: Long = 15_000,
 ) {
     val prefs = Prefs(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(prefsFile) })
     private val local = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath(databaseName).path)
@@ -102,6 +106,9 @@ class AppGraph(
     suspend fun server(): String = prefs.server.first().ifEmpty { builtIn.server }
 
     val api = LumiereApi({ server() }, tokens)
+
+    /** Friends, chats and the unread count of the signed-in account. */
+    val social = Social(api, Poller(pollEvery, System::currentTimeMillis))
 
     /** Who is signed in, if anyone. */
     val session = AccountSession(api, tokens)
@@ -185,6 +192,7 @@ class AppGraph(
     suspend fun moveToPhone(): RestoreCounts {
         val done = modes.toPhone()
         session.signOut()
+        social.clear()
         forgetAccount()
         prefs.setMode(AppMode.Local)
         return done
@@ -192,6 +200,7 @@ class AppGraph(
 
     private suspend fun leaveAccount(why: String?) {
         session.ended()
+        social.clear()
         forgetAccount()
         prefs.setMode(null)
         if (why != null) notice.value = Notice(why)
