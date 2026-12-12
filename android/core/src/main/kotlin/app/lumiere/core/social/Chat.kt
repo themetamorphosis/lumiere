@@ -53,7 +53,9 @@ class Chat(
                 markRead()
             }
 
-            else -> lock.withLock { publish((page as ApiResult.Problem).message) }
+            else -> {
+                lock.withLock { publish((page as ApiResult.Problem).message) }
+            }
         }
     }
 
@@ -69,7 +71,9 @@ class Chat(
                 markRead()
             }
 
-            else -> lock.withLock { publish((page as ApiResult.Problem).message) }
+            else -> {
+                lock.withLock { publish((page as ApiResult.Problem).message) }
+            }
         }
     }
 
@@ -78,14 +82,17 @@ class Chat(
         val oldest = held.oldest ?: return
         if (!more) return
         when (val page = api.thread(friend.id, before = oldest.id)) {
-            is ApiResult.Ok ->
+            is ApiResult.Ok -> {
                 lock.withLock {
                     more = page.value.hasMore
                     held.merge(page.value.messages)
                     publish(null)
                 }
+            }
 
-            else -> lock.withLock { publish((page as ApiResult.Problem).message) }
+            else -> {
+                lock.withLock { publish((page as ApiResult.Problem).message) }
+            }
         }
     }
 
@@ -105,7 +112,9 @@ class Chat(
                 null
             }
 
-            else -> (sent as ApiResult.Problem).message
+            else -> {
+                (sent as ApiResult.Problem).message
+            }
         }
     }
 

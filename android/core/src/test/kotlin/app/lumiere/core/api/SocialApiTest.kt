@@ -67,7 +67,14 @@ class SocialApiTest {
         runTest {
             val states = listOf("none", "friends", "incoming", "outgoing", "self")
             server.answer = {
-                json("""{"results":[${states.mapIndexed { i, s -> user("u$i", "h$i").dropLast(1) + ""","relationship":"$s"}""" }.joinToString()}]}""")
+                json(
+                    """{"results":[${states.mapIndexed {
+                        i,
+                        s,
+                        ->
+                        user("u$i", "h$i").dropLast(1) + ""","relationship":"$s"}"""
+                    }.joinToString()}]}""",
+                )
             }
             val found = server.api().searchPeople("@gr").value()
             assertEquals(
@@ -82,7 +89,14 @@ class SocialApiTest {
     fun anUnknownRelationshipIsAMalformedAnswer() =
         runTest {
             server.answer = { json("""{"results":[${user("u1", "x").dropLast(1)},"relationship":"blocked"}]}""") }
-            assertEquals(SERVER_TROUBLE, server.api().searchPeople("xx").failure().message)
+            assertEquals(
+                SERVER_TROUBLE,
+                server
+                    .api()
+                    .searchPeople("xx")
+                    .failure()
+                    .message,
+            )
         }
 
     @Test
@@ -131,7 +145,10 @@ class SocialApiTest {
             server.answer = {
                 json(
                     """{"conversations":[
-                    {"user":${user("u2", "grace")},"lastMessage":${message("m1", "u2", "me", null, "2026-12-05T10:00:00Z", photo)},"unread":1},
+                    {"user":${user(
+                        "u2",
+                        "grace",
+                    )},"lastMessage":${message("m1", "u2", "me", null, "2026-12-05T10:00:00Z", photo)},"unread":1},
                     {"user":${user("u3", "alan")},"lastMessage":null,"unread":0}]}""",
                 )
             }
@@ -179,16 +196,30 @@ class SocialApiTest {
         runTest {
             server.answer = { json(message("m4", "me", "u2", null, "2026-12-05T10:03:00Z"), 201) }
             server.api().send("u2", "  ", Attachment("Dune", MediaType.MOVIE, 2021, "u")).value()
-            assertTrue(server.seen.single().body.contains(""""body":null"""))
+            assertTrue(
+                server.seen
+                    .single()
+                    .body
+                    .contains(""""body":null"""),
+            )
         }
 
     @Test
     fun readingAThreadIsMarkedAndTheBadgeIsCounted() =
         runTest {
-            server.answer = { seen -> if (seen.path == "/messages/unread") json("""{"unread":7}""") else json("""{"ok":true,"marked":2}""") }
+            server.answer =
+                { seen -> if (seen.path == "/messages/unread") json("""{"unread":7}""") else json("""{"ok":true,"marked":2}""") }
             val api = server.api()
             assertEquals(2, api.markRead("u2").value())
             assertEquals(7, api.unread().value())
             assertEquals(listOf("POST /messages/u2/read", "GET /messages/unread"), server.seen.map { "${it.method} ${it.path}" })
+        }
+
+    @Test
+    fun aPlainMessageHasNoAttachmentField() =
+        runTest {
+            server.answer = { json(message("m5", "me", "u2", "hi", "2026-12-05T10:03:00Z"), 201) }
+            server.api().send("u2", " hi ").value()
+            assertEquals("""{"body":"hi"}""", server.seen.single().body)
         }
 }

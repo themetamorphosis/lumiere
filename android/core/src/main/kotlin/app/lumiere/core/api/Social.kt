@@ -54,7 +54,9 @@ suspend fun LumiereApi.removeFriend(userId: String): ApiResult<Unit> = call("DEL
 
 suspend fun LumiereApi.conversations(): ApiResult<List<Conversation>> =
     call("GET", "messages") { json ->
-        json.list("conversations").map { Conversation(personOf(it.jsonObject.getValue("user")), it.field("lastMessage")?.let(::messageOf), it.required("unread").toInt()) }
+        json.list("conversations").map {
+            Conversation(personOf(it.jsonObject.getValue("user")), it.field("lastMessage")?.let(::messageOf), it.required("unread").toInt())
+        }
     }
 
 /** The latest page of a conversation, or the page [before] a message, or what came [since] one. */
@@ -65,7 +67,12 @@ suspend fun LumiereApi.thread(
 ): ApiResult<Thread> {
     val query = listOfNotNull(before?.let { "before" to it }, since?.let { "since" to it }).toMap()
     return call("GET", "messages/$friendId", query = query) { json ->
-        Thread(json.list("messages").map(::messageOf), json.jsonObject.getValue("has_more").jsonPrimitive.boolean)
+        Thread(
+            json.list("messages").map(::messageOf),
+            json.jsonObject
+                .getValue("has_more")
+                .jsonPrimitive.boolean,
+        )
     }
 }
 
@@ -107,9 +114,15 @@ private fun personOf(json: JsonElement) = Person(json.required("id"), json.text(
 private fun relationshipOf(wire: String) = Relationship.entries.first { it.wire == wire }
 
 private fun friendOf(json: JsonElement) =
-    Friend(personOf(json.jsonObject.getValue("user")), json.required("friendshipId"), json.text("since")?.let(::millis), json.required("unread").toInt())
+    Friend(
+        personOf(json.jsonObject.getValue("user")),
+        json.required("friendshipId"),
+        json.text("since")?.let(::millis),
+        json.required("unread").toInt(),
+    )
 
-private fun requestOf(json: JsonElement) = FriendRequest(json.required("id"), personOf(json.jsonObject.getValue("user")), json.text("createdAt")?.let(::millis))
+private fun requestOf(json: JsonElement) =
+    FriendRequest(json.required("id"), personOf(json.jsonObject.getValue("user")), json.text("createdAt")?.let(::millis))
 
 private fun messageOf(json: JsonElement) =
     Message(
@@ -123,6 +136,13 @@ private fun messageOf(json: JsonElement) =
     )
 
 private fun attachmentOf(json: JsonElement) =
-    Attachment(json.required("title"), MediaType.entries.first { it.wire == json.required("mediaType") }, json.int("year"), json.text("coverUrl"))
+    Attachment(
+        json.required("title"),
+        MediaType.entries.first {
+            it.wire == json.required("mediaType")
+        },
+        json.int("year"),
+        json.text("coverUrl"),
+    )
 
 private fun millis(time: String) = OffsetDateTime.parse(time).toInstant().toEpochMilli()

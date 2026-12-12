@@ -40,14 +40,33 @@ class SocialTest {
     private fun social(): Social {
         server.answer = { seen ->
             when (seen.path) {
-                "/friends" -> json(friends)
-                "/messages/unread" -> json("""{"unread":$unread}""")
-                "/messages" -> json(conversations)
-                "/friends/search" -> json("""{"results":[${user("u9", "grace").dropLast(1)},"relationship":"none"}]}""")
-                "/friends/requests/f2/accept" ->
+                "/friends" -> {
+                    json(friends)
+                }
+
+                "/messages/unread" -> {
+                    json("""{"unread":$unread}""")
+                }
+
+                "/messages" -> {
+                    json(conversations)
+                }
+
+                "/friends/search" -> {
+                    json("""{"results":[${user("u9", "grace").dropLast(1)},"relationship":"none"}]}""")
+                }
+
+                "/friends/requests/f2/accept" -> {
                     json("""{"user":${user("u9", "grace")},"friendshipId":"f2","since":null,"unread":0}""")
-                "/friends/requests" -> json("""{"id":"f1","user":${user("u9", "grace")},"createdAt":null}""", 201)
-                else -> json("""{"ok":true}""")
+                }
+
+                "/friends/requests" -> {
+                    json("""{"id":"f1","user":${user("u9", "grace")},"createdAt":null}""", 201)
+                }
+
+                else -> {
+                    json("""{"ok":true}""")
+                }
             }
         }
         return Social(server.api(), Poller { 0 })
@@ -56,14 +75,27 @@ class SocialTest {
     @Test
     fun refreshingReadsFriendsAndChatsAndTheBadge() =
         runTest {
-            friends = """{"friends":[{"user":${user("u2", "ada")},"friendshipId":"f1","since":null,"unread":2}],"incoming":[],"outgoing":[]}"""
+            friends =
+                """{"friends":[{"user":${user("u2", "ada")},"friendshipId":"f1","since":null,"unread":2}],"incoming":[],"outgoing":[]}"""
             unread = 2
             conversations = """{"conversations":[{"user":${user("u2", "ada")},"lastMessage":null,"unread":2}]}"""
             val social = social()
             assertNull(social.overview.value)
             assertNull(social.refresh())
-            assertEquals("ada", social.overview.value?.friends?.single()?.person?.handle)
-            assertEquals(2, social.conversations.value?.single()?.unread)
+            assertEquals(
+                "ada",
+                social.overview.value
+                    ?.friends
+                    ?.single()
+                    ?.person
+                    ?.handle,
+            )
+            assertEquals(
+                2,
+                social.conversations.value
+                    ?.single()
+                    ?.unread,
+            )
             assertEquals(2, social.unread.value)
         }
 
@@ -171,21 +203,39 @@ class SocialTest {
             social.refresh()
             server.answer = { seen ->
                 when (seen.path) {
-                    "/messages/u2" ->
+                    "/messages/u2" -> {
                         json(
                             """{"messages":[{"id":"m1","senderId":"u2","recipientId":"me","body":"hi","attachment":null,
                             "readAt":null,"createdAt":"2026-12-05T10:00:00Z"}],"has_more":false}""",
                         )
-                    "/messages/unread" -> json("""{"unread":0}""")
-                    "/friends" -> json(friends)
-                    "/messages" -> json(conversations)
-                    else -> json("""{"ok":true,"marked":1}""")
+                    }
+
+                    "/messages/unread" -> {
+                        json("""{"unread":0}""")
+                    }
+
+                    "/friends" -> {
+                        json(friends)
+                    }
+
+                    "/messages" -> {
+                        json(conversations)
+                    }
+
+                    else -> {
+                        json("""{"ok":true,"marked":1}""")
+                    }
                 }
             }
             val chat = social.chat(Person("u2", "ada", null, null), "me")
             chat.open()
             assertEquals(0, social.unread.value)
-            assertFalse(chat.mine(chat.state.value.messages.single()))
+            assertFalse(
+                chat.mine(
+                    chat.state.value.messages
+                        .single(),
+                ),
+            )
         }
 
     @Test
@@ -218,4 +268,25 @@ class SocialTest {
             job.cancel()
             assertEquals("/messages/unread", server.seen.first().path)
         }
+
+    @Test
+    fun aFailureInEitherListOrTheBadgeIsReportedAndTheRestIsKept() =
+        runTest {
+            val social = social()
+            social.refresh()
+            val base = server.answer
+            server.answer = { if (it.path == "/messages") detail(500, "boom") else base(it) }
+            assertEquals(SERVER_TROUBLE, social.refresh()?.message)
+            server.answer = { if (it.path == "/messages/unread") detail(500, "boom") else base(it) }
+            assertEquals(SERVER_TROUBLE, social.refresh()?.message)
+            server.answer = { if (it.path == "/friends") detail(500, "boom") else base(it) }
+            assertEquals(SERVER_TROUBLE, social.refresh()?.message)
+        }
+
+    @Test
+    fun aPersonIsCalledByNameThenHandleThenSomeone() {
+        assertEquals("Ada", Person("1", "ada", "Ada", null).label)
+        assertEquals("@ada", Person("1", "ada", null, null).label)
+        assertEquals("Someone", Person("1", null, null, null).label)
+    }
 }

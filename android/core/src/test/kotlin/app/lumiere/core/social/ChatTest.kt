@@ -58,7 +58,14 @@ class ChatTest {
     @Test
     fun openingReadsTheLatestPageOldestFirstAndMarksTheirMessagesRead() =
         runTest {
-            val chat = chat { page(message("m1", "me", "hi", "2026-12-05T10:00:00Z"), message("m2", "u2", "hello", "2026-12-05T10:01:00Z"), more = true) }
+            val chat =
+                chat {
+                    page(
+                        message("m1", "me", "hi", "2026-12-05T10:00:00Z"),
+                        message("m2", "u2", "hello", "2026-12-05T10:01:00Z"),
+                        more = true,
+                    )
+                }
             chat.open()
             val state = chat.state.value
             assertEquals(listOf("m1", "m2"), state.messages.map { it.id })
@@ -99,7 +106,11 @@ class ChatTest {
                 if (seen.path == "/messages/u2") page(message("m1", "u2", "hi", "2026-12-05T10:00:00Z")) else detail(500, "boom")
             }
             chat.open()
-            assertNull(chat.state.value.messages.single().readAt)
+            assertNull(
+                chat.state.value.messages
+                    .single()
+                    .readAt,
+            )
             assertEquals(0, cleared)
         }
 
@@ -109,7 +120,10 @@ class ChatTest {
             val chat = chat { detail(404, "Conversation not found") }
             chat.open()
             assertEquals("Conversation not found", chat.state.value.problem)
-            assertTrue(chat.state.value.messages.isEmpty())
+            assertTrue(
+                chat.state.value.messages
+                    .isEmpty(),
+            )
             assertEquals(listOf("/messages/u2"), server.seen.map { it.path })
         }
 
@@ -126,7 +140,11 @@ class ChatTest {
                 }
             chat.open()
             chat.check()
-            assertEquals(listOf("m1", "m2"), chat.state.value.messages.map { it.id })
+            assertEquals(
+                listOf("m1", "m2"),
+                chat.state.value.messages
+                    .map { it.id },
+            )
             assertEquals("since=m1", server.seen.first { it.path == "/messages/u2" && it.query != null }.query)
             assertEquals(1, readAt)
         }
@@ -136,7 +154,11 @@ class ChatTest {
         runTest {
             val chat = chat { page(message("m1", "me", "hi", "2026-12-05T10:00:00Z")) }
             chat.check()
-            assertEquals(listOf("m1"), chat.state.value.messages.map { it.id })
+            assertEquals(
+                listOf("m1"),
+                chat.state.value.messages
+                    .map { it.id },
+            )
             assertNull(server.seen.first().query)
         }
 
@@ -164,7 +186,11 @@ class ChatTest {
                 }
             chat.open()
             chat.older()
-            assertEquals(listOf("m1", "m2"), chat.state.value.messages.map { it.id })
+            assertEquals(
+                listOf("m1", "m2"),
+                chat.state.value.messages
+                    .map { it.id },
+            )
             assertFalse(chat.state.value.hasMore)
             chat.older()
             assertEquals(2, server.seen.count { it.path == "/messages/u2" })
@@ -203,7 +229,11 @@ class ChatTest {
                 }
             chat.open()
             assertNull(chat.send("later", null))
-            assertEquals(listOf("m1", "m9"), chat.state.value.messages.map { it.id })
+            assertEquals(
+                listOf("m1", "m9"),
+                chat.state.value.messages
+                    .map { it.id },
+            )
         }
 
     @Test
@@ -211,7 +241,12 @@ class ChatTest {
         runTest {
             val chat = chat { json(message("m9", "me", null, "2026-12-05T11:00:00Z"), 201) }
             assertNull(chat.send("", Attachment("Dune", MediaType.MOVIE, 2021, null)))
-            assertTrue(server.seen.single().body.contains("\"title\":\"Dune\""))
+            assertTrue(
+                server.seen
+                    .single()
+                    .body
+                    .contains("\"title\":\"Dune\""),
+            )
         }
 
     @Test
@@ -235,6 +270,9 @@ class ChatTest {
         runTest {
             val chat = chat { detail(404, "Conversation not found") }
             assertEquals("Conversation not found", chat.send("hi", null))
-            assertTrue(chat.state.value.messages.isEmpty())
+            assertTrue(
+                chat.state.value.messages
+                    .isEmpty(),
+            )
         }
 }

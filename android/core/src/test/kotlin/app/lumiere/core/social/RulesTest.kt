@@ -50,7 +50,12 @@ class RulesTest {
     fun aLibraryTitleBecomesAnAttachment() =
         runTest {
             val library = LocalLibrary(BundledSQLiteDriver(), File(dir.root, "t.db").path)
-            val item = (library.add(ItemDraft("Heat", MediaType.MOVIE, Status.WATCHED, year = 1995, coverUrl = "c")) as SaveResult.Saved).item
+            val item =
+                (
+                    library.add(
+                        ItemDraft("Heat", MediaType.MOVIE, Status.WATCHED, year = 1995, coverUrl = "c"),
+                    ) as SaveResult.Saved
+                ).item
             assertEquals(Attachment("Heat", MediaType.MOVIE, 1995, "c"), item.attachment())
         }
 
