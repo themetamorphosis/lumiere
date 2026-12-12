@@ -38,6 +38,7 @@ class FakeServer : ExternalResource() {
             address = { address },
             tokens = tokens,
             client = OkHttpClient.Builder().readTimeout(300, TimeUnit.MILLISECONDS).build(),
+            streaming = OkHttpClient.Builder().readTimeout(300, TimeUnit.MILLISECONDS).build(),
         )
 
     override fun before() {
