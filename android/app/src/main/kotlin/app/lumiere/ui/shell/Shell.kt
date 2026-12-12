@@ -308,6 +308,8 @@ fun Shell(
 
                                                 Place.Assistant -> {
                                                     AssistantPage(graph, { online }, back)
+                                                }
+
                                                 Place.Admin -> {
                                                     AdminPage(graph, { online }, back)
                                                 }
