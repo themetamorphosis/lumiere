@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.update
 // The server's caps on what it takes in one question.
 private const val MESSAGE_MAX = 4000
 private const val MESSAGES_MAX = 20
+private const val CUT_OFF = "The answer was cut off."
 
 /** One turn: yours, or the assistant's with the tools it ran. */
 data class Turn(
@@ -30,6 +31,8 @@ data class AssistantState(
     val busy: Boolean = false,
     val failure: String? = null,
     val enabled: Boolean? = null,
+    /** Which conversation this is; a new chat is the next number, so a late answer to an old one can be told apart. */
+    val chat: Int = 0,
 )
 
 /**
@@ -68,40 +71,49 @@ class Assistant(
 
     /** Forgets the conversation. */
     fun clear() {
-        current.update { AssistantState(enabled = it.enabled) }
+        current.update { AssistantState(enabled = it.enabled, chat = it.chat + 1) }
     }
 
     private suspend fun run() {
         val sent = history(current.value.turns)
+        val chat = current.value.chat
         current.update { it.copy(turns = it.turns + Turn(false, ""), busy = true) }
         var finished = false
         var said: String? = null
-        val result =
-            api.chat(sent) { event ->
-                when (event) {
-                    is AssistantEvent.Text -> grow { it.copy(text = it.text + event.text) }
+        // Until the answer is read to its end, it counts as cut off: so it is if the screen is left meanwhile.
+        var why: String? = CUT_OFF
+        try {
+            val result =
+                api.chat(sent) { event ->
+                    when (event) {
+                        is AssistantEvent.Text -> grow(chat) { it.copy(text = it.text + event.text) }
 
-                    is AssistantEvent.ToolRan -> grow { it.copy(cards = it.cards + event.card) }
+                        is AssistantEvent.ToolRan -> grow(chat) { it.copy(cards = it.cards + event.card) }
 
-                    is AssistantEvent.Failed -> said = event.message
+                        is AssistantEvent.Failed -> said = event.message
 
-                    // Done: the one event left.
-                    else -> finished = true
+                        // Done: the one event left.
+                        else -> finished = true
+                    }
                 }
-            }
-        val why =
-            when {
-                result is ApiResult.Problem -> result.message
-                said != null -> said
-                !finished -> "The answer was cut off."
-                else -> null
-            }
-        current.update { it.copy(busy = false, failure = why) }
+            why =
+                when {
+                    result is ApiResult.Problem -> result.message
+                    said != null -> said
+                    !finished -> CUT_OFF
+                    else -> null
+                }
+        } finally {
+            current.update { if (it.chat == chat) it.copy(busy = false, failure = why) else it }
+        }
     }
 
-    // Changes the assistant's turn that is being written, the last one.
-    private fun grow(change: (Turn) -> Turn) {
-        current.update { it.copy(turns = it.turns.dropLast(1) + change(it.turns.last())) }
+    // Changes the assistant's turn that is being written, the last one, unless that chat has been left behind.
+    private fun grow(
+        chat: Int,
+        change: (Turn) -> Turn,
+    ) {
+        current.update { if (it.chat == chat) it.copy(turns = it.turns.dropLast(1) + change(it.turns.last())) else it }
     }
 
     // What the server takes: turns with something to say, the latest 20, starting with a question.

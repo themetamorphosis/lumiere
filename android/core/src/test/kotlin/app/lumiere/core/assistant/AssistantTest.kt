@@ -8,7 +8,9 @@ import app.lumiere.core.api.sse
 import app.lumiere.core.auth.Tokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -24,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 private fun text(piece: String) = """{"type":"text","text":"$piece"}"""
@@ -247,7 +250,7 @@ class AssistantTest {
             server.answer = { sse(text("ok"), DONE) }
             assistant.ask("hi")
             assistant.clear()
-            assertEquals(AssistantState(enabled = true), assistant.state.value)
+            assertEquals(AssistantState(enabled = true, chat = 1), assistant.state.value)
         }
 
     @Test
@@ -266,5 +269,72 @@ class AssistantTest {
             val assistant = assistant()
             assistant.ask("hi")
             assertEquals(SESSION_ENDED, assistant.state.value.failure)
+        }
+
+    // Answers with [reply] only once [release] is called, so a test can act while an answer is under way.
+    private inner class Waiting(
+        reply: List<String>,
+    ) {
+        private val arrived = CountDownLatch(1)
+        private val go = CountDownLatch(1)
+
+        init {
+            server.answer = {
+                arrived.countDown()
+                go.await(10, TimeUnit.SECONDS)
+                sse(*reply.toTypedArray())
+            }
+        }
+
+        suspend fun reached() = withContext(Dispatchers.IO) { assertTrue(arrived.await(10, TimeUnit.SECONDS)) }
+
+        fun release() = go.countDown()
+    }
+
+    @Test
+    fun startingANewChatDuringAnAnswerDropsTheRestOfThatAnswer() =
+        runTest {
+            val assistant = assistant()
+            val waiting = Waiting(listOf(text("Try Dune."), DONE))
+            val asking = async(Dispatchers.IO) { assistant.ask("something with sand") }
+            waiting.reached()
+            assistant.clear()
+            waiting.release()
+            assertNull(asking.await())
+            // The new chat is empty and free, not written into by the old answer.
+            val state = assistant.state.value
+            assertEquals(emptyList<Turn>(), state.turns)
+            assertFalse(state.busy)
+            assertNull(state.failure)
+            server.answer = { sse(text("Fresh."), DONE) }
+            assertNull(assistant.ask("again"))
+            assertEquals(
+                listOf("again", "Fresh."),
+                assistant.state.value.turns
+                    .map { it.text },
+            )
+        }
+
+    @Test
+    fun leavingDuringAnAnswerDoesNotLeaveTheAssistantBusy() =
+        runTest {
+            val assistant = assistant()
+            val waiting = Waiting(listOf(text("Try "), DONE))
+            val asking = launch(Dispatchers.IO) { assistant.ask("something with sand") }
+            waiting.reached()
+            asking.cancel()
+            waiting.release()
+            asking.join()
+            val state = assistant.state.value
+            assertFalse(state.busy)
+            assertEquals("The answer was cut off.", state.failure)
+            // So it can be asked again, or retried.
+            server.answer = { sse(text("Dune."), DONE) }
+            assistant.retry()
+            assertEquals(
+                listOf("something with sand", "Dune."),
+                assistant.state.value.turns
+                    .map { it.text },
+            )
         }
 }
