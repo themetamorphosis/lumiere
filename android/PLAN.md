@@ -198,6 +198,44 @@ Choices made while building it:
   Keystore key, in a DataStore file of their own. Passwords are typed into
   `SecureTextField`s and never saved with the screen's state.
 
+Phase 8 results (on `android/phase-8`, from `android/phase-6`; Phase 7 was built
+in parallel and is not merged here): `make verify` passes (`:core` 100% lines
+and branches, `:app` 100% lines). Every social call is tested against
+MockWebServer (the overview, search with each relationship, requests, accepting,
+declining, removing, conversations, paged threads, sending with and without a
+title, marking read, the unread count); a stranger's thread is a 404 and shown
+as the server words it; message ordering (stable by time, then id; a message
+seen twice is replaced, not doubled) and read marking; the poller under a fake
+clock (every 15 s, stops when cancelled, pauses after 30 min without a touch,
+wakes on the next). The screens (Friends, Requests, Chats, Find people, the
+chat, the title picker, the badge on the bar and rail, a title kept with one
+tap) run against a fake Lumière server with friends and chats. Screenshots of
+Social and a chat were reviewed, light and dark. **Not done: two real phones
+befriending, chatting and sending a title (gate 4.3's device walk); the offline
+matrix and process-death walks on a device.**
+
+Choices made while building it:
+
+- Social is a place in the bar with an account (Phase 1's rule). A chat opens
+  as a sheet over Social, kept by the friend's id through a turned screen,
+  with its draft and the title waiting to be sent.
+- Checking: one poller for the badge (`Social.poll`, run by the shell while the
+  app is `STARTED` and signed in) and one per open chat (`Social.follow`). Any
+  touch resets the 30 minute idle count. The gap is `AppGraph(pollEvery=…)`.
+- The title picker searches the account's whole library (every kind and status)
+  and sends title, kind, year and picture address. A friend's *Add to wishlist*
+  is one tap, and says so if you already have it.
+- Sending a title or text needs the network (as every Account write does).
+- An unread check still on its way when the person signs out could read as the
+  server ending the session. The graph now only lets an account still in use be
+  ended, and ignores the event while leaving on purpose (found by the Phase 6
+  sign-out tests once polling ran).
+- Shared files touched, kept small: `AppGraph` (a `social` value, `pollEvery`,
+  the guard above), `Shell` (the poller, a touch listener, the Social page and
+  the badge), `TabItem` (an optional badge count), `Pages.kt` (the placeholder
+  page is gone). `LumiereApi` is untouched: the calls are extension functions in
+  `core/api/Social.kt`.
+
 ---
 
 ## 1. Decisions

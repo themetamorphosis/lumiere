@@ -32,6 +32,13 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **TMDB key**: typed under More, or `TMDB_API_KEY` in the environment or the root `.env` at build time.
 - **Tests never go online**: Robolectric runs `TestApplication`, whose catalogue addresses lead nowhere; point `testGraph(web, …)` at a MockWebServer.
 
+## Social
+
+- `core/social` holds the rules; `core/api/Social.kt` the calls (extensions on `LumiereApi`). `Social` (on `AppGraph.social`) keeps the last overview, chats and unread count; `Chat` is one conversation (`open`, `check`, `older`, `send`).
+- **A stranger is a 404** (never 403), as the server does it; the screens show the server's words.
+- **Checking** (`Poller`): every 15 s only while the app is in front, paused after 30 minutes without a touch. The shell runs it while `STARTED` and signed in; tests set `pollEvery` short.
+- **Tests** use `FakeSocial` (inside `FakeLumiere`): `befriend`, `asks`, `says`, `sentTo`, `stateOf`.
+
 ## Backup and import
 
 - **The web reads and writes the same file.** Both test suites use `apps/web/__tests__/fixtures/web-export.json` and `phone-export.json` (here `WebContractTest`), so a changed field has to change on both sides. A new layout raises `BACKUP_VERSION` in `core/backup/Format.kt` and `apps/web/lib/libraryExport.ts`; older apps then refuse the file.

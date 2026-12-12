@@ -280,6 +280,50 @@ class ScreenshotTest {
     }
 
     @Test
+    fun socialLight() = social("social-light", ThemeMode.Light)
+
+    @Test
+    fun socialDark() = social("social-dark", ThemeMode.Dark)
+
+    @Test
+    fun chatLight() = chat("chat-light", ThemeMode.Light)
+
+    @Test
+    fun chatDark() = chat("chat-dark", ThemeMode.Dark)
+
+    private fun friends() {
+        lumiere.social.befriend("grace")
+        lumiere.social.befriend("alan")
+        lumiere.social.asks("mary")
+        lumiere.social.says("grace", "Have you seen this yet?", title = "Dune")
+    }
+
+    private fun social(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        friends()
+        open(signedIn(theme), "Social")
+        ui.waitForText("Grace Hopper")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("page")))
+    }
+
+    private fun chat(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        friends()
+        lumiere.social.says("grace", "It is even better on a big screen.")
+        open(signedIn(theme), "Social")
+        ui.waitForText("Grace Hopper")
+        ui.onNodeWithText("Grace Hopper").performClick()
+        ui.waitForText("Have you seen this yet?")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("chat")))
+    }
+
+    @Test
     @Config(qualifiers = "w1000dp-h800dp-xhdpi")
     fun tabletDark() = app("tablet-dark", testGraph(AppMode.Local))
 
