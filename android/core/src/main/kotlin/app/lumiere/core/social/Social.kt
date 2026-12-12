@@ -105,9 +105,9 @@ class Social(
         incoming: Boolean,
         then: suspend (String) -> String?,
     ): String? {
-        val held = overviewNow.value
-        val requests = if (incoming) held?.incoming else held?.outgoing
-        val request = requests?.firstOrNull { it.person.id == person.id } ?: return "That request is no longer there."
+        val gone = "That request is no longer there."
+        val held = overviewNow.value ?: return gone
+        val request = (if (incoming) held.incoming else held.outgoing).firstOrNull { it.person.id == person.id } ?: return gone
         return then(request.id)
     }
 
