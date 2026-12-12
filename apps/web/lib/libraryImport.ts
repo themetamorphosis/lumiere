@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BACKUP_FORMAT, BACKUP_VERSION } from "@/lib/libraryExport";
 import { MediaTypeSchema, StatusSchema } from "@/lib/validators";
 import type { Item, MediaType, Status } from "@/lib/types";
 
@@ -147,6 +148,16 @@ function readCsv(text: string): { fields: string[]; row: number; error?: string 
   return rows;
 }
 
+/** The titles in a file's JSON: a plain array, or the `items` of a Lumière backup. */
+function titleList(json: unknown): unknown {
+  const backup = json as { format?: unknown; version?: unknown; items?: unknown } | null;
+  if (backup?.format !== BACKUP_FORMAT) return json;
+  if (Number(backup.version) > BACKUP_VERSION) {
+    throw new RangeError("This backup was made by a newer Lumière and can't be imported here.");
+  }
+  return backup.items;
+}
+
 export function parseLibraryImport(
   text: string,
   mediaType: MediaType,
@@ -158,11 +169,12 @@ export function parseLibraryImport(
 
   if (format === "json" || (!format && /^\s*[\[{]/.test(source))) {
     try {
-      const entries: unknown = JSON.parse(source);
+      const entries = titleList(JSON.parse(source));
       if (Array.isArray(entries)) {
         return entries.map((item, index) => parseEntry(item, mediaType, status, index + 1));
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof RangeError) return [{ row: 1, title: "", error: error.message }];
       // Surface invalid JSON as a file error instead of importing the text.
     }
     return [{ row: 1, title: "", error: "JSON imports need a valid array of titles or records." }];

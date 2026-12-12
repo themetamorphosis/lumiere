@@ -3,12 +3,14 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/themetamorphosis/lumiere/services/api/internal/db"
 	"github.com/themetamorphosis/lumiere/services/api/internal/httpx"
@@ -149,23 +151,34 @@ func (s *Server) enrichLater(itemID, title, mediaType string, year *int, tmdbID 
 			s.Media.Enrich(ctx, title, mediaType, year)
 			md = cachedMetadata(s.Media.GetCached(ctx, title, mediaType, year))
 		}
-		it, err := models.ScanWatchlistItem(s.DB.QueryRow(ctx, `SELECT `+models.WatchlistColumns+` FROM "WatchlistItem" WHERE id=$1`, itemID))
+		// The row is read and written under one lock, so an edit made while the catalogue was
+		// being asked is seen here rather than overwritten with the older values.
+		enriched := false
+		err := pgx.BeginFunc(ctx, s.DB, func(tx pgx.Tx) error {
+			it, err := models.ScanWatchlistItem(tx.QueryRow(ctx, `SELECT `+models.WatchlistColumns+` FROM "WatchlistItem" WHERE id=$1 FOR UPDATE`, itemID))
+			if err != nil {
+				return err
+			}
+			if tmdbID == nil && (it.Title != title || !sameInt(it.Year, year)) {
+				return nil
+			}
+			if !fillFrom(it, md) {
+				return nil
+			}
+			enriched = true
+			_, err = tx.Exec(ctx, `UPDATE "WatchlistItem" SET "coverUrl"=$2, genres=$3, runtime=$4, description=$5, "updatedAt"=now() WHERE id=$1`,
+				it.ID, it.CoverURL, it.Genres, it.Runtime, it.Description)
+			return err
+		})
 		if err != nil {
+			if !db.IsNoRows(err) {
+				slog.Warn("metadata enrichment failed", "item", itemID, "err", err)
+			}
 			return
 		}
-		if tmdbID == nil && (it.Title != title || !sameInt(it.Year, year)) {
-			return
+		if enriched {
+			slog.Info("enriched watchlist item", "item", itemID)
 		}
-		if !fillFrom(it, md) {
-			return
-		}
-		_, err = s.DB.Exec(ctx, `UPDATE "WatchlistItem" SET "coverUrl"=$2, genres=$3, runtime=$4, description=$5, "updatedAt"=now() WHERE id=$1`,
-			it.ID, it.CoverURL, it.Genres, it.Runtime, it.Description)
-		if err != nil {
-			slog.Warn("metadata enrichment failed", "item", itemID, "err", err)
-			return
-		}
-		slog.Info("enriched watchlist item", "item", itemID)
 	})
 }
 
@@ -229,23 +242,37 @@ func (s *Server) createWatchlistItem(w http.ResponseWriter, r *http.Request) {
 		v.Write(w)
 		return
 	}
-	it := in.toItem(currentUser(r).ID)
-	if in.TmdbID == nil {
-		fillFrom(it, cachedMetadata(s.Media.GetCached(r.Context(), it.Title, it.MediaType, it.Year)))
-	}
-	created, err := models.ScanWatchlistItem(s.DB.QueryRow(r.Context(), insertItemSQL+` RETURNING `+models.WatchlistColumns, itemArgs(it)...))
-	if db.IsUniqueViolation(err) {
-		httpx.Error(w, 400, "Item already exists in your watchlist")
+	created, err := s.insertItem(r.Context(), currentUser(r).ID, &in)
+	var es errStatus
+	if errors.As(err, &es) {
+		httpx.Error(w, es.code, es.msg)
 		return
 	}
 	if err != nil {
 		s.internal(w, r, err)
 		return
 	}
+	httpx.JSON(w, 200, created)
+}
+
+// insertItem stores a validated item for the user and queues enrichment. A
+// duplicate comes back as an errStatus so callers can word it their own way.
+func (s *Server) insertItem(ctx context.Context, userID string, in *itemInput) (*models.WatchlistItem, error) {
+	it := in.toItem(userID)
+	if in.TmdbID == nil {
+		fillFrom(it, cachedMetadata(s.Media.GetCached(ctx, it.Title, it.MediaType, it.Year)))
+	}
+	created, err := models.ScanWatchlistItem(s.DB.QueryRow(ctx, insertItemSQL+` RETURNING `+models.WatchlistColumns, itemArgs(it)...))
+	if db.IsUniqueViolation(err) {
+		return nil, errStatus{400, "Item already exists in your watchlist"}
+	}
+	if err != nil {
+		return nil, err
+	}
 	if anyMetadataMissing(created) {
 		s.enrichLater(created.ID, created.Title, created.MediaType, created.Year, created.TmdbID)
 	}
-	httpx.JSON(w, 200, created)
+	return created, nil
 }
 
 type identity struct {
@@ -379,9 +406,11 @@ func (s *Server) batchImport(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, 200, map[string]any{"success": true, "imported": inserted, "skipped": len(items) - inserted, "results": results})
 }
 
-func (s *Server) ownedItem(r *http.Request) (*models.WatchlistItem, error) {
-	return models.ScanWatchlistItem(s.DB.QueryRow(r.Context(), `SELECT `+models.WatchlistColumns+`
-		FROM "WatchlistItem" WHERE id=$1 AND "userId"=$2`, chi.URLParam(r, "id"), currentUser(r).ID))
+// lockedItem reads the caller's item and holds its row until tx ends, so that an update built on
+// what was read cannot be overwritten, or overwrite another, by a request that overlaps it.
+func (s *Server) lockedItem(r *http.Request, tx pgx.Tx) (*models.WatchlistItem, error) {
+	return models.ScanWatchlistItem(tx.QueryRow(r.Context(), `SELECT `+models.WatchlistColumns+`
+		FROM "WatchlistItem" WHERE id=$1 AND "userId"=$2 FOR UPDATE`, chi.URLParam(r, "id"), currentUser(r).ID))
 }
 
 // PATCH /watchlist/{id}/toggle-favorite
@@ -406,7 +435,14 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 	if !httpx.Decode(w, r, &p) {
 		return
 	}
-	it, err := s.ownedItem(r)
+	tx, err := s.DB.Begin(r.Context())
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	// Rolled back on every path that does not commit below.
+	defer func() { _ = tx.Rollback(context.WithoutCancel(r.Context())) }()
+	it, err := s.lockedItem(r, tx)
 	if db.IsNoRows(err) {
 		httpx.Error(w, 404, "Watchlist item not found")
 		return
@@ -494,7 +530,7 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 		v.Write(w)
 		return
 	}
-	updated, err := models.ScanWatchlistItem(s.DB.QueryRow(r.Context(), `UPDATE "WatchlistItem" SET
+	updated, err := models.ScanWatchlistItem(tx.QueryRow(r.Context(), `UPDATE "WatchlistItem" SET
 		title=$3, status=$4, favorite=$5, genres=$6, notes=$7, description=$8, year=$9, "endYear"=$10,
 		running=$11, "coverUrl"=$12, runtime=$13, "updatedAt"=now()
 		WHERE id=$1 AND "userId"=$2 RETURNING `+models.WatchlistColumns,
@@ -509,6 +545,10 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
 		s.internal(w, r, err)
 		return
 	}

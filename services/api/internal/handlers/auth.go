@@ -132,13 +132,6 @@ func (s *Server) findEmailAccounts(ctx context.Context, email string) ([]*models
 	return out, rows.Err()
 }
 
-func (s *Server) roleFor(email string) string {
-	if s.Cfg.AdminEmails[strings.ToLower(email)] {
-		return models.RoleAdmin
-	}
-	return models.RoleUser
-}
-
 // POST /auth/register[?create_session=true]
 func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	var in struct {
@@ -197,7 +190,7 @@ func (s *Server) register(w http.ResponseWriter, r *http.Request) {
 	u, err := models.ScanUser(s.DB.QueryRow(r.Context(), `INSERT INTO "User"
 		(id, email, password, name, image, role, token_family, auth_version, "lastLoginAt")
 		VALUES ($1,$2,$3,$4,$5,$6,$7,$8, CASE WHEN $9::bool THEN now() END) RETURNING `+models.UserColumns,
-		uuid.NewString(), email, hash, in.Name, in.Image, s.roleFor(email), family, version, createSession))
+		uuid.NewString(), email, hash, in.Name, in.Image, models.RoleUser, family, version, createSession))
 	if db.IsUniqueViolation(err) {
 		httpx.Error(w, 400, duplicate)
 		return

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded "shield", Apache License 2.0. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M480,880Q401,860 337.5,821.5Q274,783 227,729Q180,675 154,606.5Q128,538 128,464L128,280Q128,257 141,238.5Q154,220 175,212L455,107Q467,102 480,102Q493,102 505,107L785,212Q806,220 819,238.5Q832,257 832,280L832,464Q832,538 806,606.5Q780,675 733,729Q686,783 622.5,821.5Q559,860 480,880ZM480,796Q540,776 588,742Q636,708 670.5,659.5Q705,611 724.5,552.5Q744,494 744,432L744,284L480,185L216,284L216,432Q216,494 235.5,552.5Q255,611 289.5,659.5Q324,708 372,742Q420,776 480,796Z" />
+</vector>

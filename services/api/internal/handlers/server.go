@@ -157,6 +157,10 @@ func (s *Server) Router() http.Handler {
 			m.Post("/{friendId}", s.authed(s.limitUser("send-message", 60, time.Minute, s.sendMessage)))
 			m.Post("/{friendId}/read", s.authed(s.markRead))
 		})
+		api.Route("/ai", func(a chi.Router) {
+			a.Get("/status", s.aiStatus)
+			a.Post("/chat", s.authed(s.limitUser("ai-chat", 10, time.Minute, s.aiChat)))
+		})
 		api.Get("/public/watchlist/{slug}", s.limit("public", 30, time.Minute, s.publicWatchlist))
 
 		api.Route("/admin", func(a chi.Router) {
@@ -218,6 +222,10 @@ type statusRecorder struct {
 }
 
 func (s *statusRecorder) WriteHeader(code int) { s.status = code; s.ResponseWriter.WriteHeader(code) }
+
+// Unwrap lets http.ResponseController reach the real writer, so streaming handlers can flush and
+// set deadlines through this wrapper.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 func (s *Server) logger(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

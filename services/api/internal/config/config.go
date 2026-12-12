@@ -50,6 +50,11 @@ type Config struct {
 	MaxEnrichmentQueue  int
 	EnrichmentWorkers   int
 	DisableRateLimiting bool
+
+	// The assistant's model provider (an OpenAI-compatible chat API).
+	AIAPIURL string
+	AIModel  string
+	AIAPIKey string
 }
 
 func (c *Config) Hardened() bool { return hardenedEnvironments[strings.ToLower(c.Environment)] }
@@ -82,6 +87,9 @@ func Load() (*Config, error) {
 		SMTPUsername:        os.Getenv("SMTP_USERNAME"),
 		SMTPPassword:        os.Getenv("SMTP_PASSWORD"),
 		DisableRateLimiting: getBool("DISABLE_RATE_LIMITING", false),
+		AIAPIURL:            get("AI_API_URL", "https://api.deepseek.com/chat/completions"),
+		AIModel:             get("AI_MODEL", "deepseek-chat"),
+		AIAPIKey:            strings.TrimSpace(os.Getenv("AI_API_KEY")),
 		AdminEmails:         map[string]bool{},
 	}
 	var err error

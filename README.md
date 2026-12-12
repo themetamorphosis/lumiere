@@ -8,6 +8,7 @@ other recommendations.
 |---|---|
 | `apps/web` | Next.js 16 / React 19 / Tailwind 4 app, including the `/admin` panel |
 | `services/api` | Go API (chi, pgx, go-redis) |
+| `android` | Android app (Kotlin, Compose), in progress: [plan](android/PLAN.md) |
 | `docs/PLAN.md` | Architecture, Redis usage, admin design |
 | `docker-compose.yml` | Postgres 17, Redis 8, API, web |
 
@@ -31,8 +32,9 @@ and `ADMIN_EMAILS`. Then:
 make up
 ```
 
-Open http://localhost:3000. Register with an address listed in
-`ADMIN_EMAILS` to get the admin role, or promote an existing account:
+Open http://localhost:3000. Register, then restart the api so an address
+listed in `ADMIN_EMAILS` is promoted (registering alone never grants the role),
+or promote an existing account directly:
 
 ```bash
 make promote-admin EMAIL=you@example.com
@@ -47,6 +49,8 @@ for admins).
 make test        # Go vet + integration tests, web typecheck/lint/unit tests
 make test-api
 make test-web
+make verify      # all of the above plus the Android gates; run before pushing
+make android-apk # debug APK of the Android app
 ```
 
 Run the pieces outside Docker:

@@ -77,3 +77,16 @@ jobs:
       - run: npm run lint
       - run: npm run test:coverage
       - run: npm run build
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Same entry points as local development: Gradle runs in the pinned
+      # container from infra/android/Dockerfile.
+      - run: make no-pragmas
+      - run: make verify-android
