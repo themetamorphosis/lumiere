@@ -65,7 +65,7 @@ class AccountSessionTest {
     @Test
     fun theProfileAndAvatarChangeOnTheServerAndHere() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { seen ->
                 when (seen.path) {
                     "/upload" -> json("""{"imageUrl":"/uploads/avatars/u1-2.png"}""")
@@ -89,7 +89,7 @@ class AccountSessionTest {
     @Test
     fun signingOutForgetsTheAccount() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json(NOOR) }
             session.refresh()
             session.signOut()
@@ -97,7 +97,7 @@ class AccountSessionTest {
             assertFalse(session.signedIn())
             // So does a session that ended on the server's side.
             session.refresh()
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             session.refresh()
             session.ended()
             assertNull(session.account.value)
@@ -108,7 +108,7 @@ class AccountSessionTest {
         runTest {
             session.restore()
             assertNull(session.account.value)
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json(NOOR.replace("\"user\"", "\"admin\"")) }
             session.refresh()
             val later = AccountSession(server.api(), server.tokens)

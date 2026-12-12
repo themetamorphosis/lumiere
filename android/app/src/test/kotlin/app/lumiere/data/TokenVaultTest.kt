@@ -160,8 +160,8 @@ class TokenVaultTest {
             val data = PreferenceDataStoreFactory.create { file }
             val vault = TokenVault(data, AesGcmCipher { TEST_KEY })
             assertNull(vault.read())
-            vault.write(Tokens("access-secret", "refresh-secret"))
-            assertEquals(Tokens("access-secret", "refresh-secret"), vault.read())
+            vault.write(Tokens("access-secret", "refresh-secret", "https://lumiere.test/api/v1"))
+            assertEquals(Tokens("access-secret", "refresh-secret", "https://lumiere.test/api/v1"), vault.read())
             val stored = file.readText(Charsets.ISO_8859_1)
             assertEquals(false, stored.contains("access-secret") || stored.contains("refresh-secret"))
             vault.write(null)
@@ -173,6 +173,9 @@ class TokenVaultTest {
             // As do sealed tokens that are not what the vault writes.
             data.edit { it[stringPreferencesKey("session")] = AesGcmCipher { TEST_KEY }.seal("one line") }
             assertNull(vault.read())
+            // A session from before tokens knew their server cannot be trusted with one: it reads as none.
+            data.edit { it[stringPreferencesKey("session")] = AesGcmCipher { TEST_KEY }.seal("access\nrefresh") }
+            assertNull(vault.read())
         }
 
     @Test
@@ -182,7 +185,7 @@ class TokenVaultTest {
             val data = PreferenceDataStoreFactory.create { file }
             val vault = TokenVault(data, AesGcmCipher { TEST_KEY })
             assertNull(vault.readProfile())
-            vault.write(Tokens("a", "r"))
+            vault.write(Tokens("a", "r", "https://lumiere.test/api/v1"))
             vault.writeProfile("""{"name":"Noor Rahman"}""")
             assertEquals("""{"name":"Noor Rahman"}""", vault.readProfile())
             assertEquals(false, file.readText(Charsets.ISO_8859_1).contains("Noor"))

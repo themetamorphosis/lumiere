@@ -82,12 +82,12 @@ class TokenVault(
                 .first()[SESSION]
                 ?.let(cipher::open)
                 ?.lines() ?: return null
-        return if (lines.size == 2) Tokens(lines[0], lines[1]) else null
+        return if (lines.size == 3) Tokens(lines[0], lines[1], lines[2]) else null
     }
 
-    // Tokens are JWTs, which never hold a line break.
+    // Tokens are JWTs and the server an address, so none holds a line break.
     override suspend fun write(tokens: Tokens?) {
-        store.edit { if (tokens == null) it.remove(SESSION) else it[SESSION] = cipher.seal("${tokens.access}\n${tokens.refresh}") }
+        store.edit { if (tokens == null) it.remove(SESSION) else it[SESSION] = cipher.seal("${tokens.access}\n${tokens.refresh}\n${tokens.server}") }
     }
 
     override suspend fun readProfile(): String? = store.data.first()[PROFILE]?.let(cipher::open)

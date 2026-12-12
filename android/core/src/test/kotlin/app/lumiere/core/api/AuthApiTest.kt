@@ -32,12 +32,12 @@ class AuthApiTest {
     fun signingInSendsTheFormAndKeepsBothTokens() =
         runTest {
             server.answer = { json(PAIR) }
-            assertEquals(Tokens("a1", "r1"), server.api().login(" noor@example.com ", "pass word").value())
+            assertEquals(Tokens("a1", "r1", server.address), server.api().login(" noor@example.com ", "pass word").value())
             val sent = server.to("/auth/login").single()
             assertEquals("POST", sent.method)
             assertEquals("username=noor%40example.com&password=pass+word", sent.body)
             assertTrue(sent.contentType!!.startsWith("application/x-www-form-urlencoded"))
-            assertEquals(Tokens("a1", "r1"), server.tokens.held)
+            assertEquals(Tokens("a1", "r1", server.address), server.tokens.held)
         }
 
     @Test
@@ -72,7 +72,7 @@ class AuthApiTest {
             val sent = server.to("/auth/register").single()
             assertEquals("create_session=true", sent.query)
             assertEquals("""{"email":"noor@example.com","password":"longenough","name":"Noor"}""", sent.body)
-            assertEquals(Tokens("a1", "r1"), server.tokens.held)
+            assertEquals(Tokens("a1", "r1", server.address), server.tokens.held)
             // Without a name, none is sent.
             server.api().register("sam@example.com", "longenough", " ")
             assertEquals("""{"email":"sam@example.com","password":"longenough"}""", server.to("/auth/register").last().body)
@@ -193,16 +193,16 @@ class AuthApiTest {
     @Test
     fun noServerAnsweringIsOffline() =
         runTest {
-            val api = server.api("http://127.0.0.1:1/api/v1")
+            val api = server.api(DEAD)
             assertEquals(ApiResult.Offline, api.login("a@b.co", "pw"))
             assertEquals(OFFLINE, ApiResult.Offline.message)
             server.answer = { MockResponse.Builder().headersDelay(2, TimeUnit.SECONDS).build() }
             assertEquals(ApiResult.Offline, withContext(Dispatchers.IO) { server.api().login("a@b.co", "pw") })
             // Signed in, too.
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", DEAD)
             assertEquals(ApiResult.Offline, api.me())
             // And when the connection drops just after the token is renewed.
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen ->
                 when {
                     seen.path == "/auth/refresh" -> json(PAIR)
@@ -238,7 +238,7 @@ class AuthApiTest {
     @Test
     fun theAccountIsAskedForWithTheAccessToken() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json(NOOR) }
             assertEquals(noor, server.api().me().value())
             assertEquals("a1", server.to("/auth/me").single().bearer)
@@ -250,7 +250,7 @@ class AuthApiTest {
     @Test
     fun anExpiredAccessTokenIsRenewedOnceAndTheCallRepeated() =
         runTest {
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen ->
                 when {
                     seen.path == "/auth/refresh" -> json(PAIR)
@@ -262,13 +262,13 @@ class AuthApiTest {
             assertEquals("""{"refresh_token":"r0"}""", server.to("/auth/refresh").single().body)
             assertEquals(listOf("old", "a1"), server.to("/auth/me").map { it.bearer })
             // The new pair replaces the old: refresh tokens rotate.
-            assertEquals(Tokens("a1", "r1"), server.tokens.held)
+            assertEquals(Tokens("a1", "r1", server.address), server.tokens.held)
         }
 
     @Test
     fun twoCallsThatFindTheTokenExpiredRenewItOnlyOnce() =
         runBlocking {
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen ->
                 when {
                     seen.path == "/auth/refresh" -> json(PAIR)
@@ -285,7 +285,7 @@ class AuthApiTest {
     @Test
     fun aRefusedRenewalSignsOut() =
         runTest {
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen ->
                 if (seen.path ==
                     "/auth/refresh"
@@ -301,7 +301,7 @@ class AuthApiTest {
             assertEquals(SESSION_ENDED, ended.await())
             assertNull(server.tokens.held)
             // A refresh token the server cannot read is as good as revoked.
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen -> if (seen.path == "/auth/refresh") detail(400, "refresh_token is required") else detail(401, "No") }
             assertEquals(ApiResult.SignedOut(SESSION_ENDED), api.me())
         }
@@ -310,7 +310,7 @@ class AuthApiTest {
     fun aSessionEndedByAnotherCallIsNotRenewed() =
         runTest {
             // The first read finds the session; by the time it is renewed, another call has signed out.
-            val reads = mutableListOf(Tokens("old", "r0"), null)
+            val reads = mutableListOf(Tokens("old", "r0", server.address), null)
             val tokens =
                 object : app.lumiere.core.auth.TokenStore by server.tokens {
                     override suspend fun read() = reads.removeAt(0)
@@ -324,7 +324,7 @@ class AuthApiTest {
     @Test
     fun aTokenStillRefusedAfterRenewalSignsOut() =
         runTest {
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen -> if (seen.path == "/auth/refresh") json(PAIR) else detail(401, "Could not validate credentials") }
             assertEquals(ApiResult.SignedOut(SESSION_ENDED), server.api().me())
             assertEquals(1, server.to("/auth/refresh").size)
@@ -334,7 +334,7 @@ class AuthApiTest {
     @Test
     fun aRenewalThatCannotBeMadeNowLeavesTheSessionAlone() =
         runTest {
-            server.tokens.held = Tokens("old", "r0")
+            server.tokens.held = Tokens("old", "r0", server.address)
             server.answer = { seen ->
                 if (seen.path == "/auth/refresh") detail(429, "Too many requests. Try again in a minute.") else detail(401, "No")
             }
@@ -368,18 +368,18 @@ class AuthApiTest {
                     .failure()
                     .message,
             )
-            assertEquals(Tokens("old", "r0"), server.tokens.held)
+            assertEquals(Tokens("old", "r0", server.address), server.tokens.held)
         }
 
     @Test
     fun aSuspendedAccountIsSignedOutWithTheServersWords() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { detail(403, "This account has been suspended.") }
             assertEquals(ApiResult.SignedOut("This account has been suspended."), server.api().me())
             assertNull(server.tokens.held)
             // With no words, it still says why.
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json("{}", 403) }
             assertEquals(ApiResult.SignedOut(SUSPENDED), server.api().me())
         }
@@ -394,7 +394,7 @@ class AuthApiTest {
     @Test
     fun signingOutRevokesTheSessionAndForgetsItEvenOffline() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.tokens.profile = "{}"
             server.answer = { json("""{"ok":true}""") }
             server.api().logout()
@@ -403,10 +403,10 @@ class AuthApiTest {
             assertEquals("""{"refresh_token":"r1"}""", sent.body)
             assertNull(server.tokens.held)
             assertNull(server.tokens.profile)
-            server.tokens.held = Tokens("a1", "r1")
-            server.api("http://127.0.0.1:1/api/v1").logout()
+            server.tokens.held = Tokens("a1", "r1", DEAD)
+            server.api(DEAD).logout()
             assertNull(server.tokens.held)
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.api("").logout()
             assertNull(server.tokens.held)
             // Signed out already: nothing to tell the server.
@@ -441,7 +441,7 @@ class AuthApiTest {
     @Test
     fun theProfileChangesOnlyWhatIsSent() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json(NOOR) }
             assertEquals(noor, server.api().updateMe(ProfileChange(name = "Noor", handle = "@Noor")).value())
             val sent = server.to("/auth/me").single()
@@ -464,12 +464,53 @@ class AuthApiTest {
     @Test
     fun anAvatarIsUploadedAsAFile() =
         runTest {
-            server.tokens.held = Tokens("a1", "r1")
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { json("""{"success":true,"imageUrl":"/uploads/avatars/u1-1.png"}""") }
             assertEquals("/uploads/avatars/u1-1.png", server.api().uploadAvatar(byteArrayOf(1, 2, 3), "image/png").value())
             val sent = server.to("/upload").single()
             assertTrue(sent.contentType!!.startsWith("multipart/form-data"))
             assertTrue(sent.body.contains("name=\"file\""))
             assertTrue(sent.body.contains("Content-Type: image/png"))
+        }
+
+    @Test
+    fun aSessionIsOnlyEverSentToTheServerThatIssuedIt() =
+        runTest {
+            server.tokens.held = Tokens("a1", "r1", "https://elsewhere.test/api/v1")
+            server.answer = { json(NOOR) }
+            // The address was changed while signed in: nothing is sent, and the session is kept for the old server.
+            assertEquals(ApiResult.Failure(0, OTHER_SERVER), server.api().me())
+            assertTrue(server.seen.isEmpty())
+            assertEquals(Tokens("a1", "r1", "https://elsewhere.test/api/v1"), server.tokens.held)
+            // Signing out must not hand the refresh token to the new address either.
+            server.api().logout()
+            assertTrue(server.seen.isEmpty())
+            assertNull(server.tokens.held)
+        }
+
+    @Test
+    fun signingInOrUpWithNoServerAddressSaysSo() =
+        runTest {
+            assertEquals(ApiResult.Failure(0, NO_SERVER), server.api("").login("noor@example.com", "pw"))
+            assertEquals(ApiResult.Failure(0, NO_SERVER), server.api("").register("noor@example.com", "longenough", null))
+            assertTrue(server.seen.isEmpty())
+        }
+
+    @Test
+    fun aRenewedSessionStaysWithItsServer() =
+        runTest {
+            server.tokens.held = Tokens("a1", "r1", server.address)
+            server.answer = { if (it.path == "/auth/refresh") json(PAIR.replace("a1", "a2").replace("r1", "r2")) else json(NOOR) }
+            server.api().me()
+            assertEquals(Tokens("a1", "r1", server.address), server.tokens.held)
+            server.answer = {
+                when {
+                    it.path == "/auth/refresh" -> json(PAIR.replace("a1", "a2").replace("r1", "r2"))
+                    it.bearer == "a2" -> json(NOOR)
+                    else -> detail(401, "expired")
+                }
+            }
+            server.api().me()
+            assertEquals(Tokens("a2", "r2", server.address), server.tokens.held)
         }
 }

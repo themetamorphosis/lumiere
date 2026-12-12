@@ -30,7 +30,7 @@ class SocialTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     private var friends = """{"friends":[],"incoming":[],"outgoing":[]}"""
@@ -115,7 +115,7 @@ class SocialTest {
         runTest {
             val social = social()
             social.refresh()
-            val api = server.api("http://127.0.0.1:1/api/v1")
+            val api = server.deadApi()
             val offline = Social(api, Poller { 0 })
             assertEquals(OFFLINE, offline.refresh()?.message)
             assertNull(offline.overview.value)

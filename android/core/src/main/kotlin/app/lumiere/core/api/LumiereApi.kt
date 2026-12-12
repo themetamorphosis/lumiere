@@ -109,7 +109,8 @@ class LumiereApi(
                 .add("username", email.trim())
                 .add("password", password)
                 .build()
-        val result = call("POST", "auth/login", form, authed = false, read = ::tokensOf)
+        val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
+        val result = callAt(base, "POST", "auth/login", form, authed = false) { tokensOf(it, base) }
         if (result is ApiResult.Ok) tokens.write(result.value)
         return result
     }
@@ -127,9 +128,10 @@ class LumiereApi(
                 val named = name.orEmpty().trim()
                 if (named.isNotEmpty()) put("name", named)
             }
+        val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
         val result =
-            call("POST", "auth/register", body.request(), mapOf("create_session" to "true"), authed = false) {
-                tokensOf(it.jsonObject.getValue("session")) to accountOf(it.jsonObject.getValue("user"))
+            callAt(base, "POST", "auth/register", body.request(), mapOf("create_session" to "true"), authed = false) {
+                tokensOf(it.jsonObject.getValue("session"), base) to accountOf(it.jsonObject.getValue("user"))
             }
         if (result !is ApiResult.Ok) return result as ApiResult.Problem
         tokens.write(result.value.first)
@@ -140,7 +142,8 @@ class LumiereApi(
     suspend fun logout() {
         val held = tokens.read() ?: return
         val body = buildJsonObject { put("refresh_token", held.refresh) }.request()
-        base()?.let { exchange(it.at("auth/logout"), "POST", body, held.access) }
+        // Only the server that issued the session is told; any other must not see its refresh token.
+        base()?.takeIf { it.toString() == held.server }?.let { exchange(it.at("auth/logout"), "POST", body, held.access) }
         forget()
     }
 
@@ -196,6 +199,18 @@ class LumiereApi(
         read: (JsonElement) -> T,
     ): ApiResult<T> {
         val base = base() ?: return ApiResult.Failure(0, NO_SERVER)
+        return callAt(base, method, path, body, query, authed, read)
+    }
+
+    private suspend fun <T> callAt(
+        base: HttpUrl,
+        method: String,
+        path: String,
+        body: RequestBody? = null,
+        query: Map<String, String> = emptyMap(),
+        authed: Boolean = true,
+        read: (JsonElement) -> T,
+    ): ApiResult<T> {
         val url = base.at(path, query)
         if (!authed) return answer(exchange(url, method, body, null) ?: return ApiResult.Offline, read)
         return withSession(base, { exchange(url, method, body, it) }) { answer(it, read) }
@@ -223,6 +238,7 @@ class LumiereApi(
         finish: (Reply) -> ApiResult<T>,
     ): ApiResult<T> {
         val held = tokens.read() ?: return end(SESSION_ENDED)
+        if (held.server != base.toString()) return ApiResult.Failure(0, OTHER_SERVER)
         var reply = send(held.access) ?: return ApiResult.Offline
         if (reply.code == 401) {
             val renewal = renew(held, base)
@@ -248,7 +264,7 @@ class LumiereApi(
             if (now != stale) return@withLock if (now == null) Renewal.Not(end(SESSION_ENDED)) else Renewal.Fresh(now)
             val body = buildJsonObject { put("refresh_token", stale.refresh) }.request()
             val reply = exchange(base.at("auth/refresh"), "POST", body, null) ?: return@withLock Renewal.Not(ApiResult.Offline)
-            when (val answered = answer(reply, ::tokensOf)) {
+            when (val answered = answer(reply) { tokensOf(it, base) }) {
                 is ApiResult.Ok -> {
                     tokens.write(answered.value)
                     Renewal.Fresh(answered.value)
@@ -388,7 +404,10 @@ private fun JsonObject.request(): RequestBody = toString().toRequestBody(JSON_TY
 
 internal fun JsonElement.required(name: String): String = jsonObject.getValue(name).jsonPrimitive.content
 
-private fun tokensOf(json: JsonElement) = Tokens(json.required("access_token"), json.required("refresh_token"))
+private fun tokensOf(
+    json: JsonElement,
+    base: HttpUrl,
+) = Tokens(json.required("access_token"), json.required("refresh_token"), base.toString())
 
 internal fun accountOf(json: JsonElement) =
     Account(

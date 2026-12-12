@@ -38,7 +38,7 @@ class AdminApiTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     private fun mine(request: String): String =
@@ -517,7 +517,7 @@ class AdminApiTest {
     @Test
     fun offlineIsSaidPlainly() =
         runTest {
-            val api = server.api(address = "http://127.0.0.1:1/api/v1")
+            val api = server.deadApi()
             assertEquals(ApiResult.Offline, api.adminStats())
             assertEquals(ApiResult.Offline, api.adminUsers(UserQuery()))
         }

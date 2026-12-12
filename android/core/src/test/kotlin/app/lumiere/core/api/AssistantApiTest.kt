@@ -28,7 +28,7 @@ class AssistantApiTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     @Test
@@ -85,7 +85,7 @@ class AssistantApiTest {
             val events = mutableListOf<AssistantEvent>()
             server.api().chat(listOf(Said(true, "x"))) { events += it }.value()
             assertEquals(listOf<AssistantEvent>(AssistantEvent.Done), events)
-            assertEquals(Tokens("a2", "r2"), server.tokens.held)
+            assertEquals(Tokens("a2", "r2", server.address), server.tokens.held)
         }
 
     @Test
@@ -146,8 +146,9 @@ class AssistantApiTest {
             )
             assertEquals(
                 ApiResult.Offline,
-                withContext(Dispatchers.IO) { server.api("http://127.0.0.1:1/api/v1").chat(listOf(Said(true, "x"))) {} },
+                withContext(Dispatchers.IO) { server.deadApi().chat(listOf(Said(true, "x"))) {} },
             )
+            server.tokens.held = Tokens("a1", "r1", server.address)
             server.answer = { MockResponse.Builder().headersDelay(2, TimeUnit.SECONDS).build() }
             assertEquals(ApiResult.Offline, withContext(Dispatchers.IO) { server.api().chat(listOf(Said(true, "x"))) {} })
         }

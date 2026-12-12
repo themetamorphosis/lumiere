@@ -36,7 +36,7 @@ class SocialApiTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     @Test

@@ -36,7 +36,7 @@ class AssistantTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     private fun assistant() = Assistant(server.api())

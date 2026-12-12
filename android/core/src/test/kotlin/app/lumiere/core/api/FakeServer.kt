@@ -41,6 +41,12 @@ class FakeServer : ExternalResource() {
             streaming = OkHttpClient.Builder().readTimeout(300, TimeUnit.MILLISECONDS).build(),
         )
 
+    /** An API at an address nothing listens on; a session held now is bound to it, so only the connection fails. */
+    fun deadApi(): LumiereApi {
+        tokens.held = tokens.held?.copy(server = DEAD)
+        return api(DEAD)
+    }
+
     override fun before() {
         server.dispatcher =
             object : Dispatcher() {
@@ -67,6 +73,8 @@ class FakeServer : ExternalResource() {
     /** The requests made to [path]. */
     fun to(path: String) = seen.filter { it.path == path }
 }
+
+const val DEAD = "http://127.0.0.1:1/api/v1"
 
 fun json(
     body: String,

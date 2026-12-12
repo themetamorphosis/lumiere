@@ -1,9 +1,13 @@
 package app.lumiere.core.auth
 
-/** A signed-in session: the short-lived [access] token sent on every call, and the [refresh] token that renews it. */
+/**
+ * A signed-in session: the short-lived [access] token sent on every call, and the [refresh] token that renews it.
+ * [server] is the API address that issued them; they are never sent anywhere else.
+ */
 data class Tokens(
     val access: String,
     val refresh: String,
+    val server: String,
 )
 
 /** Where the session is kept between launches. The phone seals both under a Keystore key. */

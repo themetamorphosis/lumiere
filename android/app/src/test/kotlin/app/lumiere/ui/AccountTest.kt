@@ -20,9 +20,9 @@ import app.lumiere.AppGraph
 import app.lumiere.FakeLumiere
 import app.lumiere.FakePicker
 import app.lumiere.NOWHERE
+import app.lumiere.core.api.OTHER_SERVER
 import app.lumiere.core.api.SESSION_ENDED
 import app.lumiere.core.backup.movedText
-import app.lumiere.core.library.ACCOUNT_OFFLINE
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.LibraryQuery
 import app.lumiere.core.library.MoveCounts
@@ -334,7 +334,7 @@ class AccountTest {
     }
 
     @Test
-    fun changesThatNeedTheServerSayWhyNotWhileItCannotBeReached() {
+    fun changesSayWhyNotWhileTheAddressIsAnotherServerThanTheSessionsOwn() {
         lumiere.seed("Heat")
         val graph = signedIn()
         runBlocking { graph.prefs.setServer(NOWHERE) }
@@ -343,13 +343,13 @@ class AccountTest {
         ui.onNodeWithContentDescription("Heat").performClick()
         ui.waitForDescription("Add to favourites")
         ui.onNodeWithContentDescription("Add to favourites").performClick()
-        ui.waitForText(ACCOUNT_OFFLINE)
+        ui.waitForText(OTHER_SERVER)
         ui.onNodeWithText("Watching").performScrollTo().performClick()
-        ui.waitForText(ACCOUNT_OFFLINE)
+        ui.waitForText(OTHER_SERVER)
         ui.onNodeWithContentDescription("Edit").performClick()
         ui.waitForText("Edit title")
         ui.onNode(hasText("Save changes") and hasAnyAncestor(hasTestTag("sheet"))).performScrollTo().performClick()
-        waitFor(hasText(ACCOUNT_OFFLINE) and hasAnyAncestor(hasTestTag("sheet")))
+        waitFor(hasText(OTHER_SERVER) and hasAnyAncestor(hasTestTag("sheet")))
         assertEquals("watched", lumiere.items.single().getString("status"))
     }
 }

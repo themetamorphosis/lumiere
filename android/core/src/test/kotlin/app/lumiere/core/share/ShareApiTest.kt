@@ -46,7 +46,7 @@ class ShareApiTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     @Test
@@ -160,7 +160,7 @@ class ShareApiTest {
     @Test
     fun offlineIsSaid() =
         runTest {
-            val api = server.api("http://127.0.0.1:1/api/v1")
+            val api = server.deadApi()
             assertEquals(OFFLINE, api.shareLinks().let { (it as ApiResult.Problem).message })
         }
 

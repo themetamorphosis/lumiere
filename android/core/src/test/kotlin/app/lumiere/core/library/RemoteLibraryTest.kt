@@ -44,7 +44,7 @@ class RemoteLibraryTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
         web = FakeWatchlist(server)
     }
 
@@ -129,7 +129,7 @@ class RemoteLibraryTest {
     fun offlineTheLibraryStillOpensButChangesWait() =
         runTest {
             val item = saved(heat)
-            val dead = RemoteLibrary(server.api("http://127.0.0.1:1/api/v1"), cache) { refused += it }
+            val dead = RemoteLibrary(server.deadApi(), cache) { refused += it }
             assertEquals(listOf("Heat"), dead.shelf(watched, 10).items.map { it.title })
             assertEquals(SaveResult.Refused(ACCOUNT_OFFLINE), dead.add(heat.copy(title = "Ronin")))
             assertEquals(SaveResult.Refused(ACCOUNT_OFFLINE), dead.update(item.id, heat.copy(notes = "x")))

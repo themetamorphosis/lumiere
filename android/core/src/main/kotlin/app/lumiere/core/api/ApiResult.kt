@@ -3,6 +3,7 @@ package app.lumiere.core.api
 const val OFFLINE = "You're offline. Try again when you're connected."
 const val NO_SERVER = "Add your server's address first."
 const val SERVER_TROUBLE = "The server had a problem. Try again in a moment."
+const val OTHER_SERVER = "You are signed in to a different server. Switch back to it, or sign out first."
 const val SESSION_ENDED = "You were signed out. Sign in again to carry on."
 const val SUSPENDED = "This account has been suspended."
 

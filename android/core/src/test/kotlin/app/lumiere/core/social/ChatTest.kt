@@ -40,7 +40,7 @@ class ChatTest {
 
     @Before
     fun signIn() {
-        server.tokens.held = Tokens("a1", "r1")
+        server.tokens.held = Tokens("a1", "r1", server.address)
     }
 
     private fun chat(answer: (Seen) -> MockResponse): Chat {
