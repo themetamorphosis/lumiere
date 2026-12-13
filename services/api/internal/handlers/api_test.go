@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,7 +36,17 @@ type env struct {
 	pool  *pgxpool.Pool
 	srv   *handlers.Server
 	media *media.Service
-	mail  []string
+
+	// The server mails from a goroutine of its own, so the outbox is locked.
+	mu   sync.Mutex
+	mail []string
+}
+
+// outbox is what has been mailed so far, as "address|token".
+func (e *env) outbox() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.mail...)
 }
 
 func setup(t *testing.T, mutate ...func(*config.Config)) *env {
@@ -78,7 +89,12 @@ func setup(t *testing.T, mutate ...func(*config.Config)) *env {
 	ms.TMDBBase, ms.TVMazeBase, ms.JikanBase = "http://127.0.0.1:1", "http://127.0.0.1:1", "http://127.0.0.1:1"
 	srv := handlers.New(cfg, pool, rc, ms)
 	e := &env{t: t, pool: pool, srv: srv, media: ms}
-	srv.SendMail = func(to, token string) error { e.mail = append(e.mail, to+"|"+token); return nil }
+	srv.SendMail = func(to, token string) error {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.mail = append(e.mail, to+"|"+token)
+		return nil
+	}
 	wctx, cancel := context.WithCancel(ctx)
 	srv.StartWorkers(wctx)
 	e.ts = httptest.NewServer(srv.Router())
@@ -209,13 +225,14 @@ func TestPasswordReset(t *testing.T) {
 	e.expect(e.do("POST", "/api/v1/auth/password-reset/request", "", map[string]any{"email": "ghost@example.com"}), 202)
 	e.expect(e.do("POST", "/api/v1/auth/password-reset/request", "", map[string]any{"email": "a@example.com"}), 202)
 	deadline := time.Now().Add(3 * time.Second)
-	for len(e.mail) == 0 && time.Now().Before(deadline) {
+	for len(e.outbox()) == 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if len(e.mail) != 1 {
-		t.Fatalf("expected one email, got %v", e.mail)
+	mail := e.outbox()
+	if len(mail) != 1 {
+		t.Fatalf("expected one email, got %v", mail)
 	}
-	token := strings.SplitN(e.mail[0], "|", 2)[1]
+	token := strings.SplitN(mail[0], "|", 2)[1]
 	e.expect(e.do("POST", "/api/v1/auth/password-reset/confirm", "", map[string]any{"token": token, "password": "brandnew1"}), 200)
 	e.expect(e.do("POST", "/api/v1/auth/password-reset/confirm", "", map[string]any{"token": token, "password": "brandnew2"}), 400)
 	e.expect(e.login("a@example.com", "brandnew1"), 200)
@@ -447,7 +464,13 @@ func TestRateLimitUsesRedis(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		e.expect(e.login("x@example.com", "password1"), 400)
 	}
-	r := e.expect(e.login("x@example.com", "password1"), 429)
+	// The limit counts per clock minute, and a slow run (-race) can cross into the next one,
+	// which starts the count again. One crossing at most: blocked within another five.
+	r := e.login("x@example.com", "password1")
+	for i := 0; i < 5 && r.Code != 429; i++ {
+		r = e.login("x@example.com", "password1")
+	}
+	e.expect(r, 429)
 	if r.Hdr.Get("Retry-After") == "" {
 		t.Fatal("missing Retry-After")
 	}

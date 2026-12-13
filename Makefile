@@ -35,7 +35,7 @@ test-api:      ## Go vet + unit + integration tests against throwaway Postgres/R
 	$(GO_RUN) --network lumiere-test \
 		-e TEST_DATABASE_URL=postgres://lumiere:lumiere@lumiere-test-pg:5432/lumiere_test \
 		-e TEST_REDIS_URL=redis://lumiere-test-redis:6379/15 \
-		$(GO_IMAGE) sh -c 'go vet ./... && go test -p 1 -count=1 ./...'; \
+		$(GO_IMAGE) sh -c 'go vet ./... && go test -p 1 -count=1 -race ./...'; \
 		status=$$?; docker rm -f lumiere-test-pg lumiere-test-redis >/dev/null; exit $$status
 
 test-web:      ## Typecheck, lint and unit tests for the Next.js app
