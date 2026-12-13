@@ -88,14 +88,15 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 
 ## Design
 
-Cool slate, one frosted white, Apple-style Liquid Glass, and artwork for colour. The mockups it was built from are the reference for new screens.
+Quiet and neutral: solid cards, posters as the only colour, and glass only on what floats.
 
-- **Colours**: slate `#1A2025` page in the dark scheme (the default), mist `#E9EEF0` in the light. There is no accent colour: the main action is solid frost `#DCE3E6` in the dark and ink `#151A1D` in the light. Never hard-code a colour in a screen: M3's roles, then `MaterialTheme.lumiere` (`paper`, `onPaper`, `onPaperMuted` for the solid card on Home; `glass`, `glassLine` for glass; `onArt`, `artGlass` over artwork). `ThemeTest` checks every text pairing at 4.5:1.
+- **Colours**: a neutral page with no colour cast (`#0F0F0E` dark, the default; `#F0EFEB` light). Cards are solid, one step lighter (`surfaceContainerLowest`), with no outlines. No accent colour: the main action is a solid pill of the opposite tone. Never hard-code a colour in a screen: M3's roles, then `MaterialTheme.lumiere` (`paper`, `onPaper`, `onPaperMuted` for the dark card on Home; `glass` for soft fills; `glassLine` for glass edges; `onArt`, `artGlass` over artwork). `ThemeTest` checks neutrality and every text pairing at 4.5:1.
 - **Type**: Manrope (variable, `res/font/manrope.ttf`, OFL in `android/licenses/`). Headings pair a light lead-in with a bold name ("Your **Library**"). `WordmarkStyle` for the name.
 - **Shapes**: 12 / 18 / 22 / 26 / 40 dp; posters 26 dp (`PosterShape`); buttons, chips, segments and the tab bar are capsules.
-- **Glass**: `Scene(title)` draws a screen's scenery, a soft wash of the title's colour, and records it. `Modifier.glass()` inside it blurs and bends that scenery. A glass element must never be inside the layer it samples. The tab bar samples the pages (`layerBackdrop` in `Shell`), the title page's top buttons sample its artwork. Below Android 12 only the tint shows, so every tint must read on its own.
-- **Artwork** (`ui/common/Pictures.kt`): `Artwork` shows a title's saved poster, and `PosterArt` (`Art.kt`) paints it its own dusk landscape when there is none.
-- **Building blocks** (`ui/common/Pieces.kt`): `PosterCard`, `GlassButton`, `Segments` (one of a few), `PillChip` (a filter), `Panel`, `PageTitle`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
+- **Glass**: only the tab bar, the round buttons floating over artwork (`RoundButton(over = …)`) and Welcome's pane. Everything else is a solid `Modifier.card()`. `GlassBudgetTest` lists every use, so a new one is added on purpose. A glass element must never be inside the layer it samples; the pages the bar samples paint their own background (`Shell`). Colour fringing is on the bar alone.
+- **Artwork** (`ui/common/Pictures.kt`): `Artwork` shows a title's saved poster, and `PosterArt` (`Art.kt`) paints it its own dusk landscape when there is none. Pass `rememberPicture` / `rememberPreview` the width it is shown at; decoded pictures are kept in memory (`Pictures`).
+- **Speed**: lazy lists take a `key` and `contentType`; `:core` models are declared stable (`app/compose-stability.conf`); `src/main/baseline-prof.txt` compiles the app's code at install.
+- **Building blocks** (`ui/common/Pieces.kt`): `PosterCard`, `RoundButton`, `Segments` (one of a few), `PillChip` (a filter), `Panel`, `PageTitle`, `IconBadge`, `EmptyState` (never a blank screen), `OfflineBanner` (offline is calm, not an error), `PrimaryButton`, `SectionTitle`.
 - **Icons**: Material Symbols Rounded vector drawables, `ic_<name>` and `ic_<name>_fill`, mapped in `ui/shell/Icons.kt`. Lint fails on an unused one.
 - **Navigation**: `Shell` keeps a Navigation 3 back stack of `Place`s (saved by name). The bar has four places; More opens from its button on Home. Choosing a place restarts from Home. A title's page covers the shell. A page's content is kept once built, so pass changing values in as readers (`theme: () -> ThemeMode`), not plain values.
 - **Writes** (settings and library) run in `AppGraph.scope` (process-long, off the main thread), never in a composition's scope, so a choice made just before a rotation is still saved.
@@ -108,6 +109,8 @@ make android-lint    # ktlint + Android Lint
 make android-test    # unit + Robolectric UI tests, Kover 100% gates
 make android-build   # unsigned, minified release APK
 make android-apk     # debug APK: android/app/build/outputs/apk/debug/app-debug.apk
+make android-release # signed release APK (judge speed on this, never on debug)
+make android-jank    # late frames on a connected phone: PKG=…, PASSES=…, TABS=…
 make verify          # everything: no-pragmas, API tests, web checks, Android
 ```
 

@@ -11,9 +11,17 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 11 (Smooth and calm) is planned** (2026-12-13): the app is laggy on a
-Galaxy S23 and its look is harsh next to Kachim. Nothing in it is built yet.
-`android/plan` is not merged into `main`.
+**Phase 11 (Smooth and calm) is built, not yet measured after the change**
+(2026-12-14). Done: signed release and `make android-jank`, neutral palette,
+solid pages and cards, glass only on what floats, poster memory cache, list
+content types, stable core models, startup profile. Tests, lint and coverage
+pass. Open: release-build numbers on the S23 with a real library, Kachim's
+numbers (it was signed out), the user's approval of the look, and whether to
+add an accent colour. `android/plan` is not merged into `main`.
+
+Baseline on the S23 (debug build, old look; late frames / p90):
+swipe Home 2.4% / 18 ms, scroll Library 2.0% / 10 ms, open and close a title
+47.5% / 93 ms (40 frames only), switch tabs 5.8% / 11 ms.
 
 **Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
 except their walks on a real phone, Phase 3's check against the real TMDB, and
@@ -322,11 +330,11 @@ Every web feature has a home in the app. **L** = works in Local mode, **A** = Ac
 
 ### 3.2 Lumière's own look
 
-- **Palette: cool slate and frost.** Slate `#1A2025` page, with no accent colour: artwork brings the colour, and the main action is solid frost `#DCE3E6`. The light theme is mist `#E9EEF0` with ink `#151A1D`. The default is **dark**; Light and System are kept.
+- **Palette: quiet and neutral** (since Phase 11). A `#0F0F0E` page (`#F0EFEB` light), solid cards a step lighter with no outlines, and no accent colour: posters bring the colour. The default is **dark**.
 - **Type: Manrope** (SIL OFL), as in the ticket app. Headings pair a light lead-in with a bold name.
 - **Shapes**: large and round. Posters use 26 dp corners, the Home card 40 dp, and controls are capsules.
-- **Liquid Glass** after Apple's: blur, a bent edge, a bright hairline and a soft shadow (Kyant `backdrop`). Refraction needs Android 13, blur Android 12; on older phones only the tint shows, so every tint must be readable by itself.
-- **Home**: one title at a time, large, on a solid card with one action; swipe for the next. The scenery takes its colour.
+- **Liquid Glass**, only on what floats (Phase 11), after Apple's: blur, a bent edge, a bright hairline and a soft shadow (Kyant `backdrop`). Refraction needs Android 13, blur Android 12; on older phones only the tint shows, so every tint must be readable by itself.
+- **Home**: one title at a time, large, on a solid card with one action; swipe for the next.
 - **A title's page**: its artwork full width fading into the page, then name, facts, status and notes.
 - **Tab bar** (phones): Home · Library · Discover · Social (Account mode) or Wishlist (Local mode), each with icon and name, a drop of glass sliding under the chosen one. More opens from Home. Tablets get a rail.
 - **Welcome**: a cinema marquee photograph filling the screen, with the name and the two choices on a pane of glass.
