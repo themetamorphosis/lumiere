@@ -111,7 +111,7 @@ make android-lint    # ktlint + Android Lint
 make android-test    # unit + Robolectric UI tests, Kover 100% gates
 make android-build   # unsigned, minified release APK
 make android-apk     # debug APK: android/app/build/outputs/apk/debug/app-debug.apk
-make android-release # signed release APK (judge speed on this, never on debug)
+make android-release # signed release APK (judge speed on this, never on debug); version from android/VERSION
 make android-jank    # late frames on a connected phone: PKG=…, PASSES=…, TABS=…
 make verify          # everything: no-pragmas, API tests, web checks, Android
 ```

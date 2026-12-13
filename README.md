@@ -3,6 +3,11 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/themetamorphosis/lumiere/actions/workflows/ci.yml"><img src="https://github.com/themetamorphosis/lumiere/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/themetamorphosis/lumiere/releases/latest"><img src="https://img.shields.io/github/v/release/themetamorphosis/lumiere" alt="Latest release"></a>
+</p>
+
+<p align="center">
   <strong>“What was that movie you told me to watch?”</strong><br>
   Save the recommendation, keep track of what you’re watching, and send a favorite back.
 </p>
@@ -75,13 +80,24 @@ Use `make logs` to follow API and web logs. Run `make down` to stop the stack an
 
 ## Android
 
-The native **Kotlin and Jetpack Compose** app is in development. Choose **Local mode** to keep your library on your phone without an account or server, or connect to your Lumière instance. Local mode still uses the network for online features such as fetching title details and posters.
+A native **Kotlin and Jetpack Compose** app. Choose **Local mode** to keep your library on your phone without an account or server, or connect to your Lumière instance.
+
+- A quiet dark or light design where the posters are the colour
+- A three-across poster grid or a list; hold a Movies, TV or Anime tab to filter it
+- Backups in one file, and import from CSV, JSON or a plain list of titles
+- With an account: friends, chats, share links, the assistant and admin
+
+Local mode still uses the network for online features such as fetching title details and posters.
+
+No APK is published yet, so build it yourself. Judge speed on a release build, never a debug one.
 
 ```bash
-make android-apk
+make android-release
 ```
 
-The debug build lands at `android/app/build/outputs/apk/debug/app-debug.apk`. To target a hosted instance, replace the example addresses below with your API URL and web host.
+It writes a signed `lumiere-<version>.apk` to the repository root. Without your own key (`ANDROID_KEYSTORE`, see the [Makefile](Makefile)) it signs with a throwaway test key, which is fine for your own phone. The version is [`android/VERSION`](android/VERSION) plus the number of app commits since it changed.
+
+For a debug build, run `make android-apk`; it lands at `android/app/build/outputs/apk/debug/app-debug.apk`. To target a hosted instance, replace the example addresses below with your API URL and web host.
 
 ```bash
 make android-apk API=https://api.example.com/api/v1 WEB=example.com

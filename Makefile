@@ -67,7 +67,8 @@ android-apk: android-cache android-image ## Debug APK: make android-apk [API=htt
 # to sign with your release key. Without it, a throwaway key made once in
 # .cache/signing is used: good for testing on your own phone, never for a release.
 android-release: android-cache android-image ## Signed release APK: lumiere-<version>.apk
-	$(ANDROID_RUN) -e ANDROID_KEYSTORE=$(ANDROID_KEYSTORE) -e LUMIERE_KEYSTORE_PASSWORD -e LUMIERE_KEY_ALIAS -e LUMIERE_KEY_PASSWORD \
+	@version=$$(sh scripts/android-version.sh) && set -- $$version && \
+	$(ANDROID_RUN) -e LUMIERE_VERSION_NAME=$$1 -e LUMIERE_VERSION_CODE=$$2 -e ANDROID_KEYSTORE=$(ANDROID_KEYSTORE) -e LUMIERE_KEYSTORE_PASSWORD -e LUMIERE_KEY_ALIAS -e LUMIERE_KEY_PASSWORD \
 		$(ANDROID_IMAGE) sh ../scripts/android-release.sh
 
 android-jank: ## Frame times on the connected phone: make android-jank [PKG=com.lumiere.app]

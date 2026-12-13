@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.lumiere.BuildConfig
 import app.lumiere.data.Prefs
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.SectionTitle
@@ -49,6 +50,7 @@ fun CatalogueSettings(
                 "Without one, a Lumière server's address (ending /api/v1) does too.",
         )
         SectionTitle("About")
+        Hint("Version ${BuildConfig.VERSION_NAME}")
         Hint("This product uses the TMDB API but is not endorsed or certified by TMDB.")
     }
 }

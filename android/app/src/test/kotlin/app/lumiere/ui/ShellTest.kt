@@ -3,6 +3,7 @@ package app.lumiere.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import app.lumiere.AppGraph
+import app.lumiere.BuildConfig
 import app.lumiere.chosenTab
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
@@ -97,6 +100,14 @@ class ShellTest {
         ui.onNodeWithText("Appearance").assertIsDisplayed()
         press("Back")
         atHome()
+    }
+
+    @Test
+    fun aboutSaysWhichVersionThisIs() {
+        show(testGraph(AppMode.Local))
+        more()
+        ui.onNode(hasTestTag("page")).performScrollToNode(hasText("About"))
+        ui.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertExists()
     }
 
     @Test

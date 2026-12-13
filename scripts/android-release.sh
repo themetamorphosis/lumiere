@@ -25,8 +25,9 @@ export LUMIERE_KEYSTORE LUMIERE_KEYSTORE_PASSWORD LUMIERE_KEY_ALIAS LUMIERE_KEY_
 
 out=app/build/outputs/apk/release
 rm -f "$out"/*.apk
-./gradlew --no-daemon --console=plain :app:assembleRelease
+: "${LUMIERE_VERSION_NAME:?run this through make android-release}" "${LUMIERE_VERSION_CODE:?}"
+./gradlew --no-daemon --console=plain :app:assembleRelease \
+	-Plumiere.versionName="$LUMIERE_VERSION_NAME" -Plumiere.versionCode="$LUMIERE_VERSION_CODE"
 "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify "$out/app-release.apk"
-version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-cp "$out/app-release.apk" "/repo/lumiere-$version$suffix.apk"
-echo "APK: lumiere-$version$suffix.apk"
+cp "$out/app-release.apk" "/repo/lumiere-$LUMIERE_VERSION_NAME$suffix.apk"
+echo "APK: lumiere-$LUMIERE_VERSION_NAME$suffix.apk"

@@ -46,8 +46,9 @@ android {
         applicationId = "com.lumiere.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0-dev"
+        // Set by make android-release from scripts/android-version.sh.
+        versionCode = providers.gradleProperty("lumiere.versionCode").map(String::toInt).getOrElse(1)
+        versionName = providers.gradleProperty("lumiere.versionName").getOrElse("0.1.0-dev")
         buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEB_HOST", "\"$webHost\"")
