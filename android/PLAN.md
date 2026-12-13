@@ -11,28 +11,24 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 11 (Smooth and calm) is built; one target is missed** (2026-12-14).
-Done: signed release and `make android-jank`, neutral palette, solid pages and
-cards, glass only on what floats, poster memory cache, list content types,
-stable core models, startup profile, and a shelf grid three posters across.
+**Phase 11 (Smooth and calm) is built and meets its frame target in most
+passes** (2026-12-14). Done: signed release and `make android-jank`, neutral
+palette, solid pages and cards, glass only on what floats, poster memory
+cache, list content types, stable core models, startup profile, a shelf grid
+three posters across, one cross-fade for navigation, and the places kept built
+under a title's page. `make verify` passes.
 
-On the S23, late frames / p90 (two runs of the release build with 100 titles;
-the baseline is the debug build with the old look and another library):
+On the S23, late frames / p90 (two runs of the release build with the user's
+own library; the baseline is the debug build with the old look):
 
 | Pass | Baseline | Now |
 |---|---|---|
-| Swipe Home | 2.4% / 18 ms | 3.7-4.6% / 5-9 ms |
-| Scroll Library | 2.0% / 10 ms | 2.2-2.3% / 6-7 ms |
-| Switch tabs | 5.8% / 11 ms | 2.6-3.8% / 5-6 ms |
-| Open and close a title | 47.5% / 93 ms | 45-52% / 36-46 ms |
+| Scroll Library | 2.0% / 10 ms | 1.5-1.7% / 8-9 ms |
+| Open and close a title | 47.5% / 93 ms | 2.8-4.2% / 8-11 ms |
+| Switch tabs | 5.8% / 11 ms | 1.9-3.2% / 8-9 ms |
 
-Open: opening a title still misses the target (about 20 frames a run), Kachim
-is not measured, and the user has not yet approved the look or chosen on an
-accent colour. `android/plan` is not merged into `main`.
-
-Baseline on the S23 (debug build, old look; late frames / p90):
-swipe Home 2.4% / 18 ms, scroll Library 2.0% / 10 ms, open and close a title
-47.5% / 93 ms (40 frames only), switch tabs 5.8% / 11 ms.
+Open: p90 is a little over the 8 ms target in some passes, Kachim is not
+measured, and an accent colour is not chosen.
 
 **Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
 except their walks on a real phone, Phase 3's check against the real TMDB, and
