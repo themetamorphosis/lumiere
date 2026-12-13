@@ -1,0 +1,66 @@
+name: Release
+
+# Builds the signed APK for a version tag and attaches it, with latest.json, to
+# the tag's GitHub release. Push a tag, or run it by hand for an existing one.
+# The signing key comes from `make android-keygen`.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag, such as v1.0.0
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+
+jobs:
+  android:
+    name: Signed APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag
+        run: |
+          git merge-base --is-ancestor HEAD origin/main || { echo "$TAG is not on main"; exit 1; }
+          version=$(sh scripts/android-version.sh)
+          test "v${version% *}" = "$TAG" || { echo "this commit builds v${version% *}, not $TAG"; exit 1; }
+          echo "VERSION_NAME=${version% *}" >>"$GITHUB_ENV"
+          echo "VERSION_CODE=${version#* }" >>"$GITHUB_ENV"
+      - name: Build and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          LUMIERE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LUMIERE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          LUMIERE_KEY_ALIAS: lumiere
+        run: |
+          # Without this the build would fall back to a throwaway test key.
+          test -n "$KEYSTORE_B64" || { echo "no signing key: run make android-keygen"; exit 1; }
+          mkdir -p .cache/release-key
+          (umask 077 && printf %s "$KEYSTORE_B64" | base64 -d >.cache/release-key/release.p12)
+          make android-release ANDROID_KEYSTORE=.cache/release-key/release.p12
+      - name: Remove the key
+        if: always()
+        run: rm -f .cache/release-key/release.p12
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=lumiere-$VERSION_NAME.apk
+          url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$apk
+          sha=$(sha256sum "$apk")
+          printf '{"versionCode":%s,"versionName":"%s","sha256":"%s","url":"%s"}\n' \
+            "$VERSION_CODE" "$VERSION_NAME" "${sha%% *}" "$url" >latest.json
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" "$apk" latest.json

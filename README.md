@@ -89,13 +89,26 @@ A native **Kotlin and Jetpack Compose** app. Choose **Local mode** to keep your 
 
 Local mode still uses the network for online features such as fetching title details and posters.
 
-No APK is published yet, so build it yourself. Judge speed on a release build, never a debug one.
+Download `lumiere-<version>.apk` from the [latest release](https://github.com/themetamorphosis/lumiere/releases/latest) if one is attached, or build it yourself. Judge speed on a release build, never a debug one.
 
 ```bash
 make android-release
 ```
 
 It writes a signed `lumiere-<version>.apk` to the repository root. Without your own key (`ANDROID_KEYSTORE`, see the [Makefile](Makefile)) it signs with a throwaway test key, which is fine for your own phone. The version is [`android/VERSION`](android/VERSION) plus the number of app commits since it changed.
+
+<details>
+<summary><strong>Publishing releases</strong></summary>
+
+Once, on your own computer, run `make android-keygen`. It makes the signing key in `~/lumiere-release-key` and stores it in the repository's GitHub secrets. Back that folder up offline: without it and the secrets, installed apps can never be updated.
+
+After that, pushing a tag that matches the app's version (`sh scripts/android-version.sh`) builds the signed APK and attaches it, with `latest.json`, to the release. For a tag that already exists, run the **Release** workflow from the Actions tab.
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+</details>
 
 For a debug build, run `make android-apk`; it lands at `android/app/build/outputs/apk/debug/app-debug.apk`. To target a hosted instance, replace the example addresses below with your API URL and web host.
 

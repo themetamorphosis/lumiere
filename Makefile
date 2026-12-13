@@ -71,7 +71,10 @@ android-release: android-cache android-image ## Signed release APK: lumiere-<ver
 	$(ANDROID_RUN) -e LUMIERE_VERSION_NAME=$$1 -e LUMIERE_VERSION_CODE=$$2 -e ANDROID_KEYSTORE=$(ANDROID_KEYSTORE) -e LUMIERE_KEYSTORE_PASSWORD -e LUMIERE_KEY_ALIAS -e LUMIERE_KEY_PASSWORD \
 		$(ANDROID_IMAGE) sh ../scripts/android-release.sh
 
-android-jank: ## Frame times on the connected phone: make android-jank [PKG=com.lumiere.app]
+android-keygen: android-image ## Once, by the owner: make the release key and put it in GitHub secrets
+	@ANDROID_IMAGE=$(ANDROID_IMAGE) sh scripts/android-keygen.sh
+
+android-jank: ##Frame times on the connected phone: make android-jank [PKG=com.lumiere.app]
 	sh scripts/android-jank.sh $(PKG)
 
 # ---------- Gate ----------
