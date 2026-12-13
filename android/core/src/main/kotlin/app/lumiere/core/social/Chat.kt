@@ -13,11 +13,12 @@ import kotlinx.coroutines.sync.withLock
 
 private const val MESSAGE_MAX = 2000
 
-/** What a conversation shows: [problem] is the last thing that went wrong, shown calmly above the messages. */
+/** What a conversation shows: [loaded] once it has been asked for, so an empty one is not said too soon; [problem] is the last thing that went wrong, shown calmly above the messages. */
 data class ChatState(
     val messages: List<Message> = emptyList(),
     val hasMore: Boolean = false,
     val problem: String? = null,
+    val loaded: Boolean = false,
 )
 
 /**
@@ -38,7 +39,7 @@ class Chat(
     private var more = false
 
     private fun publish(problem: String?) {
-        current.value = ChatState(held.all, more, problem)
+        current.value = ChatState(held.all, more, problem, loaded = true)
     }
 
     /** Loads the latest page. A person who is not your friend is a 404, shown as the server words it. */

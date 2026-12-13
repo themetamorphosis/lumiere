@@ -68,6 +68,8 @@ import app.lumiere.core.model.Status
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.GlassButton
+import app.lumiere.ui.common.Loaded
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
@@ -126,11 +128,8 @@ fun ShelfPage(
         }
     }
     Scene(null, Modifier.fillMaxSize()) {
-        val shelf = read
-        if (shelf == null) {
-            // Drawn only until the first read, so a restored scroll position finds its rows.
-            Loading(padding, header)
-        } else {
+        // Drawn only until the first read, so a restored scroll position finds its rows.
+        Loaded(read, waiting = { Waiting(padding, header) }) { shelf ->
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(if (v.grid) 150.dp else 320.dp),
                 modifier = Modifier.fillMaxSize().testTag("shelf"),
@@ -172,19 +171,15 @@ private fun LazyGridScope.wide(
     content: @Composable () -> Unit,
 ) = item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-/** Never a blank screen: the title and the shapes of posters while the shelf is read. */
+/** Never a blank screen: the title stays while the shelf is read. */
 @Composable
-private fun Loading(
+private fun Waiting(
     padding: PaddingValues,
     header: @Composable () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().padding(padding)) {
         header()
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            repeat(2) {
-                Box(Modifier.weight(1f).aspectRatio(2f / 3f).background(MaterialTheme.lumiere.glass, PosterShape))
-            }
-        }
+        Loading(Modifier.fillMaxSize())
     }
 }
 

@@ -1,11 +1,6 @@
 package app.lumiere.ui
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,6 +24,7 @@ import app.lumiere.ui.account.AccountSheet
 import app.lumiere.ui.account.ResetSheet
 import app.lumiere.ui.common.LocalPictures
 import app.lumiere.ui.common.Pictures
+import app.lumiere.ui.common.fade
 import app.lumiere.ui.share.PublicListSheet
 import app.lumiere.ui.shell.Notices
 import app.lumiere.ui.shell.Shell
@@ -80,11 +76,7 @@ fun LumiereApp(graph: AppGraph) {
                 AnimatedContent(
                     targetState = choice,
                     contentKey = { it?.mode },
-                    // Chosen: the stage fades away and the app grows in behind it.
-                    transitionSpec = {
-                        (fadeIn(tween(420, 120)) + scaleIn(tween(520, 120), initialScale = 0.96f)) togetherWith
-                            fadeOut(tween(260))
-                    },
+                    transitionSpec = { fade() },
                     label = "mode",
                 ) { c ->
                     val mode = c?.mode

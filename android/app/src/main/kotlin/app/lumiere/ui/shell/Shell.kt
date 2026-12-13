@@ -1,9 +1,5 @@
 package app.lumiere.ui.shell
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -58,7 +54,9 @@ import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.account.AccountSettings
 import app.lumiere.ui.admin.AdminPage
 import app.lumiere.ui.assistant.AssistantPage
+import app.lumiere.ui.common.Fading
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.common.fade
 import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
 import app.lumiere.ui.home.HomeActions
@@ -76,11 +74,6 @@ import app.lumiere.ui.social.SocialPage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
-
-// Pages cross-fade both ways, and a back swipe fades too (never the shrinking card).
-private const val FADE_MS = 220
-
-private fun fade() = fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS))
 
 // The tab bar (68) and the space around it.
 private val BAR_SPACE = 88.dp
@@ -235,132 +228,135 @@ fun Shell(
             }
         },
     ) {
-        if (open == null) {
-            places.SaveableStateProvider("places") {
-                NavigationSuiteScaffold(
-                    // Phones get the floating bar below; tablets keep the rail.
-                    layoutType = if (phone) NavigationSuiteType.None else layout,
-                    navigationSuiteColors =
-                        NavigationSuiteDefaults.colors(navigationRailContainerColor = MaterialTheme.colorScheme.surface),
-                    navigationSuiteItems = {
-                        bar.forEach { place ->
-                            item(
-                                selected = place == top,
-                                onClick = { select(place) },
-                                icon = {
-                                    BadgedBox(badge = { if (place.badge() > 0) Badge { Text("${place.badge()}") } }) {
-                                        Icon(painterResource(place.icon(place == top)), null)
-                                    }
-                                },
-                                label = { Text(place.title) },
-                            )
-                        }
-                    },
-                ) {
-                    // The pages are recorded so the floating bar can bend them as they scroll under it.
-                    val glass = rememberLayerBackdrop()
-                    Box {
-                        Box(Modifier.fillMaxSize().layerBackdrop(glass)) {
-                            CompositionLocalProvider(LocalBarSpace provides if (phone) BAR_SPACE else 0.dp) {
-                                NavDisplay(
-                                    backStack = stack,
-                                    onBack = { stack.removeAt(stack.lastIndex) },
-                                    transitionSpec = { fade() },
-                                    popTransitionSpec = { fade() },
-                                    predictivePopTransitionSpec = { fade() },
-                                    entryProvider = { place ->
-                                        NavEntry(place) {
-                                            // Not in the bar, so it was opened from a page and can go back to it.
-                                            val back: (() -> Unit)? =
-                                                if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
-                                            when (place) {
-                                                Place.Home -> {
-                                                    HomePage(library, { online }, home, ::show)
-                                                }
-
-                                                Place.Library -> {
-                                                    ShelfPage(place.title, libraryView, library, { online }, shelves, back)
-                                                }
-
-                                                Place.Wishlist -> {
-                                                    ShelfPage(place.title, wishlistView, library, { online }, shelves, back)
-                                                }
-
-                                                Place.More -> {
-                                                    MorePage(
-                                                        mode,
-                                                        isAdmin,
-                                                        theme,
-                                                        onTheme,
-                                                        { stack.add(it) },
-                                                        back,
-                                                        { AccountSettings(graph, mode, onSignIn) },
-                                                    ) { CatalogueSettings(graph.prefs, graph.scope) }
-                                                }
-
-                                                Place.Data -> {
-                                                    DataPage(graph, back)
-                                                }
-
-                                                Place.Share -> {
-                                                    ShareLinksPage(graph, { online }, back)
-                                                }
-
-                                                Place.Assistant -> {
-                                                    AssistantPage(graph, { online }, back)
-                                                }
-
-                                                Place.Admin -> {
-                                                    AdminPage(graph, { online }, back)
-                                                }
-
-                                                Place.Discover -> {
-                                                    DiscoverPage(
-                                                        graph.catalogue,
-                                                        { online },
-                                                        ::keep,
-                                                        { stack.add(Place.More) },
-                                                        back,
-                                                    )
-                                                }
-
-                                                // Social: the one place left, so the `when` needs no branch for what cannot happen.
-                                                else -> {
-                                                    SocialPage(graph, { online }, back)
-                                                }
-                                            }
+        // A title's page covers the places, and fades away again on the way back.
+        Fading(open, key = { it == null }) { title ->
+            if (title == null) {
+                places.SaveableStateProvider("places") {
+                    NavigationSuiteScaffold(
+                        // Phones get the floating bar below; tablets keep the rail.
+                        layoutType = if (phone) NavigationSuiteType.None else layout,
+                        navigationSuiteColors =
+                            NavigationSuiteDefaults.colors(navigationRailContainerColor = MaterialTheme.colorScheme.surface),
+                        navigationSuiteItems = {
+                            bar.forEach { place ->
+                                item(
+                                    selected = place == top,
+                                    onClick = { select(place) },
+                                    icon = {
+                                        BadgedBox(badge = { if (place.badge() > 0) Badge { Text("${place.badge()}") } }) {
+                                            Icon(painterResource(place.icon(place == top)), null)
                                         }
                                     },
+                                    label = { Text(place.title) },
+                                )
+                            }
+                        },
+                    ) {
+                        // The pages are recorded so the floating bar can bend them as they scroll under it.
+                        val glass = rememberLayerBackdrop()
+                        Box {
+                            Box(Modifier.fillMaxSize().layerBackdrop(glass)) {
+                                CompositionLocalProvider(LocalBarSpace provides if (phone) BAR_SPACE else 0.dp) {
+                                    NavDisplay(
+                                        backStack = stack,
+                                        onBack = { stack.removeAt(stack.lastIndex) },
+                                        transitionSpec = { fade() },
+                                        popTransitionSpec = { fade() },
+                                        predictivePopTransitionSpec = { fade() },
+                                        entryProvider = { place ->
+                                            NavEntry(place) {
+                                                // Not in the bar, so it was opened from a page and can go back to it.
+                                                val back: (() -> Unit)? =
+                                                    if (place in bar) null else ({ stack.removeAt(stack.lastIndex) })
+                                                when (place) {
+                                                    Place.Home -> {
+                                                        HomePage(library, { online }, home, ::show)
+                                                    }
+
+                                                    Place.Library -> {
+                                                        ShelfPage(place.title, libraryView, library, { online }, shelves, back)
+                                                    }
+
+                                                    Place.Wishlist -> {
+                                                        ShelfPage(place.title, wishlistView, library, { online }, shelves, back)
+                                                    }
+
+                                                    Place.More -> {
+                                                        MorePage(
+                                                            mode,
+                                                            isAdmin,
+                                                            theme,
+                                                            onTheme,
+                                                            { stack.add(it) },
+                                                            back,
+                                                            { AccountSettings(graph, mode, onSignIn) },
+                                                        ) { CatalogueSettings(graph.prefs, graph.scope) }
+                                                    }
+
+                                                    Place.Data -> {
+                                                        DataPage(graph, back)
+                                                    }
+
+                                                    Place.Share -> {
+                                                        ShareLinksPage(graph, { online }, back)
+                                                    }
+
+                                                    Place.Assistant -> {
+                                                        AssistantPage(graph, { online }, back)
+                                                    }
+
+                                                    Place.Admin -> {
+                                                        AdminPage(graph, { online }, back)
+                                                    }
+
+                                                    Place.Discover -> {
+                                                        DiscoverPage(
+                                                            graph.catalogue,
+                                                            { online },
+                                                            ::keep,
+                                                            { stack.add(Place.More) },
+                                                            back,
+                                                        )
+                                                    }
+
+                                                    // Social: the one place left, so the `when` needs no branch for what cannot happen.
+                                                    else -> {
+                                                        SocialPage(graph, { online }, back)
+                                                    }
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                            if (phone) {
+                                TabBar(
+                                    bar.map { place ->
+                                        TabItem(place.title, place.icon(), place.icon(true), place == top, { select(place) }, place.badge())
+                                    },
+                                    glass,
+                                    Modifier
+                                        .align(Alignment.BottomCenter)
+                                        .navigationBarsPadding()
+                                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                                 )
                             }
                         }
-                        if (phone) {
-                            TabBar(
-                                bar.map { place ->
-                                    TabItem(place.title, place.icon(), place.icon(true), place == top, { select(place) }, place.badge())
-                                },
-                                glass,
-                                Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .navigationBarsPadding()
-                                    .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
-                            )
-                        }
                     }
                 }
+            } else {
+                TitlePage(
+                    title,
+                    library,
+                    graph.catalogue,
+                    TitleActions(
+                        edit = { editing = Editing(it.id, it.mediaType, it.status) },
+                        favorite = { graph.scope.launch { library.toggleFavorite(title) } },
+                        status = { status(title, it) },
+                        close = { viewing = null },
+                    ),
+                )
             }
-        } else {
-            TitlePage(
-                open,
-                library,
-                graph.catalogue,
-                TitleActions(
-                    edit = { editing = Editing(it.id, it.mediaType, it.status) },
-                    favorite = { graph.scope.launch { library.toggleFavorite(open) } },
-                    status = { status(open, it) },
-                    close = { viewing = null },
-                ),
-            )
         }
         Notices(
             graph.notice,

@@ -20,6 +20,7 @@ import app.lumiere.core.auth.FormKind
 import app.lumiere.core.auth.problems
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.launch
 
@@ -54,10 +55,11 @@ fun ResetSheet(
         }
     }
 
-    DataSheet("New password", "reset", onClose) {
+    val sheet = rememberClosingSheet()
+    DataSheet("New password", "reset", onClose, sheet) {
         if (changed) {
             item(key = "done") { Said("Your password is changed. Sign in with it.") }
-            item(key = "go") { PrimaryButton(onSignIn, Modifier.fillMaxWidth().testTag("submit")) { Text("Sign in") } }
+            item(key = "go") { PrimaryButton({ sheet.leave(onSignIn) }, Modifier.fillMaxWidth().testTag("submit")) { Text("Sign in") } }
         } else {
             item(key = "field") {
                 Panel { PaneSecret("New password", password, problem) }

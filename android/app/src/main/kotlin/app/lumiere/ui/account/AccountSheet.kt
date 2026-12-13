@@ -36,6 +36,7 @@ import app.lumiere.core.backup.titles
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.data.DataSheet
 import app.lumiere.ui.data.Working
 import kotlinx.coroutines.async
@@ -84,6 +85,8 @@ fun AccountSheet(
         said = null
     }
 
+    val sheet = rememberClosingSheet()
+
     fun submit() {
         val form = AccountForm(kind, email, password.text.toString(), name, server.orEmpty())
         problems = form.problems()
@@ -107,7 +110,7 @@ fun AccountSheet(
                 }
                 graph.account.sync()
                 onPhone = graph.phoneTitles()
-                if (onPhone == 0) onDone() else step = Step.OFFER
+                if (onPhone == 0) sheet.leave(onDone) else step = Step.OFFER
             } else {
                 val problem = answer as ApiResult.Problem
                 problems = if (problem is ApiResult.Failure) fieldsOf(problem) else emptyMap()
@@ -116,7 +119,7 @@ fun AccountSheet(
         }
     }
 
-    DataSheet(if (step == Step.FORM) kind.title else "Your titles", "account", if (step == Step.FORM) onClose else onDone) {
+    DataSheet(if (step == Step.FORM) kind.title else "Your titles", "account", if (step == Step.FORM) onClose else onDone, sheet) {
         when (step) {
             Step.FORM -> {
                 if (kind != FormKind.FORGOT) {
@@ -168,7 +171,7 @@ fun AccountSheet(
                             },
                             Modifier.fillMaxWidth(),
                         ) { Text("Move them") }
-                        TextButton(onClick = onDone) { Text("Not now") }
+                        TextButton(onClick = { sheet.leave(onDone) }) { Text("Not now") }
                     }
                 }
             }
@@ -183,7 +186,17 @@ fun AccountSheet(
                     }
                 }
                 item(key = "go") {
-                    PrimaryButton(onDone, Modifier.fillMaxWidth()) { Text(if (done == null) "Carry on while it moves" else "Done") }
+                    PrimaryButton({ sheet.leave(onDone) }, Modifier.fillMaxWidth()) {
+                        Text(
+                            if (done ==
+                                null
+                            ) {
+                                "Carry on while it moves"
+                            } else {
+                                "Done"
+                            },
+                        )
+                    }
                 }
             }
         }

@@ -1,5 +1,7 @@
 package app.lumiere.ui.share
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +28,9 @@ import app.lumiere.core.api.ApiResult
 import app.lumiere.core.share.PublicItem
 import app.lumiere.core.share.PublicList
 import app.lumiere.core.share.publicList
+import app.lumiere.ui.common.Arriving
 import app.lumiere.ui.common.Artwork
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.data.DataSheet
@@ -51,7 +55,7 @@ fun PublicListSheet(
     DataSheet(list?.label ?: "Shared list", "public-list", onClose) {
         when (val a = answer) {
             null -> {
-                item(key = "loading") { Text("Opening…", style = MaterialTheme.typography.bodyMedium) }
+                item(key = "loading") { Loading(Modifier.fillMaxWidth().padding(top = 96.dp)) }
             }
 
             is ApiResult.Problem -> {
@@ -82,8 +86,10 @@ private fun LazyListScope.listContent(list: PublicList) {
         item(key = "empty") { Text("Nothing is shared here yet.", style = MaterialTheme.typography.bodyMedium) }
     } else {
         item(key = "titles") {
-            Panel {
-                list.items.forEach { TitleRow(it) }
+            Arriving {
+                Panel {
+                    list.items.forEach { TitleRow(it) }
+                }
             }
         }
     }

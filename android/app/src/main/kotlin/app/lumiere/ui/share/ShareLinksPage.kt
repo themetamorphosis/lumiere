@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -38,7 +39,9 @@ import app.lumiere.core.share.ShareLink
 import app.lumiere.core.share.deleteShareLink
 import app.lumiere.core.share.shareAddress
 import app.lumiere.core.share.shareLinks
+import app.lumiere.ui.common.Arriving
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
@@ -89,6 +92,9 @@ fun ShareLinksPage(
         }
         said?.let { item(key = "said") { Text(it, style = MaterialTheme.typography.bodyMedium) } }
         val shown = links
+        if (isOnline && shown == null && said == null) {
+            item(key = "loading") { Loading(Modifier.fillMaxWidth().padding(top = 48.dp)) }
+        }
         if (shown != null && shown.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
@@ -101,29 +107,31 @@ fun ShareLinksPage(
         }
         if (!shown.isNullOrEmpty()) {
             item(key = "links") {
-                Panel {
-                    shown.forEachIndexed { i, link ->
-                        if (i > 0) HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        ListItem(
-                            supportingContent = {
-                                Text(
-                                    listOfNotNull(link.slug.takeIf { link.label != null }, link.filter.describe()).joinToString(" · "),
-                                )
-                            },
-                            trailingContent = {
-                                LinkActions(
-                                    link,
-                                    onCopy = {
-                                        copy(context, shareAddress(BuildConfig.WEB_HOST, link.slug))
-                                        graph.notice.value = Notice("Link copied")
-                                    },
-                                    onShare = { share(context, shareAddress(BuildConfig.WEB_HOST, link.slug)) },
-                                    onRevoke = { revoking = link.id },
-                                )
-                            },
-                            colors = row,
-                            modifier = Modifier.clickable { editing = ShareEdit.of(link) },
-                        ) { Text(link.label ?: link.slug) }
+                Arriving {
+                    Panel {
+                        shown.forEachIndexed { i, link ->
+                            if (i > 0) HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            ListItem(
+                                supportingContent = {
+                                    Text(
+                                        listOfNotNull(link.slug.takeIf { link.label != null }, link.filter.describe()).joinToString(" · "),
+                                    )
+                                },
+                                trailingContent = {
+                                    LinkActions(
+                                        link,
+                                        onCopy = {
+                                            copy(context, shareAddress(BuildConfig.WEB_HOST, link.slug))
+                                            graph.notice.value = Notice("Link copied")
+                                        },
+                                        onShare = { share(context, shareAddress(BuildConfig.WEB_HOST, link.slug)) },
+                                        onRevoke = { revoking = link.id },
+                                    )
+                                },
+                                colors = row,
+                                modifier = Modifier.clickable { editing = ShareEdit.of(link) },
+                            ) { Text(link.label ?: link.slug) }
+                        }
                     }
                 }
             }

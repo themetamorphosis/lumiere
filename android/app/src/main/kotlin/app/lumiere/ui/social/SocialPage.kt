@@ -34,6 +34,7 @@ import app.lumiere.core.social.Person
 import app.lumiere.core.social.PersonAction
 import app.lumiere.core.social.preview
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
@@ -94,6 +95,9 @@ fun SocialPage(
         if (!isOnline) item(key = "offline") { OfflineBanner(line = "Friends and chats need a connection.") }
         item(key = "tabs") { Segments(TABS, tab, { labels[it] }, { tab = it }) }
         item(key = "find") { PrimaryButton({ finding = true }, Modifier.fillMaxWidth()) { Text("Find people") } }
+        if (isOnline && (if (tab == 2) chats == null else overview == null)) {
+            item(key = "loading") { Loading(Modifier.fillMaxWidth().padding(top = 48.dp)) }
+        }
         when (tab) {
             0 -> friendsTab(friends, server, { chatting = it.id }) { removing = it.id }
             1 -> requestsTab(incoming, outgoing, server, ::act)

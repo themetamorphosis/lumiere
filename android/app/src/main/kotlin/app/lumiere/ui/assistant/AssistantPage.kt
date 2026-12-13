@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +54,7 @@ import app.lumiere.core.model.Status
 import app.lumiere.ui.account.PaneField
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.GlassButton
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
@@ -214,7 +214,7 @@ private fun TurnView(
                 )
             }
         }
-        if (writing && turn.text.isEmpty()) CircularProgressIndicator(Modifier.padding(start = 8.dp), strokeWidth = 2.dp)
+        if (writing && turn.text.isEmpty()) Loading(Modifier.padding(start = 8.dp), size = 32.dp)
     }
 }
 

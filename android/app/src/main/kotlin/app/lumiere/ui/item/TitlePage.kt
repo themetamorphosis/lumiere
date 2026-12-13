@@ -50,6 +50,7 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.GlassButton
+import app.lumiere.ui.common.Loaded
 import app.lumiere.ui.common.LocalScene
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
@@ -94,7 +95,7 @@ fun TitlePage(
         value = (catalogue.details(tmdbId, known.mediaType) as? Fetched.Ok)?.value?.value
     }
     Scene(item?.title, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        item?.let { Details(it, details, actions) }
+        Loaded(item) { Details(it, details, actions) }
     }
 }
 

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -56,6 +57,8 @@ import app.lumiere.core.media.genres
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loaded
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
@@ -204,33 +207,29 @@ private fun Row(
 ) {
     Column {
         if (heading != null) SectionTitle(heading)
-        when (listing) {
-            null -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    repeat(3) {
-                        Box(Modifier.width(120.dp).aspectRatio(2f / 3f).background(MaterialTheme.lumiere.glass, PosterShape))
+        Loaded(listing, waiting = { Loading(Modifier.fillMaxWidth().height(180.dp)) }) { answer ->
+            Column {
+                when (answer) {
+                    is Fetched.Failed -> {
+                        Note(answer.problem.message)
+                        TextButton(onClick = retry) { Text("Try again") }
                     }
-                }
-            }
 
-            is Fetched.Failed -> {
-                Note(listing.problem.message)
-                TextButton(onClick = retry) { Text("Try again") }
-            }
-
-            else -> {
-                val found = (listing as Fetched.Ok).value
-                if (found.stale != null) Note("Last updated ${agoText(found.fetchedAt, System.currentTimeMillis())}")
-                if (found.value.isEmpty()) Note("Nothing matches.")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(found.value) { title ->
-                        PosterCard(
-                            title.title,
-                            title.year,
-                            onClick = { onOpen(title) },
-                            modifier = Modifier.width(120.dp),
-                            poster = rememberPreview(title.posterUrl),
-                        )
+                    else -> {
+                        val found = (answer as Fetched.Ok).value
+                        if (found.stale != null) Note("Last updated ${agoText(found.fetchedAt, System.currentTimeMillis())}")
+                        if (found.value.isEmpty()) Note("Nothing matches.")
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            items(found.value) { title ->
+                                PosterCard(
+                                    title.title,
+                                    title.year,
+                                    onClick = { onOpen(title) },
+                                    modifier = Modifier.width(120.dp),
+                                    poster = rememberPreview(title.posterUrl),
+                                )
+                            }
+                        }
                     }
                 }
             }

@@ -10,12 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,8 +22,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
+import app.lumiere.ui.common.ClosingSheet
 import app.lumiere.ui.common.GlassButton
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.rememberClosingSheet
 
 /** A full-height sheet with a close button, its name and a scrolling [content]. */
 @Composable
@@ -34,11 +34,12 @@ internal fun DataSheet(
     title: String,
     tag: String,
     onClose: () -> Unit,
+    sheet: ClosingSheet = rememberClosingSheet(),
     content: LazyListScope.() -> Unit,
 ) {
     ModalBottomSheet(
         onDismissRequest = onClose,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = sheet.state,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
@@ -50,7 +51,7 @@ internal fun DataSheet(
             ) {
                 item(key = "head") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GlassButton(R.drawable.ic_close, "Close", onClose)
+                        GlassButton(R.drawable.ic_close, "Close", { sheet.leave(onClose) })
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium,
@@ -72,6 +73,6 @@ internal fun DataSheet(
 internal fun Working(label: String) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.bodyMedium)
-        LinearProgressIndicator(Modifier.fillMaxWidth())
+        Loading(Modifier.fillMaxWidth())
     }
 }

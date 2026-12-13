@@ -10,9 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +34,7 @@ import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.item.AboutTitle
 
@@ -52,9 +51,10 @@ fun CatalogueSheet(
         val id = title.tmdbId ?: return@produceState
         value = (catalogue.details(id, title.mediaType) as? Fetched.Ok)?.value?.value
     }
+    val sheet = rememberClosingSheet()
     ModalBottomSheet(
         onDismissRequest = onClose,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = sheet.state,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
@@ -67,7 +67,7 @@ fun CatalogueSheet(
                     .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                GlassButton(R.drawable.ic_close, "Close", onClose)
+                GlassButton(R.drawable.ic_close, "Close", { sheet.leave(onClose) })
                 Artwork(
                     title.title,
                     rememberPreview(title.backdropUrl ?: title.posterUrl),
@@ -88,7 +88,7 @@ fun CatalogueSheet(
                     )
                 }
                 Segments(Status.entries, status, { it.label }, { status = it })
-                PrimaryButton(onClick = { onAdd(status) }, modifier = Modifier.fillMaxWidth()) {
+                PrimaryButton(onClick = { sheet.leave { onAdd(status) } }, modifier = Modifier.fillMaxWidth()) {
                     Text(if (status == Status.WISHLIST) "Add to wishlist" else "Add to library")
                 }
                 title.overview?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

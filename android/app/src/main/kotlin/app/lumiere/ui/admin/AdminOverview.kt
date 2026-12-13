@@ -32,6 +32,7 @@ import app.lumiere.core.admin.adminStats
 import app.lumiere.core.admin.adminSystem
 import app.lumiere.core.admin.uptimeText
 import app.lumiere.core.api.ApiResult
+import app.lumiere.ui.common.Loaded
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.SectionTitle
@@ -58,7 +59,7 @@ internal fun OverviewSection(graph: AppGraph) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PrimaryButton({ asked++ }) { Text("Refresh") }
         said?.let { Text(it) }
-        stats?.let { Figures(it) }
+        if (said == null) Loaded(stats) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Figures(it) } }
     }
 }
 
@@ -141,7 +142,7 @@ internal fun SystemSection(graph: AppGraph) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         said?.let { Text(it) }
-        system?.let { Facts(it) }
+        if (said == null) Loaded(system) { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Facts(it) } }
     }
 }
 
