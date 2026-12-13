@@ -11,6 +11,10 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
+**Phase 11 (Smooth and calm) is planned** (2026-12-13): the app is laggy on a
+Galaxy S23 and its look is harsh next to Kachim. Nothing in it is built yet.
+`android/plan` is not merged into `main`.
+
 **Phase 0 is done** (2026-12-11). **Phases 1 to 5 are done** (2026-12-11),
 except their walks on a real phone, Phase 3's check against the real TMDB, and
 Phase 4's backup through Google Drive from one phone to another. **Phases 6, 7
@@ -559,7 +563,90 @@ Each phase is a vertical slice that ends with an APK you can install and use.
 **Tests first**: guards (you cannot act on yourself, the last admin cannot be demoted; the server's messages are shown); each action through a confirmation; a non-admin never sees the entry.
 **Done when**: gate 4.3 passes; every admin web page has an app equivalent.
 
-### Phase 11: Release
+### Phase 11: Smooth and calm (performance and a quieter look)
+
+Asked for on 2026-12-13, after the first use on a Galaxy S23: the app feels
+laggy next to the Kachim app, and the cool slate with coloured light pools and
+glass everywhere reads as harsh. This phase runs before Release. It adds no
+features.
+
+**Why it is slow** (from reading the code, still to be confirmed with numbers):
+
+1. **The phone runs a debug build.** Only `make android-build` exists here, and
+   it gives an *unsigned* release APK, which cannot be installed. So the APK on
+   the phone is `app-debug.apk`: no R8 and debuggable, and Compose is much
+   slower in that build. The Kachim APK on the phone is a signed release.
+2. **Glass is everywhere, and each pane is a full refraction pass.** Kachim
+   puts glass on the floating tab bar alone. Lumière has 13 glass surfaces:
+   every `Panel`, `GlassButton`, the search fields, the offline banner and the
+   title-page chips, each with blur, a lens, chromatic aberration, a shadow and
+   a hairline. Each one redraws whenever anything behind it moves.
+3. **Each page is recorded twice.** Every page sits in a `Scene` (`Art.kt`)
+   whose backdrop layer is drawn under radial colour pools. The shell then
+   records the whole page again for the tab bar. Scrolling redraws both layers
+   and every glass pane on them. On Home the Scene's hue changes with each
+   pager page, so the whole background redraws mid-swipe.
+4. **Posters are decoded again and again.** `Pictures.kt` has no memory cache.
+   Every poster that scrolls back into view is read from disk and decoded again,
+   at up to 1080 px wide, though a grid poster is shown at about 350 px.
+5. **Painted artwork is drawn from scratch each frame.** `PosterArt`'s `dusk`
+   builds its gradients inside `Canvas` on every draw, not once in
+   `drawWithCache`.
+6. **Lists have few stable keys.** Only 7 `items(...)` calls give a `key`, and
+   none gives a `contentType`, so lazy lists reuse rows less well than they could.
+
+**Why it looks harsh:** a blue-cast slate page (`#1A2025`) with two
+saturated radial pools behind every screen, translucent panes with bright
+hairline edges and colour fringing, and no solid surfaces for the eye to rest
+on. Kachim's calm comes from the opposite: a neutral page, **solid cards one
+step lighter with no outlines**, one charcoal hero card, glass only on what
+floats, and colour used once.
+
+**Work, in this order** (one slice per step, each test-first):
+
+1. **Measure first.** Add the release signing from the gitignored keystore, as
+   Kachim's `make android-release` does: `make android-release` writes a signed
+   `lumiere-<version>.apk` here. Add `make android-jank`: it installs a build,
+   runs a scripted pass (scroll the Library grid, swipe Home, switch tabs, open
+   and close a title) with `adb shell input`, and prints
+   `dumpsys gfxinfo app.lumiere` (janky frames %, p50/p90/p99 frame time).
+   Record the debug build, the release build and Kachim's release on the S23
+   as the baseline in this plan.
+2. **New palette, neutral and quiet** (`Colors.kt`). Kachim's structure in
+   Lumière's own colours: a neutral page with no blue cast (dark about
+   `#0F0F0E`, light about `#F0EFEB`), cards one step lighter (`surfaceContainerLowest`),
+   softer muted text, **no hairlines**, and a dark hero card for the one thing a
+   screen leads with. Posters stay the colour. Whether to add one quiet accent
+   (as Kachim has lime) is the user's call: show three swatches on the phone
+   first. Without an answer there is no accent. Update section 3.2 to match. Tests: every text and
+   background pair is 4.5:1 or better in both schemes.
+3. **Remove the Scene.** Pages draw on the plain `surface`; the radial pools,
+   `LocalScene` and the per-title hue go. A title's page keeps its artwork,
+   which fades into a solid page. Only the shell's backdrop remains, for the bar.
+4. **Glass budget: what floats.** Glass stays on the tab bar, the floating
+   back and action buttons over artwork, and Welcome's pane. `Panel`,
+   `OfflineBanner`, the search fields and the title-page chips become solid
+   cards. Chromatic aberration is off except on the bar. A test lists every
+   `liquidGlass` use, so a new one has to be added to that list on purpose.
+5. **Posters.** A memory cache of decoded posters (an `LruCache` sized at a
+   share of the app's memory), keyed by name and the size shown. Decode at
+   the size shown, not 1080 px. `PosterArt` builds its brushes once in
+   `drawWithCache`. Tests: a second request does not read the file again, and
+   a grid poster comes back at most twice its shown width.
+6. **Lists.** A stable `key` and a `contentType` on every lazy list and grid;
+   item models marked `@Immutable`. Turn on Compose compiler stability reports,
+   and fix every unstable parameter on a list row.
+7. **Baseline profile.** Ship a profile for start-up and the Library scroll
+   (`androidx.profileinstaller` and a profile generated through the pinned
+   toolchain), so the first minutes after install are smooth too.
+8. **Measure again** with step 1's script, and write the numbers here.
+
+**Done when**: gate 4.3 passes; on the S23, the release build has under 5%
+janky frames and a p90 frame time under 8 ms (120 Hz) in every scripted pass,
+no worse than Kachim's; side-by-side screenshots of Home, Library, a title and
+Settings (dark and light) are attached to the phase and approved by the user.
+
+### Phase 12: Release
 
 - Signing key generated once by you; its only copies are in GitHub secrets and your offline backup. Never regenerate it: installed apps cannot update across keys.
 - Versioning `MAJOR.MINOR.PATCH` (`android/VERSION` plus app commits since it changed, as in the ticket app's `scripts/android-version.sh`).
