@@ -21,6 +21,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -458,6 +459,16 @@ class ScreenshotTest {
 
     @Test
     fun libraryDark() = shelf("library-dark", ThemeMode.Dark)
+
+    @Test
+    fun libraryFiltersLight() = shelf("library-filters-light", ThemeMode.Light) { holdMovies() }
+
+    @Test
+    fun libraryFiltersDark() = shelf("library-filters-dark", ThemeMode.Dark) { holdMovies() }
+
+    private fun holdMovies() {
+        ui.onNode(hasText("Movies") and isSelectable()).performSemanticsAction(SemanticsActions.OnLongClick)
+    }
 
     @Test
     fun libraryListLight() = shelf("library-list-light", ThemeMode.Light) { press("Show as list") }

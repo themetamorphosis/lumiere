@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
 import app.lumiere.ui.theme.PosterShape
@@ -148,7 +149,10 @@ fun RoundButton(
     }
 }
 
-/** One choice of a few, side by side in a solid capsule; the chosen one is solid. */
+/**
+ * One choice of a few, side by side in a solid capsule; the chosen one is solid.
+ * [option] adds to a choice's touch target, and [note] writes under its name.
+ */
 @Composable
 fun <T> Segments(
     options: List<T>,
@@ -156,34 +160,40 @@ fun <T> Segments(
     label: (T) -> String,
     onChoose: (T) -> Unit,
     modifier: Modifier = Modifier,
+    height: Dp = 50.dp,
+    option: @Composable (T) -> Modifier = { Modifier },
+    note: @Composable (T) -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     Row(
         modifier
             .fillMaxWidth()
             .card()
-            .height(50.dp)
+            .height(height)
             .padding(4.dp)
             .selectableGroup(),
     ) {
-        options.forEach { option ->
-            val on = option == chosen
+        options.forEach { choice ->
+            val on = choice == chosen
             val fill by animateColorAsState(if (on) c.primary else Color.Transparent, label = "segment")
-            Box(
+            Column(
                 Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .then(option(choice))
                     .clip(CircleShape)
                     .background(fill)
-                    .selectable(on, role = Role.RadioButton) { onChoose(option) },
-                contentAlignment = Alignment.Center,
+                    .selectable(on, role = Role.RadioButton) { onChoose(choice) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    label(option),
+                    label(choice),
                     style = MaterialTheme.typography.labelLarge,
                     color = if (on) c.onPrimary else c.onSurfaceVariant,
                     maxLines = 1,
                 )
+                note(choice)
             }
         }
     }

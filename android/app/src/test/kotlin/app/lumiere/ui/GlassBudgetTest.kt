@@ -17,7 +17,9 @@ class GlassBudgetTest {
                 .filterValues { it > 0 }
         assertEquals(
             mapOf(
-                // The one drawBackdrop behind liquidGlass, and the round buttons floating over artwork.
+                // The one drawBackdrop behind liquidGlass, the round buttons floating over artwork,
+                // and the filters' menu floating over a shelf.
+                "FilterMenu.kt" to 1,
                 "Glass.kt" to 1,
                 "Pieces.kt" to 1,
                 "TabBar.kt" to 1,

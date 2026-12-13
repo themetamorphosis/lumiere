@@ -1,5 +1,6 @@
 package app.lumiere
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import app.lumiere.core.model.MediaType
@@ -82,6 +84,7 @@ class MainActivityTest {
         openLibraryOnThisPhone()
         ui.waitForText("TV")
         ui.onNodeWithText("TV").performClick()
+        ui.onNodeWithText("TV").performSemanticsAction(SemanticsActions.OnLongClick)
         ui.onNodeWithText("Watching").performClick()
         ui.waitForDescription("Show as list")
         ui.onNodeWithContentDescription("Search").performClick()

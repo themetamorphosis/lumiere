@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
@@ -40,7 +41,8 @@ val LocalBarSpace = staticCompositionLocalOf { 0.dp }
  * Refraction needs Android 13 (runtime shaders) and blur Android 12; on older
  * phones the library leaves those out and the tint and [edge] remain. Glass is
  * only for what floats over the page or artwork (see GlassBudgetTest); [fringe]
- * adds a little colour at the lens edge.
+ * adds a little colour at the lens edge. [layer] moves or stretches the glass
+ * while what it shows stays where it is.
  */
 fun Modifier.liquidGlass(
     backdrop: Backdrop,
@@ -51,6 +53,7 @@ fun Modifier.liquidGlass(
     blur: Dp,
     swell: () -> Float = NoSwell,
     fringe: Boolean = false,
+    layer: GraphicsLayerScope.() -> Unit = {},
 ): Modifier =
     drawBackdrop(
         backdrop = backdrop,
@@ -71,6 +74,7 @@ fun Modifier.liquidGlass(
             val grow = 1f + swell() * 0.06f
             scaleX = grow
             scaleY = grow
+            layer()
         },
         onDrawSurface = {
             drawRect(tint)

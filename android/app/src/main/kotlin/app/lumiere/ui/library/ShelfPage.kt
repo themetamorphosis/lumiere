@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,11 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +73,6 @@ import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
-import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
@@ -79,6 +81,8 @@ import app.lumiere.ui.common.card
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /** What can be done from a shelf. */
 class ShelfActions(
@@ -124,44 +128,59 @@ fun ShelfPage(
             RoundButton(R.drawable.ic_add, "Add", { actions.add(view.value) }, solid = true)
         }
     }
-    Box(Modifier.fillMaxSize()) {
-        val shelf = read
-        if (shelf == null) {
-            // Drawn only until the first read, so a restored scroll position finds its rows.
-            Loading(padding, header)
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (v.grid) 100.dp else 320.dp),
-                modifier = Modifier.fillMaxSize().testTag("shelf"),
-                state = scroll,
-                contentPadding = padding,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                wide("title") { header() }
-                if (!online()) wide("offline") { OfflineBanner() }
-                if (field) wide("search") { Search(view) }
-                wide("types") {
-                    Segments(MediaType.entries, v.mediaType, { it.label }, { view.value = view.value.copy(mediaType = it) })
-                }
-                wide("controls") { Controls(view, shelf) }
-                if (shelf.total == 0) {
-                    wide("empty") { EmptyShelf(v) { actions.add(v) } }
-                } else if (shelf.matching == 0) {
-                    wide("none") { NothingMatches { view.value = view.value.widened() } }
-                } else {
-                    items(shelf.items, key = { it.id }, contentType = { v.grid }) { item ->
-                        if (v.grid) Tile(item, actions) else Line(item, actions)
+    val menu = remember(view) { FilterMenu(view) }
+    val behind = rememberLayerBackdrop()
+    // The page is only recorded while a menu is there to bend it, so scrolling pays nothing for it.
+    val recorded = if (menu.held == null) Modifier else Modifier.layerBackdrop(behind).background(MaterialTheme.colorScheme.surface)
+    Box(Modifier.fillMaxSize().onGloballyPositioned { menu.page = it }) {
+        Box(Modifier.fillMaxSize().then(recorded)) {
+            val shelf = read
+            if (shelf == null) {
+                // Drawn only until the first read, so a restored scroll position finds its rows.
+                Loading(padding, header)
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(if (v.grid) 100.dp else 320.dp),
+                    modifier = Modifier.fillMaxSize().testTag("shelf"),
+                    state = scroll,
+                    contentPadding = padding,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    wide("title") { header() }
+                    if (!online()) wide("offline") { OfflineBanner() }
+                    if (field) wide("search") { Search(view) }
+                    wide("types") {
+                        Segments(
+                            MediaType.entries,
+                            v.mediaType,
+                            { it.label },
+                            { view.value = view.value.copy(mediaType = it) },
+                            height = 56.dp,
+                            option = { Modifier.holdFilters(menu, it) },
+                            note = { if (it == v.mediaType) FilterNote(v) },
+                        )
                     }
-                }
-                if (shelf.items.size < shelf.matching) {
-                    wide("more") {
-                        LaunchedEffect(shelf.items.size) { view.value = view.value.more() }
-                        Spacer(Modifier.height(1.dp))
+                    wide("controls") { Controls(view, shelf) }
+                    if (shelf.total == 0) {
+                        wide("empty") { EmptyShelf(v) { actions.add(v) } }
+                    } else if (shelf.matching == 0) {
+                        wide("none") { NothingMatches { view.value = view.value.widened() } }
+                    } else {
+                        items(shelf.items, key = { it.id }, contentType = { v.grid }) { item ->
+                            if (v.grid) Tile(item, actions) else Line(item, actions)
+                        }
+                    }
+                    if (shelf.items.size < shelf.matching) {
+                        wide("more") {
+                            LaunchedEffect(shelf.items.size) { view.value = view.value.more() }
+                            Spacer(Modifier.height(1.dp))
+                        }
                     }
                 }
             }
         }
+        FilterMenuLayer(menu, behind)
     }
 }
 
@@ -223,15 +242,6 @@ private fun Controls(
     val v = view.value
     var sorting by remember { mutableStateOf(false) }
     Column {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // The wishlist is one status; the library switches between two.
-            if (v.status != Status.WISHLIST) {
-                listOf(Status.WATCHED, Status.WATCHING).forEach { status ->
-                    PillChip(status.label, v.status == status) { view.value = view.value.copy(status = status) }
-                }
-            }
-            PillChip("Favourites", v.favoritesOnly) { view.value = view.value.copy(favoritesOnly = !v.favoritesOnly) }
-        }
         // Nothing to count, sort or lay out on an empty shelf.
         if (shelf.total > 0) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -264,6 +274,22 @@ private fun Controls(
                     )
                 }
             }
+        }
+    }
+}
+
+/** What the chosen tab is narrowed to, so the choice shows with its menu put away. */
+@Composable
+private fun FilterNote(view: ShelfView) {
+    val ink = MaterialTheme.colorScheme.onPrimary
+    val library = view.status != Status.WISHLIST
+    if (!library && !view.favoritesOnly) return
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(if (library) view.status.label else "Favourites", style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
+        if (view.favoritesOnly) {
+            // Named for screen readers; on the wishlist the word beside it already is.
+            val heart = if (library) Modifier.clearAndSetSemantics { text = AnnotatedString("Favourites") } else Modifier
+            Icon(painterResource(R.drawable.ic_favorite_fill), null, heart.size(11.dp), tint = ink)
         }
     }
 }

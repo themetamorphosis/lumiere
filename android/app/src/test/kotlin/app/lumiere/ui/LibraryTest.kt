@@ -1,19 +1,33 @@
 package app.lumiere.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import app.lumiere.AppGraph
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
@@ -55,6 +69,51 @@ class LibraryTest {
 
     private fun tap(text: String) = ui.onNodeWithText(text).performClick()
 
+    private fun tab(name: String) = ui.onNode(hasText(name) and isSelectable() and !hasAnyAncestor(hasTestTag("filters")))
+
+    private fun row(name: String) = ui.onNode(hasText(name) and hasAnyAncestor(hasTestTag("filters")))
+
+    private fun menuIsOpen() = ui.onNodeWithTag("filters").assertExists()
+
+    private fun menuIsClosed() = ui.waitUntil(10_000) { ui.onAllNodes(hasTestTag("filters")).fetchSemanticsNodes().isEmpty() }
+
+    /** A finger put down on [kind]'s tab and left there until the menu is out. */
+    private fun hold(kind: String) {
+        tab(kind).performTouchInput { down(center) }
+        ui.mainClock.advanceTimeBy(1_000)
+        ui.waitForIdle()
+        menuIsOpen()
+        // Let the menu finish growing, so its rows are where they will stay.
+        ui.mainClock.advanceTimeBy(2_000)
+    }
+
+    /** Slides the held finger over [name]'s row, without lifting it. */
+    private fun slideTo(
+        kind: String,
+        name: String,
+    ) {
+        val from = tab(kind).fetchSemanticsNode().boundsInRoot
+        val to = row(name).fetchSemanticsNode().boundsInRoot
+        tab(kind).performTouchInput { moveTo(to.center - from.topLeft) }
+        ui.waitForIdle()
+    }
+
+    private fun lift(kind: String) {
+        tab(kind).performTouchInput { up() }
+        ui.waitForIdle()
+    }
+
+    /** One touch: hold [kind], slide to [name], let go. */
+    private fun pick(
+        name: String,
+        kind: String = "Movies",
+    ) {
+        hold(kind)
+        slideTo(kind, name)
+        lift(kind)
+        menuIsClosed()
+    }
+
     private fun press(description: String) = ui.onNodeWithContentDescription(description).performClick()
 
     private fun search(words: String) {
@@ -87,10 +146,10 @@ class LibraryTest {
         shows("Heat, 1995")
         hides("Ran", "Ronin", "Dark")
         ui.onNodeWithText("1 title").assertIsDisplayed()
-        tap("Watching")
+        pick("Watching")
         shows("Ran")
         hides("Heat, 1995")
-        tap("Watched")
+        pick("Watched")
         tap("TV")
         shows("Dark")
         tap("Anime")
@@ -113,10 +172,10 @@ class LibraryTest {
         ui.waitForText("Nothing matches")
         tap("Show everything")
         shows("Heat, 1995", "Ronin, 1998, favourite")
-        tap("Favourites")
-        ui.onNodeWithText("Favourites").assertIsSelected()
+        pick("Favourites")
+        ui.onNode(hasText("Favourites") and isSelected()).assertExists()
         hides("Heat, 1995")
-        tap("Favourites")
+        pick("Favourites")
         shows("Heat, 1995")
         search("ron")
         hides("Heat, 1995")
@@ -213,11 +272,11 @@ class LibraryTest {
         show(testGraph(AppMode.Local))
         ui.waitForText("No watched movies yet")
         ui.onNodeWithText("Add a title").assertIsDisplayed()
-        tap("Watching")
+        pick("Watching")
         ui.waitForText("No movies in progress")
         tap("TV")
         ui.waitForText("No TV shows in progress")
-        tap("Watched")
+        pick("Watched", "TV")
         tap("Anime")
         ui.waitForText("No watched anime yet")
         ui.onNode(navTab("Wishlist")).performClick()
@@ -256,5 +315,157 @@ class LibraryTest {
         ui.waitUntil(20_000) {
             runCatching { ui.onNode(hasTestTag("shelf")).performScrollToNode(hasContentDescription("Film 0")) }.isSuccess
         }
+    }
+
+    private fun library(): AppGraph {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(
+            movie("Heat", 1995),
+            movie("Dark", type = MediaType.TV),
+            movie("Lost", status = Status.WATCHING, type = MediaType.TV),
+            movie("Ronin", status = Status.WISHLIST),
+        )
+        show(graph)
+        shows("Heat, 1995")
+        return graph
+    }
+
+    @Test
+    fun theFiltersAreNotOnThePageUntilATabIsHeld() {
+        library()
+        ui.onNodeWithTag("filters").assertDoesNotExist()
+        ui.onNodeWithText("Watching").assertDoesNotExist()
+        ui.onNodeWithText("Favourites").assertDoesNotExist()
+        // The chosen tab says which shelf is on show.
+        tab("Movies").assert(hasText("Watched"))
+        tap("TV")
+        shows("Dark")
+        ui.onNodeWithTag("filters").assertDoesNotExist()
+        tab("TV").assert(hasText("Watched"))
+    }
+
+    @Test
+    fun holdingAnotherTabPicksForThatKindInOneTouch() {
+        library()
+        pick("Watching", "TV")
+        shows("Lost")
+        hides("Heat, 1995", "Dark")
+        tab("TV").assertIsSelected().assert(hasText("Watching"))
+    }
+
+    @Test
+    fun theFingerCanSlideAcrossTheRowsBeforeSettling() {
+        library()
+        hold("TV")
+        slideTo("TV", "Favourites")
+        slideTo("TV", "Watched")
+        slideTo("TV", "Watching")
+        lift("TV")
+        menuIsClosed()
+        shows("Lost")
+        ui.onNode(hasText("Favourites") and isSelected()).assertDoesNotExist()
+    }
+
+    @Test
+    fun theMenuShowsWhatIsOnAlready() {
+        library()
+        hold("Movies")
+        row("Watched").assertIsSelected()
+        row("Watching").assertIsNotSelected()
+        row("Favourites").assertIsOff()
+        lift("Movies")
+    }
+
+    @Test
+    fun liftingWithoutSlidingLeavesTheMenuToBeTapped() {
+        library()
+        hold("TV")
+        lift("TV")
+        menuIsOpen()
+        // Lifting did not count as a tap on the tab.
+        tab("Movies").assertIsSelected()
+        row("Watching").performClick()
+        menuIsClosed()
+        shows("Lost")
+    }
+
+    @Test
+    fun aTapOutsideOrBackClosesTheOpenMenu() {
+        library()
+        hold("TV")
+        lift("TV")
+        ui.onNodeWithContentDescription("Close filters").performClick()
+        menuIsClosed()
+        hold("TV")
+        lift("TV")
+        ui.activity.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        menuIsClosed()
+        tab("Movies").assertIsSelected()
+        shows("Heat, 1995")
+    }
+
+    @Test
+    fun lettingGoAwayFromEveryRowChangesNothing() {
+        library()
+        hold("TV")
+        slideTo("TV", "Watching")
+        tab("TV").performTouchInput { moveTo(Offset(center.x, -300f)) }
+        lift("TV")
+        menuIsClosed()
+        tab("Movies").assertIsSelected().assert(hasText("Watched"))
+        shows("Heat, 1995")
+    }
+
+    @Test
+    fun aTouchTakenAwayClosesTheMenu() {
+        library()
+        hold("TV")
+        tab("TV").performTouchInput { cancel() }
+        menuIsClosed()
+        tab("Movies").assertIsSelected()
+    }
+
+    @Test
+    fun aFingerThatMovesOffStraightAwayOpensNothing() {
+        library()
+        tab("TV").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -400f))
+        }
+        ui.mainClock.advanceTimeBy(1_000)
+        ui.onNodeWithTag("filters").assertDoesNotExist()
+        tab("TV").performTouchInput { up() }
+    }
+
+    @Test
+    fun aScreenReaderOpensTheMenuWithALongPressAndChoosesFromIt() {
+        library()
+        tab("TV")
+            .assert(SemanticsMatcher("long press is named") { it.config.getOrNull(SemanticsActions.OnLongClick)?.label == "Show filters" })
+            .performSemanticsAction(SemanticsActions.OnLongClick)
+        ui.waitForIdle()
+        ui.onNodeWithTag("filters").assert(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "TV filters"))
+        row("Watching").performSemanticsAction(SemanticsActions.OnClick)
+        menuIsClosed()
+        shows("Lost")
+    }
+
+    @Test
+    fun onTheWishlistTheMenuHoldsOnlyFavourites() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(
+            movie("Ronin", 1998, status = Status.WISHLIST),
+            movie("Heat", 1995, status = Status.WISHLIST).copy(favorite = true),
+        )
+        show(graph, "Wishlist")
+        shows("Ronin, 1998")
+        hold("Movies")
+        row("Favourites").assertExists()
+        ui.onNodeWithText("Watched").assertDoesNotExist()
+        slideTo("Movies", "Favourites")
+        lift("Movies")
+        menuIsClosed()
+        hides("Ronin, 1998")
+        tab("Movies").assert(hasText("Favourites"))
     }
 }
