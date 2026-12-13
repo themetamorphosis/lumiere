@@ -110,8 +110,8 @@ fun ShelfPage(
     val field = searching || v.search.isNotEmpty()
     val padding =
         PaddingValues(
-            start = 24.dp,
-            end = 24.dp,
+            start = 16.dp,
+            end = 16.dp,
             top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
             bottom = LocalBarSpace.current + 24.dp,
         )
@@ -131,11 +131,11 @@ fun ShelfPage(
             Loading(padding, header)
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(if (v.grid) 150.dp else 320.dp),
+                columns = GridCells.Adaptive(if (v.grid) 100.dp else 320.dp),
                 modifier = Modifier.fillMaxSize().testTag("shelf"),
                 state = scroll,
                 contentPadding = padding,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 wide("title") { header() }
@@ -180,7 +180,7 @@ private fun Loading(
     Column(Modifier.fillMaxSize().padding(padding), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         header()
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            repeat(2) {
+            repeat(3) {
                 Box(Modifier.weight(1f).aspectRatio(2f / 3f).background(MaterialTheme.lumiere.glass, PosterShape))
             }
         }
@@ -310,7 +310,7 @@ private fun Tile(
             item.year,
             onClick = { actions.open(item) },
             favorite = item.favorite,
-            poster = rememberPicture(item.poster, 180.dp),
+            poster = rememberPicture(item.poster, 120.dp),
         )
         if (item.status == Status.WISHLIST) {
             OutlinedButton(

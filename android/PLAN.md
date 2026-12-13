@@ -11,13 +11,24 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phase 11 (Smooth and calm) is built, not yet measured after the change**
-(2026-12-14). Done: signed release and `make android-jank`, neutral palette,
-solid pages and cards, glass only on what floats, poster memory cache, list
-content types, stable core models, startup profile. Tests, lint and coverage
-pass. Open: release-build numbers on the S23 with a real library, Kachim's
-numbers (it was signed out), the user's approval of the look, and whether to
-add an accent colour. `android/plan` is not merged into `main`.
+**Phase 11 (Smooth and calm) is built; one target is missed** (2026-12-14).
+Done: signed release and `make android-jank`, neutral palette, solid pages and
+cards, glass only on what floats, poster memory cache, list content types,
+stable core models, startup profile, and a shelf grid three posters across.
+
+On the S23, late frames / p90 (two runs of the release build with 100 titles;
+the baseline is the debug build with the old look and another library):
+
+| Pass | Baseline | Now |
+|---|---|---|
+| Swipe Home | 2.4% / 18 ms | 3.7-4.6% / 5-9 ms |
+| Scroll Library | 2.0% / 10 ms | 2.2-2.3% / 6-7 ms |
+| Switch tabs | 5.8% / 11 ms | 2.6-3.8% / 5-6 ms |
+| Open and close a title | 47.5% / 93 ms | 45-52% / 36-46 ms |
+
+Open: opening a title still misses the target (about 20 frames a run), Kachim
+is not measured, and the user has not yet approved the look or chosen on an
+accent colour. `android/plan` is not merged into `main`.
 
 Baseline on the S23 (debug build, old look; late frames / p90):
 swipe Home 2.4% / 18 ms, scroll Library 2.0% / 10 ms, open and close a title

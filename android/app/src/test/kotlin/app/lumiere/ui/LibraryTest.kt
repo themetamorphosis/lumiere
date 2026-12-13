@@ -139,6 +139,24 @@ class LibraryTest {
     }
 
     @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun thePosterGridFitsThreeAcrossOnANarrowPhone() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Heat", 1995), movie("Ran", 1985), movie("Ronin", 1998))
+        show(graph)
+        shows("Heat, 1995", "Ran, 1985", "Ronin, 1998")
+        val tops =
+            listOf("Heat, 1995", "Ran, 1985", "Ronin, 1998")
+                .map {
+                    ui
+                        .onNodeWithContentDescription(it)
+                        .fetchSemanticsNode()
+                        .boundsInRoot.top
+                }
+        assertEquals(1, tops.distinct().size)
+    }
+
+    @Test
     fun theShelfCanBeAListSortedAnotherWay() {
         val graph = testGraph(AppMode.Local)
         graph.seed(movie("Alpha", 1990), movie("Beta", 2020))
