@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
@@ -113,8 +114,7 @@ export default function ProfilePage() {
   if (!session) {
     return (
       <main id="main-content" tabIndex={-1} className="min-h-screen bg-tui-bg flex items-center justify-center font-mono">
-        <span role="status" className="sr-only">Loading profile</span>
-        <Loader2 className="h-8 w-8 text-tui-text-muted animate-spin" />
+        <Loading label="Loading profile" />
       </main>
     );
   }

@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Loader2, X } from "lucide-react";
@@ -107,9 +108,7 @@ export default function FriendsPanel({
         <SectionTitle>Friends · {overview.friends.length}</SectionTitle>
 
         {loading && overview.friends.length === 0 ? (
-          <p className="font-mono text-[11px] uppercase tracking-wider text-tui-text-muted">
-            Loading...
-          </p>
+          <Loading className="py-8" />
         ) : overview.friends.length === 0 ? (
           <p className="font-mono text-[11px] uppercase leading-relaxed tracking-wider text-tui-text-muted">
             No friends yet. Search a handle above to send the first request.

@@ -48,7 +48,7 @@ export default function AdminSystemPage() {
     <>
       <PageHeader title="System" subtitle="API, Postgres and Redis" actions={<RefreshButton loading={loading} onClick={refresh} />} />
       {error && <ErrorNotice message={error} />}
-      {!data && !error && <LoadingRows rows={6} />}
+      {!data && !error && <LoadingRows />}
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

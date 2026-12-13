@@ -1,8 +1,9 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Check, Copy, ExternalLink, Link2, Loader2 } from "lucide-react";
+import { Check, Copy, ExternalLink, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import ShareLinkForm from "@/components/profile/ShareLinkForm";
 import {
@@ -114,12 +115,9 @@ export default function ShareLinksPanel() {
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 text-tui-text-muted">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          <span className="uppercase">Loading links...</span>
-        </div>
+        <Loading label="Loading links" />
       ) : (
-        <>
+        <div className="fade-in">
           {links.length === 0 && !creating && (
             <p className="mb-6 uppercase text-tui-text-muted">
               No public links yet. Your library is private.
@@ -220,7 +218,7 @@ export default function ShareLinksPanel() {
               </button>
             )}
           </div>
-        </>
+        </div>
       )}
     </div>
   );

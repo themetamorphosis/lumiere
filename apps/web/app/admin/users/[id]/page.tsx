@@ -23,7 +23,7 @@ export default function AdminUserPage({ params }: { params: Promise<{ id: string
         <ArrowLeft className="h-3.5 w-3.5" aria-hidden /> All users
       </Link>
       {error && <ErrorNotice message={error} />}
-      {!data && !error && <LoadingRows rows={8} />}
+      {!data && !error && <LoadingRows />}
       {data && (
         <div className="space-y-6">
           <Panel>

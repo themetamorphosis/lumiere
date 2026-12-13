@@ -1,7 +1,8 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import { useEffect, useMemo, useState } from "react";
-import { Loader2, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { getItems } from "@/app/actions/items";
 import type { LibraryLoad, MessageAttachment } from "@/lib/types";
 
@@ -76,12 +77,7 @@ export default function AttachTitlePicker({
           </p>
         )}
         {!library ? (
-          <div className="flex items-center gap-2 p-4 text-tui-text-muted">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            <span className="font-mono text-[11px] uppercase">
-              Loading library
-            </span>
-          </div>
+          <Loading label="Loading library" className="p-4" />
         ) : visible.length === 0 ? library.state === "complete" && (
           <p className="p-4 font-mono text-[11px] uppercase tracking-wider text-tui-text-muted">
             {!items?.length ? "Your library is empty" : "Nothing matches"}
