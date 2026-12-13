@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
@@ -182,15 +183,7 @@ export default function MediaCarouselRow({
           className={`flex overflow-x-auto gap-[var(--gap)] px-3 lg:px-5 scroll-px-3 lg:scroll-px-5 pb-6 pt-2 snap-x snap-mandatory scrollbar-hide ${TRACK_METRICS}`}
         >
           {loading
-            ? Array.from({ length: 10 }).map((_, i) => (
-                <div
-                  key={i}
-                  className={`${CARD_WIDTH} shrink-0 snap-start bg-tui-panel border border-tui-border animate-pulse`}
-                >
-                  <div className="aspect-[2/3] w-full" />
-                  <div className="h-[88px]" />
-                </div>
-              ))
+            ? <Loading label={`Loading ${row.title.toLowerCase()}`} className="h-[320px]" />
             : items.map((item) => (
                 <div
                   key={item.tmdbId}

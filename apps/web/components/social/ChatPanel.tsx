@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Film, Loader2, Send, X } from "lucide-react";
 import AttachTitlePicker from "@/components/social/AttachTitlePicker";
@@ -104,10 +105,7 @@ export default function ChatPanel({
       {/* Messages */}
       <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4">
         {loading && messages.length === 0 ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-tui-text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span className="font-mono text-[11px] uppercase">Loading</span>
-          </div>
+          <Loading />
         ) : (
           <>
             {hasMore && (

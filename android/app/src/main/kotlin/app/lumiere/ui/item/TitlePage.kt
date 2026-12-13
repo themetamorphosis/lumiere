@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
+import app.lumiere.ui.common.Loaded
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
@@ -90,8 +92,9 @@ fun TitlePage(
         val tmdbId = known.draft.tmdbId ?: return@produceState
         value = (catalogue.details(tmdbId, known.mediaType) as? Fetched.Ok)?.value?.value
     }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        item?.let { Details(it, details, actions) }
+    // It takes every touch, so none reaches the page it covers.
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
+        Loaded(item) { Details(it, details, actions) }
     }
 }
 

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ListItem
@@ -46,6 +47,7 @@ import app.lumiere.core.admin.deleteConfirmed
 import app.lumiere.core.api.ApiResult
 import app.lumiere.ui.account.PaneField
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.SectionTitle
@@ -92,6 +94,7 @@ internal fun UsersSection(graph: AppGraph) {
         Choice(UserSort.entries, query.sort, { it.label }) { sort = it.wire }
         val state = list.state.value
         state.said?.let { Text(it) }
+        if (!state.loaded) Loading(Modifier.fillMaxWidth().padding(top = 48.dp))
         if (state.loaded && state.said == null && state.items.isEmpty()) {
             EmptyState(R.drawable.ic_group, "No one matches", "Try another search or filter.", Modifier.padding(top = 24.dp))
         }

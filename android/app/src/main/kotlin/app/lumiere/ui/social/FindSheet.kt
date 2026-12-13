@@ -30,6 +30,7 @@ import app.lumiere.core.social.actions
 import app.lumiere.core.social.searchTerm
 import app.lumiere.ui.account.PaneField
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.delay
@@ -76,6 +77,9 @@ fun FindSheet(
         }
         when (val found = answer) {
             null -> {
+                if (searchTerm(typed) != null) {
+                    item(key = "loading") { Loading(Modifier.fillMaxWidth().padding(top = 48.dp)) }
+                }
                 item(key = "hint") {
                     Text(
                         "Friends are found by handle. Type at least two letters.",

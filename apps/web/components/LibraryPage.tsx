@@ -1,12 +1,12 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import { useState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import type { Item, MediaType, Status } from "@/lib/types";
 import TMDBImage from "@/components/ui/TMDBImage";
-import { SkeletonGrid } from "@/components/ui/Skeleton";
 import MediaCard from "@/components/MediaCard";
 import { toast } from "sonner";
 import LibraryLoadNotice from "@/components/LibraryLoadNotice";
@@ -603,7 +603,7 @@ export default function LibraryPage({
 
         <AnimatePresence mode="wait">
           {!mounted || (!ready && items.length === 0) ? (
-            <SkeletonGrid count={24} cols="lg:grid-cols-5 xl:grid-cols-6" />
+            <Loading key="loading" label="Loading library" />
           ) : renderItems.length > 0 ? (
             mounted && viewMode === "table" ? (
               <motion.div
@@ -808,30 +808,36 @@ export default function LibraryPage({
       </div>
 
       {/* Modals */}
-      {editOpen && editing && (
-        <EditorModal
-          item={editing}
-          onClose={closeEditor}
-          onChange={setEditing}
-          onSave={async (payload) => {
-            const saved = await handleUpsert(payload, editingExistingItem ? editing.id : undefined);
-            if (saved) closeEditor();
-          }}
-          onDelete={editingExistingItem ? () => {
-            handleDelete(editing.id);
-            closeEditor();
-          } : undefined}
-        />
-      )}
+      <AnimatePresence>
+        {editOpen && editing && (
+          <EditorModal
+          key="EditorModal"
+            item={editing}
+            onClose={closeEditor}
+            onChange={setEditing}
+            onSave={async (payload) => {
+              const saved = await handleUpsert(payload, editingExistingItem ? editing.id : undefined);
+              if (saved) closeEditor();
+            }}
+            onDelete={editingExistingItem ? () => {
+              handleDelete(editing.id);
+              closeEditor();
+            } : undefined}
+          />
+        )}
+      </AnimatePresence>
 
-      {importOpen && (
-        <ImportModal
-          defaultMediaType={mediaType}
-          onClose={() => setImportOpen(false)}
-          defaultStatus={mode === "wishlist" ? "wishlist" : "watched"}
-          onImport={handleImport}
-        />
-      )}
+      <AnimatePresence>
+        {importOpen && (
+          <ImportModal
+          key="ImportModal"
+            defaultMediaType={mediaType}
+            onClose={() => setImportOpen(false)}
+            defaultStatus={mode === "wishlist" ? "wishlist" : "watched"}
+            onImport={handleImport}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }

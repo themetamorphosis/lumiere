@@ -23,6 +23,7 @@ import app.lumiere.core.backup.titles
 import app.lumiere.data.LibraryFiles
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.rememberClosingSheet
 
 // Enough to see what is wrong with a file without scrolling past hundreds.
 private const val LISTED = 5
@@ -50,7 +51,8 @@ fun RestoreSheet(
     var asking by rememberSaveable { mutableStateOf(false) }
     val backup = (read?.opened as? Opened.Ok)?.backup
 
-    DataSheet("Restore a backup", "restore-sheet", onClose) {
+    val sheet = rememberClosingSheet()
+    DataSheet("Restore a backup", "restore-sheet", onClose, sheet) {
         val found = read
         if (found == null) {
             item(key = "reading") { Working("Reading the file…") }
@@ -68,7 +70,7 @@ fun RestoreSheet(
             item(key = "would") { Text(restoreText(checkNotNull(found.plan), mode), style = MaterialTheme.typography.bodyMedium) }
             item(key = "restore") {
                 PrimaryButton(
-                    onClick = { if (mode == RestoreMode.REPLACE) asking = true else onRestore(ok, mode) },
+                    onClick = { if (mode == RestoreMode.REPLACE) asking = true else sheet.leave { onRestore(ok, mode) } },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = ok.items.isNotEmpty(),
                 ) { Text("Restore") }
@@ -93,7 +95,7 @@ fun RestoreSheet(
             confirmButton = {
                 TextButton(onClick = {
                     asking = false
-                    onRestore(backup, RestoreMode.REPLACE)
+                    sheet.leave { onRestore(backup, RestoreMode.REPLACE) }
                 }) { Text("Replace") }
             },
             dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },

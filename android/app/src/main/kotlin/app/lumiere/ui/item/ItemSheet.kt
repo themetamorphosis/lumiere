@@ -22,12 +22,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.NonRestartableComposable
@@ -69,6 +67,7 @@ import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.common.rememberPicture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -110,16 +109,18 @@ fun ItemSheet(
         }
     }
 
+    val sheet = rememberClosingSheet()
+
     fun save(write: suspend () -> SaveResult) {
         busy = true
         screen.launch {
             val result = writes.async { write() }.await()
             busy = false
             when (result) {
-                is SaveResult.Saved -> onSaved(result.item)
+                is SaveResult.Saved -> sheet.leave { onSaved(result.item) }
                 is SaveResult.Invalid -> problems = result.problems
                 is SaveResult.Duplicate -> refusal = "You already have this title, marked ${result.existing.status.label}."
-                SaveResult.Missing -> onClose()
+                SaveResult.Missing -> sheet.leave(onClose)
                 is SaveResult.Refused -> refusal = result.message
             }
         }
@@ -129,8 +130,7 @@ fun ItemSheet(
     val art = remember(editing, form != null) { form?.title.orEmpty() }
     ModalBottomSheet(
         onDismissRequest = onClose,
-        // All the way up or gone: no half-open stop.
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = sheet.state,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
@@ -144,7 +144,7 @@ fun ItemSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(R.drawable.ic_close, "Close", onClose)
+                    RoundButton(R.drawable.ic_close, "Close", { sheet.leave(onClose) })
                     Text(
                         if (id == null) "New title" else "Edit title",
                         style = MaterialTheme.typography.titleMedium,
@@ -199,7 +199,11 @@ fun ItemSheet(
                             Text("Save title")
                         }
                     } else {
-                        SaveOrDelete(enabled = !busy, onDelete = { onDelete(id) }, onSave = { save { library.revise(id, current) } })
+                        SaveOrDelete(
+                            enabled = !busy,
+                            onDelete = { sheet.leave { onDelete(id) } },
+                            onSave = { save { library.revise(id, current) } },
+                        )
                     }
                 }
             }

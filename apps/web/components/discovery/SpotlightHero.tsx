@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import React from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, Star, Heart, Plus, Check, Bookmark } from "lucide-react";
@@ -25,9 +26,7 @@ function getWatchlistItem(watchlist: Item[], res: TMDBSearchResult | null) {
 export default function SpotlightHero({ items, currentIdx, loading, watchlist, onAdd, onRemove, onToggleFav, onSelect }: SpotlightHeroProps) {
     if (loading) {
         return (
-            <div className="h-[340px] w-full flex items-center justify-center font-mono text-xs text-tui-text-muted uppercase">
-                [ LOADING SPOTLIGHT... ]
-            </div>
+            <Loading label="Loading spotlight" className="h-[340px]" />
         );
     }
 

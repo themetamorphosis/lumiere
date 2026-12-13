@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -416,10 +417,7 @@ export default function DiscoveryPage() {
               ref={sentinelRef}
               className="flex justify-center pt-8 pb-16 w-full"
             >
-              <div className="flex items-center gap-3 font-mono text-xs text-tui-amber uppercase tracking-widest">
-                <div className="w-4 h-4 border-2 border-tui-amber border-t-transparent rounded-full animate-spin" />
-                [ LOADING_CATEGORIES... ]
-              </div>
+              <Loading label="Loading categories" className="py-0" />
             </div>
           ) : null}
         </div>

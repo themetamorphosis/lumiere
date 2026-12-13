@@ -2,7 +2,10 @@ package app.lumiere.ui.common
 
 import android.graphics.BitmapFactory
 import android.util.LruCache
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -110,9 +113,12 @@ fun Artwork(
     modifier: Modifier = Modifier,
     named: Boolean = false,
 ) {
-    if (picture != null) {
-        Image(picture, null, modifier.testTag("picture"), contentScale = ContentScale.Crop)
-    } else {
-        PosterArt(title, modifier, named)
+    // The picture fades in over the painted artwork once it has been read.
+    Crossfade(picture, modifier, tween(FADE_MS), label = "artwork") {
+        if (it != null) {
+            Image(it, null, Modifier.fillMaxSize().testTag("picture"), contentScale = ContentScale.Crop)
+        } else {
+            PosterArt(title, Modifier.fillMaxSize(), named)
+        }
     }
 }

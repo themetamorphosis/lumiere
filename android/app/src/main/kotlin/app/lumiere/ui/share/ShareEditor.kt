@@ -38,6 +38,7 @@ import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.SectionTitle
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.launch
 
@@ -107,6 +108,8 @@ internal fun ShareEditor(
     var busy by remember { mutableStateOf(false) }
     val screen = rememberCoroutineScope()
 
+    val sheet = rememberClosingSheet()
+
     fun save() {
         problems = shareProblems(edit.slug, edit.label)
         said = null
@@ -121,7 +124,7 @@ internal fun ShareEditor(
             val answer = if (edit.id == null) graph.api.createShareLink(draft) else graph.api.updateShareLink(edit.id, draft)
             busy = false
             when {
-                answer is ApiResult.Ok -> onSaved()
+                answer is ApiResult.Ok -> sheet.leave(onSaved)
                 answer is ApiResult.Failure && answer.status == 409 -> problems = mapOf(ShareField.SLUG to answer.message)
                 answer is ApiResult.Failure && answer.fields.isNotEmpty() -> problems = shareFieldsOf(answer.fields)
                 else -> said = (answer as ApiResult.Problem).message
@@ -135,7 +138,7 @@ internal fun ShareEditor(
     ): Set<T> = if (one in set) set - one else set + one
 
     val filter = edit.filter
-    DataSheet(if (edit.id == null) "New link" else "Edit link", "share-editor", onClose) {
+    DataSheet(if (edit.id == null) "New link" else "Edit link", "share-editor", onClose, sheet) {
         item(key = "fields") {
             Panel {
                 PaneField("Handle", edit.slug, problems[ShareField.SLUG], KeyboardType.Ascii) { onChange(edit.copy(slug = it)) }

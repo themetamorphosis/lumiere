@@ -28,6 +28,7 @@ import app.lumiere.waitForSelected
 import app.lumiere.waitForText
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +96,24 @@ class TitlePageTest {
         ui.waitForNoText("Mark as watched")
         ui.onNodeWithText("Watched").assertIsSelected()
         assertEquals(Status.WATCHED, graph.read(heat).status)
+    }
+
+    // Building the shelf again on the way back is what made opening a title stutter.
+    @Test
+    fun thePageBehindIsKeptNotBuiltAgain() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Heat"))
+        openFromLibrary(graph, "Heat")
+        // Hidden from a screen reader while covered.
+        ui.onNodeWithContentDescription("Heat").assertDoesNotExist()
+        ui.onNodeWithContentDescription("Back").performClick()
+        backInTheLibrary()
+        val before = ui.onNodeWithContentDescription("Heat").fetchSemanticsNode().layoutInfo
+        ui.onNodeWithContentDescription("Heat").performClick()
+        ui.waitForDescription("Back")
+        ui.onNodeWithContentDescription("Back").performClick()
+        backInTheLibrary()
+        assertSame(before, ui.onNodeWithContentDescription("Heat").fetchSemanticsNode().layoutInfo)
     }
 
     @Test

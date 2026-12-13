@@ -56,6 +56,8 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loaded
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PrimaryButton
@@ -124,19 +126,21 @@ fun HomePage(
                 RoundButton(R.drawable.ic_add, "Add", actions.add)
             }
             if (!online()) OfflineBanner(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp))
-            read?.let { (feed, dashboard) ->
-                val status = feed.status
-                if (status == null) {
-                    EmptyState(
-                        R.drawable.ic_movie,
-                        "Your library starts here",
-                        "Add a film, series or anime. It stays on this phone and works offline.",
-                        Modifier.padding(top = 96.dp),
-                    ) { PrimaryButton(onClick = actions.add) { Text("Add a title") } }
-                } else {
-                    Spotlight(status, items, pager, actions)
-                    DashboardSections(dashboard, actions.open, onShow) {
-                        scope.launch { context.startActivity(withContext(Dispatchers.IO) { statsShare(context, dashboard) }) }
+            Loaded(read, waiting = { Loading(Modifier.fillMaxWidth().padding(top = 160.dp)) }) { (feed, dashboard) ->
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val status = feed.status
+                    if (status == null) {
+                        EmptyState(
+                            R.drawable.ic_movie,
+                            "Your library starts here",
+                            "Add a film, series or anime. It stays on this phone and works offline.",
+                            Modifier.padding(top = 96.dp),
+                        ) { PrimaryButton(onClick = actions.add) { Text("Add a title") } }
+                    } else {
+                        Spotlight(status, items, pager, actions)
+                        DashboardSections(dashboard, actions.open, onShow) {
+                            scope.launch { context.startActivity(withContext(Dispatchers.IO) { statsShare(context, dashboard) }) }
+                        }
                     }
                 }
             }

@@ -1,9 +1,5 @@
 package app.lumiere.ui.shell
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -59,7 +56,9 @@ import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.account.AccountSettings
 import app.lumiere.ui.admin.AdminPage
 import app.lumiere.ui.assistant.AssistantPage
+import app.lumiere.ui.common.Fading
 import app.lumiere.ui.common.LocalBarSpace
+import app.lumiere.ui.common.fade
 import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
 import app.lumiere.ui.home.HomeActions
@@ -77,11 +76,6 @@ import app.lumiere.ui.social.SocialPage
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
-
-// Pages cross-fade both ways, and a back swipe fades too (never the shrinking card).
-private const val FADE_MS = 220
-
-private fun fade() = fadeIn(tween(FADE_MS)) togetherWith fadeOut(tween(FADE_MS))
 
 // The tab bar (68) and the space around it.
 private val BAR_SPACE = 88.dp
@@ -236,7 +230,9 @@ fun Shell(
             }
         },
     ) {
-        if (open == null) {
+        // The places stay built under a title's page, so coming back has nothing to rebuild.
+        // Covered, they are hidden from a screen reader.
+        Box(if (open == null) Modifier else Modifier.clearAndSetSemantics {}) {
             places.SaveableStateProvider("places") {
                 NavigationSuiteScaffold(
                     // Phones get the floating bar below; tablets keep the rail.
@@ -350,18 +346,22 @@ fun Shell(
                     }
                 }
             }
-        } else {
-            TitlePage(
-                open,
-                library,
-                graph.catalogue,
-                TitleActions(
-                    edit = { editing = Editing(it.id, it.mediaType, it.status) },
-                    favorite = { graph.scope.launch { library.toggleFavorite(open) } },
-                    status = { status(open, it) },
-                    close = { viewing = null },
-                ),
-            )
+        }
+        // A title's page covers them, and fades away again on the way back.
+        Fading(open, Modifier.fillMaxSize(), key = { it == null }) { title ->
+            if (title != null) {
+                TitlePage(
+                    title,
+                    library,
+                    graph.catalogue,
+                    TitleActions(
+                        edit = { editing = Editing(it.id, it.mediaType, it.status) },
+                        favorite = { graph.scope.launch { library.toggleFavorite(title) } },
+                        status = { status(title, it) },
+                        close = { viewing = null },
+                    ),
+                )
+            }
         }
         Notices(
             graph.notice,

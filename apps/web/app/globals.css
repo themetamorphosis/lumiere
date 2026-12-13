@@ -166,6 +166,14 @@ textarea:focus-visible,
 [data-app-navigation] :focus-visible {
   outline-color: #ffcb6b;
 }
+/* The app's one motion: whatever arrives fades in (the same 220 ms as Android). */
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.fade-in {
+  animation: fade-in 220ms ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
 }

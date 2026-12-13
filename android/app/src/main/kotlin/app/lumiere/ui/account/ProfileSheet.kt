@@ -34,6 +34,7 @@ import app.lumiere.core.auth.imageAddress
 import app.lumiere.core.auth.profileProblems
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.Dispatchers
@@ -90,6 +91,8 @@ fun ProfileSheet(
             }
         }
 
+    val sheet = rememberClosingSheet()
+
     fun save() {
         val typedName = name.orEmpty()
         val typedHandle = handle.orEmpty()
@@ -97,10 +100,10 @@ fun ProfileSheet(
         said = null
         if (problems.isNotEmpty()) return
         busy = true
-        screen.launch { if (answered(graph.session.saveProfile(ProfileChange(typedName, typedHandle)))) onClose() }
+        screen.launch { if (answered(graph.session.saveProfile(ProfileChange(typedName, typedHandle)))) sheet.leave(onClose) }
     }
 
-    DataSheet("Profile", "profile", onClose) {
+    DataSheet("Profile", "profile", onClose, sheet) {
         item(key = "picture") {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Avatar(account, picture, 72.dp)

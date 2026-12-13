@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import { useModalA11y } from "@/hooks/useModalA11y";
 import { parseLibraryImport, type LibraryImportEntry, type LibraryImportFormat } from "@/lib/libraryImport";
@@ -78,7 +79,12 @@ export default function ImportModal({
   }
 
   return (
-    <div ref={containerRef} tabIndex={-1} onKeyDown={trapFocus} role="dialog" aria-modal="true" aria-labelledby="library-import-title"
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.22 }}
+      ref={containerRef} tabIndex={-1} onKeyDown={trapFocus} role="dialog" aria-modal="true" aria-labelledby="library-import-title"
       className="fixed inset-0 z-[150] flex items-center justify-center bg-black/70 p-4 text-tui-text">
       <div className="flex max-h-[90dvh] w-full max-w-2xl flex-col border border-tui-border bg-tui-panel shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-tui-border p-4">
@@ -146,6 +152,6 @@ export default function ImportModal({
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }

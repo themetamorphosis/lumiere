@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import Link from "next/link";
 import React, { useState, useEffect, useMemo } from "react";
 import { useSession } from "@/components/SessionProvider";
@@ -158,23 +159,7 @@ export default function DashboardPage() {
   };
 
   if (!mounted || !ready) {
-    return isRetro ? (
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-10 py-8 font-mono text-xs uppercase text-tui-text-muted animate-pulse">
-        &gt; INITIALIZING ANALYTICS DASHBOARD...
-      </div>
-    ) : (
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-10 py-8 font-sans space-y-6 animate-pulse">
-        <div className="h-32 bg-tui-panel border border-tui-border rounded-2xl" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-28 bg-tui-panel border border-tui-border rounded-2xl"
-            />
-          ))}
-        </div>
-      </div>
-    );
+    return <Loading label="Loading dashboard" className="min-h-[60vh]" />;
   }
 
   if (loadState !== "complete") {

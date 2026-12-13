@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -7,7 +8,6 @@ import {
   Database,
   Gauge,
   Link2,
-  Loader2,
   ScrollText,
   Server,
   Shield,
@@ -30,9 +30,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
 
   if (status === "loading") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-tui-bg text-tui-text-muted">
-        <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading" />
-      </div>
+      <Loading className="min-h-screen bg-tui-bg" />
     );
   }
 

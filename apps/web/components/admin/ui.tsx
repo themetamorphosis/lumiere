@@ -1,5 +1,6 @@
 "use client";
 
+import Loading from "@/components/ui/Loading";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, RefreshCw, Search } from "lucide-react";
 import type { Result } from "@/lib/adminTypes";
@@ -79,7 +80,7 @@ export function Panel({
 }) {
   const bar = { amber: "bg-tui-amber", purple: "bg-tui-purple", green: "bg-tui-green", red: "bg-tui-red" }[accent];
   return (
-    <section className={`relative border border-tui-border bg-tui-panel ${className}`}>
+    <section className={`fade-in relative border border-tui-border bg-tui-panel ${className}`}>
       <div className={`absolute left-0 right-0 top-0 h-0.5 ${bar}`} />
       {title && (
         <header className="flex items-center justify-between gap-2 border-b border-tui-border px-4 py-3">
@@ -270,14 +271,8 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <div className="py-10 text-center text-[11px] uppercase text-tui-text-muted">{children}</div>;
 }
 
-export function LoadingRows({ rows = 5 }: { rows?: number }) {
-  return (
-    <div className="space-y-2" aria-busy="true" aria-label="Loading">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-9 animate-pulse bg-tui-input" />
-      ))}
-    </div>
-  );
+export function LoadingRows() {
+  return <Loading />;
 }
 
 /** Horizontally scrollable table wrapper so wide tables never widen the page. */

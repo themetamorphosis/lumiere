@@ -17,10 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +52,9 @@ import app.lumiere.core.social.Message
 import app.lumiere.core.social.Person
 import app.lumiere.core.social.draft
 import app.lumiere.ui.account.PaneField
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.RoundButton
+import app.lumiere.ui.common.rememberClosingSheet
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.launch
 
@@ -116,16 +116,17 @@ fun ChatSheet(
         }
     }
 
+    val sheet = rememberClosingSheet()
     ModalBottomSheet(
         onDismissRequest = onClose,
-        sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
+        sheetState = sheet.state,
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
         Box {
             Column(Modifier.fillMaxSize().imePadding().testTag("chat")) {
                 Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(R.drawable.ic_close, "Close", onClose)
+                    RoundButton(R.drawable.ic_close, "Close", { sheet.leave(onClose) })
                     Text(
                         person.label,
                         style = MaterialTheme.typography.titleMedium,
@@ -149,7 +150,10 @@ fun ChatSheet(
                         val message = state.messages[index]
                         Bubble(message, chat.mine(message), graph)
                     }
-                    if (state.messages.isEmpty() && state.problem == null) {
+                    if (!state.loaded && state.problem == null) {
+                        item(key = "loading") { Loading(Modifier.fillMaxWidth().padding(top = 48.dp)) }
+                    }
+                    if (state.loaded && state.messages.isEmpty() && state.problem == null) {
                         item(key = "hello") {
                             Text(
                                 "Say hello, or send ${person.label} a title.",

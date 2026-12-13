@@ -2,6 +2,7 @@ package app.lumiere.ui.admin
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import app.lumiere.core.admin.summary
 import app.lumiere.core.admin.title
 import app.lumiere.core.api.ApiResult
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PrimaryButton
@@ -58,6 +60,7 @@ internal fun LinksSection(graph: AppGraph) {
         SearchBox("Search links", text) { text = it }
         val state = list.state.value
         state.said?.let { Text(it) }
+        if (!state.loaded) Loading(Modifier.fillMaxWidth().padding(top = 48.dp))
         if (state.loaded && state.said == null && state.items.isEmpty()) {
             EmptyState(R.drawable.ic_share, "No share links", "Links people make show here.", Modifier.padding(top = 24.dp))
         }
@@ -124,6 +127,7 @@ internal fun CacheSection(graph: AppGraph) {
         }) { Text("Flush cache") }
         val state = list.state.value
         state.said?.let { Text(it) }
+        if (!state.loaded) Loading(Modifier.fillMaxWidth().padding(top = 48.dp))
         if (state.loaded && state.said == null && state.items.isEmpty()) {
             EmptyState(
                 R.drawable.ic_video_library,
@@ -206,6 +210,7 @@ internal fun AuditSection(graph: AppGraph) {
         SearchBox("Action", action) { action = it }
         val state = list.state.value
         state.said?.let { Text(it) }
+        if (!state.loaded) Loading(Modifier.fillMaxWidth().padding(top = 48.dp))
         if (state.loaded && state.said == null && state.items.isEmpty()) {
             EmptyState(R.drawable.ic_view_list, "Nothing logged", "Admin actions are recorded here.", Modifier.padding(top = 24.dp))
         }

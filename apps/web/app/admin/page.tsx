@@ -23,7 +23,7 @@ export default function AdminOverviewPage() {
         actions={<RefreshButton loading={loading} onClick={() => setNonce((v) => v + 1)} />}
       />
       {error && <ErrorNotice message={error} />}
-      {!data && !error && <LoadingRows rows={6} />}
+      {!data && !error && <LoadingRows />}
       {data && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
