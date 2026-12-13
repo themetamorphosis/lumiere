@@ -65,6 +65,17 @@ class HomeTest {
     }
 
     @Test
+    fun theSpotlightShowsTheWholePoster() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Dune", 2024, Status.WATCHING))
+        show(graph)
+        ui.waitForText("you left off")
+        // Posters are two wide by three high; any other shape crops them.
+        val art = ui.onNodeWithTag("spotlight-art", useUnmergedTree = true).fetchSemanticsNode().size
+        assertEquals(2f / 3f, art.width / art.height.toFloat(), 0.01f)
+    }
+
+    @Test
     fun theAddButtonStartsANewTitle() {
         show(testGraph(AppMode.Local))
         ui.onNodeWithContentDescription("Add").performClick()

@@ -218,7 +218,11 @@ private fun HeroCard(
         Artwork(
             item.title,
             rememberPicture(item.poster, 300.dp),
-            Modifier.fillMaxWidth().aspectRatio(0.94f).clip(RoundedCornerShape(30.dp)),
+            Modifier
+                .fillMaxWidth(0.72f)
+                .aspectRatio(2f / 3f)
+                .clip(RoundedCornerShape(30.dp))
+                .testTag("spotlight-art"),
         )
         Text(
             item.title,
