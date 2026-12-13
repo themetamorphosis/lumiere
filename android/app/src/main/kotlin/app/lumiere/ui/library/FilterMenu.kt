@@ -2,7 +2,6 @@ package app.lumiere.ui.library
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -37,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -215,13 +216,13 @@ internal fun FilterMenuLayer(
     LaunchedEffect(menu.open) {
         if (menu.open) {
             coroutineScope {
-                launch { menu.grow.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 520f)) }
-                launch { menu.stretch.animateTo(1f, spring(dampingRatio = 0.46f, stiffness = 340f)) }
+                launch { menu.grow.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 300f)) }
+                launch { menu.stretch.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 220f)) }
             }
         } else {
             coroutineScope {
-                launch { menu.grow.animateTo(0f, tween(170)) }
-                launch { menu.stretch.animateTo(0f, tween(140)) }
+                launch { menu.grow.animateTo(0f, tween(220)) }
+                launch { menu.stretch.animateTo(0f, tween(190)) }
             }
             menu.held = null
         }
@@ -280,50 +281,53 @@ private fun Pane(
 }
 
 /**
- * The bubble under the finger. It pops up where the finger lands, springs from
- * row to row stretching as it goes, and wobbles like jelly where it arrives.
+ * The bubble under the finger. It swells up where the finger lands and flows
+ * from row to row like a drop of water: its front reaches ahead and its back
+ * follows, so it stretches on the way and rounds up again as it arrives.
  */
 @Composable
 private fun Bubble(menu: FilterMenu) {
     val c = MaterialTheme.colorScheme
     val k = MaterialTheme.lumiere
     val row = menu.hovered
-    val place = remember { Animatable(0f) }
-    val wobble = remember { Animatable(0f) }
+    val front = remember { Animatable(0f) }
+    val back = remember { Animatable(0f) }
     var out by remember { mutableStateOf(false) }
-    val shown by animateFloatAsState(
-        if (row == null) 0f else 1f,
-        spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
-        label = "bubble",
-    )
+    val shown by animateFloatAsState(if (row == null) 0f else 1f, spring(dampingRatio = 0.6f, stiffness = 240f), label = "bubble")
     LaunchedEffect(row) {
         val slides = out
         out = row != null
         if (row == null) return@LaunchedEffect
-        launch {
-            wobble.snapTo(1f)
-            wobble.animateTo(0f, spring(dampingRatio = 0.22f, stiffness = 420f))
-        }
-        // It appears where the finger first lands, and slides from there.
+        // It appears where the finger first lands, and flows from there.
         if (slides) {
-            place.animateTo(row.toFloat(), spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow))
+            launch { front.animateTo(row.toFloat(), spring(dampingRatio = 0.68f, stiffness = 280f)) }
+            launch { back.animateTo(row.toFloat(), spring(dampingRatio = 0.76f, stiffness = 150f)) }
         } else {
-            place.snapTo(row.toFloat())
+            front.snapTo(row.toFloat())
+            back.snapTo(row.toFloat())
         }
     }
+    // Bright where the light catches it, above and a little below.
+    val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.6f), k.glassLine, Color.White.copy(alpha = 0.25f)))
     Box(
         Modifier
             .fillMaxWidth()
             .height(ROW)
             .graphicsLayer {
-                translationY = place.value * size.height
-                val pull = (abs(place.velocity) * 0.04f).coerceAtMost(0.4f)
-                val size = 0.45f + 0.55f * shown
-                scaleX = size * (1f - pull * 0.28f + wobble.value * 0.07f)
-                scaleY = size * (1f + pull - wobble.value * 0.16f)
+                translationY = (front.value + back.value) / 2 * size.height
+                val drawn = abs(front.value - back.value).coerceAtMost(1f)
+                val full = 0.6f + 0.4f * shown
+                scaleX = full * (1f - drawn * 0.14f)
+                scaleY = full * (1f + drawn * 0.55f)
                 alpha = shown.coerceIn(0f, 1f)
-            }.background(Brush.verticalGradient(listOf(c.onSurface.copy(alpha = 0.2f), c.onSurface.copy(alpha = 0.08f))), CircleShape)
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), k.glassLine)), CircleShape),
+            }.background(Brush.verticalGradient(listOf(c.onSurface.copy(alpha = 0.18f), c.onSurface.copy(alpha = 0.08f))), CircleShape)
+            .border(1.dp, rim, CircleShape)
+            // The soft glint a bubble carries near its top.
+            .drawBehind {
+                val at = Offset(size.width * 0.28f, size.height * 0.15f)
+                val glint = listOf(Color.White.copy(alpha = 0.2f), Color.Transparent)
+                drawRoundRect(Brush.radialGradient(glint, at, size.height), cornerRadius = CornerRadius(size.height / 2))
+            },
     )
 }
 
@@ -335,7 +339,7 @@ private fun Choice(
 ) {
     val on = menu.view.value.has(filter)
     val hovered = menu.hovered
-    val bouncy = spring<Float>(dampingRatio = 0.4f, stiffness = Spring.StiffnessMediumLow)
+    val bouncy = spring<Float>(dampingRatio = 0.58f, stiffness = 260f)
     val lift by animateFloatAsState(if (hovered == row) 1f else 0f, bouncy, label = "lift")
     // The rows beside the finger's make room for its bubble.
     val aside by animateFloatAsState(if (hovered == null) 0f else (row - hovered).sign.toFloat(), bouncy, label = "aside")
@@ -354,7 +358,7 @@ private fun Choice(
             .graphicsLayer {
                 // The rows follow the pane out, the lower ones a little behind.
                 translationY = (menu.stretch.value - 1f) * (row + 1) * 9.dp.toPx() + aside * 3.dp.toPx()
-                val swell = 1f + lift * 0.16f
+                val swell = 1f + lift * 0.13f
                 scaleX = swell
                 scaleY = swell
             },

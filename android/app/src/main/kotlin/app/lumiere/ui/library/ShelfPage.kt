@@ -284,12 +284,17 @@ private fun FilterNote(view: ShelfView) {
     val ink = MaterialTheme.colorScheme.onPrimary
     val library = view.status != Status.WISHLIST
     if (!library && !view.favoritesOnly) return
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(if (library) view.status.label else "Favourites", style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
-        if (view.favoritesOnly) {
-            // Named for screen readers; on the wishlist the word beside it already is.
-            val heart = if (library) Modifier.clearAndSetSemantics { text = AnnotatedString("Favourites") } else Modifier
-            Icon(painterResource(R.drawable.ic_favorite_fill), null, heart.size(11.dp), tint = ink)
+        if (library && view.favoritesOnly) {
+            // Short to fit under the tab's name; read out in full.
+            Text(
+                "· Favs",
+                Modifier.clearAndSetSemantics { text = AnnotatedString("Favourites") },
+                style = MaterialTheme.typography.labelSmall,
+                color = ink,
+                maxLines = 1,
+            )
         }
     }
 }
