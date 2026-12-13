@@ -228,7 +228,7 @@ private fun Row(
                             title.year,
                             onClick = { onOpen(title) },
                             modifier = Modifier.width(120.dp),
-                            poster = rememberPreview(title.posterUrl),
+                            poster = rememberPreview(title.posterUrl, 120.dp),
                         )
                     }
                 }

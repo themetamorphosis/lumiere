@@ -62,7 +62,11 @@ fun TitlePicker(
                         .padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(item.title, rememberPicture(item.poster), Modifier.width(40.dp).height(58.dp).clip(MaterialTheme.shapes.small))
+                    Artwork(
+                        item.title,
+                        rememberPicture(item.poster, 40.dp),
+                        Modifier.width(40.dp).height(58.dp).clip(MaterialTheme.shapes.small),
+                    )
                     Text(
                         item.title,
                         Modifier.padding(start = 14.dp).testTag("pick"),

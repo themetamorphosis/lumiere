@@ -79,7 +79,11 @@ private fun Suggestion(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(title.title, rememberPreview(title.posterUrl), Modifier.width(36.dp).height(52.dp).clip(MaterialTheme.shapes.extraSmall))
+        Artwork(
+            title.title,
+            rememberPreview(title.posterUrl, 36.dp),
+            Modifier.width(36.dp).height(52.dp).clip(MaterialTheme.shapes.extraSmall),
+        )
         Text(
             listOfNotNull(title.title, title.year?.toString()).joinToString(" · "),
             style = MaterialTheme.typography.bodyLarge,

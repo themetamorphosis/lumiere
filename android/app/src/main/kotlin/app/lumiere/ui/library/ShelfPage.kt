@@ -310,7 +310,7 @@ private fun Tile(
             item.year,
             onClick = { actions.open(item) },
             favorite = item.favorite,
-            poster = rememberPicture(item.poster),
+            poster = rememberPicture(item.poster, 180.dp),
         )
         if (item.status == Status.WISHLIST) {
             OutlinedButton(
@@ -337,7 +337,7 @@ private fun Line(
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(item.title, rememberPicture(item.poster), Modifier.width(48.dp).height(68.dp).clip(MaterialTheme.shapes.extraSmall))
+        Artwork(item.title, rememberPicture(item.poster, 48.dp), Modifier.width(48.dp).height(68.dp).clip(MaterialTheme.shapes.extraSmall))
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(item.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val about =

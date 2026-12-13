@@ -217,7 +217,7 @@ private fun HeroCard(
     ) {
         Artwork(
             item.title,
-            rememberPicture(item.poster),
+            rememberPicture(item.poster, 300.dp),
             Modifier.fillMaxWidth().aspectRatio(0.94f).clip(RoundedCornerShape(30.dp)),
         )
         Text(

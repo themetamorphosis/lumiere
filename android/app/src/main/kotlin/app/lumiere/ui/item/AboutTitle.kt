@@ -63,7 +63,7 @@ fun AboutTitle(
 @Composable
 private fun Person(person: CastMember) {
     Column(Modifier.width(84.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Artwork(person.name, rememberPreview(person.photoUrl), Modifier.size(72.dp).clip(CircleShape))
+        Artwork(person.name, rememberPreview(person.photoUrl, 72.dp), Modifier.size(72.dp).clip(CircleShape))
         Text(
             person.name,
             style = MaterialTheme.typography.labelMedium,

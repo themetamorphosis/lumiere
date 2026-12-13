@@ -169,7 +169,7 @@ private fun Posters(
                 onClick = { open(item) },
                 modifier = Modifier.width(112.dp),
                 favorite = favorite,
-                poster = rememberPicture(item.poster),
+                poster = rememberPicture(item.poster, 112.dp),
             )
         }
     }
@@ -208,7 +208,7 @@ private fun ActivityFeed(
                 ) {
                     Artwork(
                         item.title,
-                        rememberPicture(item.poster),
+                        rememberPicture(item.poster, 36.dp),
                         Modifier.width(36.dp).height(52.dp).clip(MaterialTheme.shapes.extraSmall),
                     )
                     Column(Modifier.padding(start = 14.dp)) {
