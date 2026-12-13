@@ -56,11 +56,10 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.Dispatchers
@@ -101,7 +100,7 @@ fun HomePage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val pager = rememberPagerState { items.size }
-    Scene(items.getOrNull(pager.currentPage)?.title, Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         Column(
             Modifier
                 .fillMaxSize()
@@ -113,7 +112,7 @@ fun HomePage(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                GlassButton(R.drawable.ic_more_horiz, "More", actions.more)
+                RoundButton(R.drawable.ic_more_horiz, "More", actions.more)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     Text(
                         "LUMIÈRE",
@@ -122,7 +121,7 @@ fun HomePage(
                         letterSpacing = 0.42.em,
                     )
                 }
-                GlassButton(R.drawable.ic_add, "Add", actions.add)
+                RoundButton(R.drawable.ic_add, "Add", actions.add)
             }
             if (!online()) OfflineBanner(Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp))
             read?.let { (feed, dashboard) ->

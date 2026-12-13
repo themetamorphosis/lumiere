@@ -1,6 +1,7 @@
 package app.lumiere.ui.discover
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,9 +33,8 @@ import app.lumiere.core.media.Fetched
 import app.lumiere.core.media.TitleDetails
 import app.lumiere.core.model.Status
 import app.lumiere.ui.common.Artwork
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.item.AboutTitle
@@ -58,7 +58,7 @@ fun CatalogueSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
-        Scene(title.title) {
+        Box {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -67,7 +67,7 @@ fun CatalogueSheet(
                     .padding(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                GlassButton(R.drawable.ic_close, "Close", onClose)
+                RoundButton(R.drawable.ic_close, "Close", onClose)
                 Artwork(
                     title.title,
                     rememberPreview(title.backdropUrl ?: title.posterUrl),

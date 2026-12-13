@@ -2,6 +2,7 @@ package app.lumiere.ui.assistant
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -54,12 +55,11 @@ import app.lumiere.core.media.draft
 import app.lumiere.core.model.Status
 import app.lumiere.ui.account.PaneField
 import app.lumiere.ui.common.EmptyState
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.launch
 
@@ -108,7 +108,7 @@ fun AssistantPage(
         }
     }
 
-    Scene(null, Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().imePadding().testTag("assistant")) {
             PageTitle(
                 "Assistant",
@@ -179,7 +179,7 @@ fun AssistantPage(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Column(Modifier.weight(1f)) { PaneField("Message", draft, null, KeyboardType.Text) { draft = it } }
-                    GlassButton(R.drawable.ic_send, "Send", { ask(draft) }, solid = true)
+                    RoundButton(R.drawable.ic_send, "Send", { ask(draft) }, solid = true)
                 }
             }
         }

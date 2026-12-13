@@ -4,6 +4,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -260,7 +261,7 @@ fun Shell(
                     // The pages are recorded so the floating bar can bend them as they scroll under it.
                     val glass = rememberLayerBackdrop()
                     Box {
-                        Box(Modifier.fillMaxSize().layerBackdrop(glass)) {
+                        Box(Modifier.fillMaxSize().layerBackdrop(glass).background(MaterialTheme.colorScheme.surface)) {
                             CompositionLocalProvider(LocalBarSpace provides if (phone) BAR_SPACE else 0.dp) {
                                 NavDisplay(
                                     backStack = stack,

@@ -67,16 +67,15 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.glass
+import app.lumiere.ui.common.card
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
@@ -118,14 +117,14 @@ fun ShelfPage(
         )
     val header: @Composable () -> Unit = {
         PageTitle(title, onBack, lead = "Your") {
-            GlassButton(R.drawable.ic_search, "Search", {
+            RoundButton(R.drawable.ic_search, "Search", {
                 searching = !field
                 if (field) view.value = view.value.copy(search = "")
             })
-            GlassButton(R.drawable.ic_add, "Add", { actions.add(view.value) }, solid = true)
+            RoundButton(R.drawable.ic_add, "Add", { actions.add(view.value) }, solid = true)
         }
     }
-    Scene(null, Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         val shelf = read
         if (shelf == null) {
             // Drawn only until the first read, so a restored scroll position finds its rows.
@@ -194,7 +193,7 @@ private fun Search(view: MutableState<ShelfView>) {
     TextField(
         value = words,
         onValueChange = { view.value = view.value.copy(search = it) },
-        modifier = Modifier.fillMaxWidth().glass(),
+        modifier = Modifier.fillMaxWidth().card(),
         singleLine = true,
         shape = CircleShape,
         placeholder = { Text("Search this shelf") },

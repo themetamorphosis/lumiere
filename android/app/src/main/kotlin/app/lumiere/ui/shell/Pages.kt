@@ -2,6 +2,7 @@ package app.lumiere.ui.shell
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -30,7 +31,6 @@ import app.lumiere.ui.common.IconBadge
 import app.lumiere.ui.common.LocalBarSpace
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.Panel
-import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.SectionTitle
 import app.lumiere.ui.common.Segments
 
@@ -44,7 +44,7 @@ fun Page(
     onBack: (() -> Unit)?,
     content: LazyListScope.() -> Unit,
 ) {
-    Scene(null, Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("page"),
             contentPadding =

@@ -2,13 +2,11 @@ package app.lumiere.ui.common
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -16,7 +14,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -24,12 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import app.lumiere.core.art.titleHue
 import app.lumiere.ui.theme.lumiere
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.sin
-
-// The cool blue of the scenery when no title lights it.
-private const val SLATE_HUE = 205f
 
 /**
  * The artwork of a title with no poster: a dusk landscape in the title's own
@@ -106,34 +98,3 @@ private fun DrawScope.dusk(
 }
 
 private const val STEPS = 24
-
-/**
- * A screen's scenery with its [content] over it. The scenery is the page lit by
- * two soft pools of [title]'s colour (cool slate with no title), and the glass
- * in the content bends it.
- */
-@Composable
-fun Scene(
-    title: String?,
-    modifier: Modifier = Modifier,
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val scenery = rememberLayerBackdrop()
-    val page = MaterialTheme.colorScheme.surface
-    val lightness = if (page.luminance() < 0.5f) 0.40f else 0.72f
-    val hue = title?.let(::titleHue) ?: SLATE_HUE
-    Box(modifier) {
-        Canvas(Modifier.matchParentSize().layerBackdrop(scenery)) {
-            drawRect(page)
-            pool(Color.hsl(hue, 0.42f, lightness), Offset(size.width * 0.15f, size.height * 0.06f), size.width)
-            pool(Color.hsl((hue + 50f) % 360f, 0.36f, lightness), Offset(size.width, size.height * 0.36f), size.width * 0.8f)
-        }
-        CompositionLocalProvider(LocalScene provides scenery) { content() }
-    }
-}
-
-private fun DrawScope.pool(
-    colour: Color,
-    at: Offset,
-    radius: Float,
-) = drawCircle(Brush.radialGradient(listOf(colour.copy(alpha = 0.55f), Color.Transparent), at, radius), radius, at)

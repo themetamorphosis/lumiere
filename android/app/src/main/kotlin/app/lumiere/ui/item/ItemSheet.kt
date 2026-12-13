@@ -65,10 +65,9 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.Field
 import app.lumiere.ui.common.Artwork
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.rememberPicture
 import kotlinx.coroutines.CoroutineScope
@@ -135,7 +134,7 @@ fun ItemSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
-        Scene(art.ifBlank { null }) {
+        Box {
             Column(
                 Modifier
                     .fillMaxSize()
@@ -145,7 +144,7 @@ fun ItemSheet(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(R.drawable.ic_close, "Close", onClose)
+                    RoundButton(R.drawable.ic_close, "Close", onClose)
                     Text(
                         if (id == null) "New title" else "Edit title",
                         style = MaterialTheme.typography.titleMedium,
@@ -154,7 +153,7 @@ fun ItemSheet(
                     )
                     val current = form
                     if (id != null && current != null) {
-                        GlassButton(
+                        RoundButton(
                             if (current.favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
                             "Favourite",
                             { form = current.copy(favorite = !current.favorite) },

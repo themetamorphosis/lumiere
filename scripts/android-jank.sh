@@ -1,7 +1,8 @@
 #!/bin/sh
 # Runs the same scripted touches on the connected phone and prints how many
 # frames were late, one block per pass. Usage: android-jank.sh [package]
-# TABS names the bar's places to switch between (default: Lumière's).
+# TABS names the bar's places to switch between (default: Lumière's). PASSES picks
+# the passes (default: all). Another app: PASSES="scroll switch", so nothing is opened.
 set -eu
 pkg=${1:-com.lumiere.app}
 tabs=${TABS:-Library Discover Home}
@@ -65,9 +66,15 @@ open() {
 adb shell am force-stop "$pkg"
 adb shell monkey -p "$pkg" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 4
-measure "swipe the first page" pages
-tap "$first" || true
-sleep 1
-measure "scroll $first" scroll
-measure "open and close" open
-measure "switch tabs" switch
+for pass in ${PASSES:-pages scroll open switch}; do
+	case $pass in
+	pages) measure "swipe the first page" pages ;;
+	scroll)
+		tap "$first" || true
+		sleep 1
+		measure "scroll $first" scroll
+		;;
+	open) measure "open and close" open ;;
+	switch) measure "switch tabs" switch ;;
+	esac
+done

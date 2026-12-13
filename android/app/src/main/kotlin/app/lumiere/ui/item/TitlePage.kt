@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,13 +48,11 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
-import app.lumiere.ui.common.GlassButton
-import app.lumiere.ui.common.LocalScene
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.glass
+import app.lumiere.ui.common.card
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -93,7 +90,7 @@ fun TitlePage(
         val tmdbId = known.draft.tmdbId ?: return@produceState
         value = (catalogue.details(tmdbId, known.mediaType) as? Fetched.Ok)?.value?.value
     }
-    Scene(item?.title, Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         item?.let { Details(it, details, actions) }
     }
 }
@@ -143,7 +140,7 @@ private fun Details(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         listOfNotNull(item.draft.genres.firstOrNull(), item.draft.runtime?.let(::runtimeText)).forEach { Fact(it) }
-                        GlassButton(
+                        RoundButton(
                             if (item.favorite) R.drawable.ic_favorite_fill else R.drawable.ic_favorite,
                             if (item.favorite) "Remove from favourites" else "Add to favourites",
                             actions.favorite,
@@ -179,19 +176,17 @@ private fun Details(
                 }
             }
         }
-        CompositionLocalProvider(LocalScene provides artwork) {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp, vertical = 14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                GlassButton(R.drawable.ic_arrow_back, "Back", actions.close, tint = k.artGlass, ink = k.onArt)
-                GlassButton(R.drawable.ic_edit, "Edit", { actions.edit(item) }, tint = k.artGlass, ink = k.onArt)
-            }
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            RoundButton(R.drawable.ic_arrow_back, "Back", actions.close, over = artwork)
+            RoundButton(R.drawable.ic_edit, "Edit", { actions.edit(item) }, over = artwork)
         }
     }
 }
 
-// The artwork thins away into the scenery, so it ends without an edge.
+// The artwork thins away into the page, so it ends without an edge.
 private fun Modifier.fadingOut(): Modifier =
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
@@ -207,6 +202,6 @@ private fun Fact(text: String) {
         text,
         style = MaterialTheme.typography.labelMedium,
         maxLines = 1,
-        modifier = Modifier.glass(CircleShape).padding(horizontal = 16.dp, vertical = 9.dp),
+        modifier = Modifier.card().padding(horizontal = 16.dp, vertical = 9.dp),
     )
 }

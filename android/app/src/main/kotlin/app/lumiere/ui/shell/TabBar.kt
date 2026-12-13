@@ -74,7 +74,7 @@ fun TabBar(
             .widthIn(max = 480.dp)
             .fillMaxWidth()
             // Tinted with the page, so names stay readable over a bright poster.
-            .liquidGlass(backdrop, CircleShape, c.surface.copy(alpha = 0.45f), k.glassLine, lens = 24.dp, blur = 8.dp)
+            .liquidGlass(backdrop, CircleShape, c.surface.copy(alpha = 0.45f), k.glassLine, lens = 24.dp, blur = 8.dp, fringe = true)
             .height(68.dp)
             .padding(6.dp),
     ) {

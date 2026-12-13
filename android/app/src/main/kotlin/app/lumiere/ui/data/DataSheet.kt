@@ -1,6 +1,7 @@
 package app.lumiere.ui.data
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,8 +26,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
-import app.lumiere.ui.common.GlassButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 
 /** A full-height sheet with a close button, its name and a scrolling [content]. */
 @Composable
@@ -42,7 +42,7 @@ internal fun DataSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
-        Scene(null) {
+        Box {
             LazyColumn(
                 Modifier.fillMaxSize().testTag(tag),
                 contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 18.dp, bottom = 28.dp),
@@ -50,7 +50,7 @@ internal fun DataSheet(
             ) {
                 item(key = "head") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        GlassButton(R.drawable.ic_close, "Close", onClose)
+                        RoundButton(R.drawable.ic_close, "Close", onClose)
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium,

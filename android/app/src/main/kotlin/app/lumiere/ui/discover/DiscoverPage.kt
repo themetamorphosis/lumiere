@@ -62,10 +62,9 @@ import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.SectionTitle
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.glass
+import app.lumiere.ui.common.card
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.item.Suggestions
 import app.lumiere.ui.theme.PosterShape
@@ -97,7 +96,7 @@ fun DiscoverPage(
     val type = explore.type
     val trending by listing(catalogue, ListRequest.Trending(type), attempt, connected)
     val problem = (trending as? Fetched.Failed)?.problem
-    Scene(null, Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().testTag("discover"),
             contentPadding =
@@ -174,7 +173,7 @@ private fun SearchField(
     TextField(
         value = words,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth().glass(),
+        modifier = Modifier.fillMaxWidth().card(),
         singleLine = true,
         shape = CircleShape,
         placeholder = { Text("Search every title") },

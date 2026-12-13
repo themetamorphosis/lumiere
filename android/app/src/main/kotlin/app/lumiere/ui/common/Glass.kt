@@ -3,6 +3,7 @@ package app.lumiere.ui.common
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
@@ -30,9 +30,6 @@ import com.kyant.backdrop.shadow.Shadow
 /** Room the floating bar takes at the bottom, so a page's last card can scroll clear of it. */
 val LocalBarSpace = staticCompositionLocalOf { 0.dp }
 
-/** The scenery behind a screen's content, which the glass on it blurs and bends. See [Scene]. */
-val LocalScene = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
-
 /**
  * Liquid Glass: what is behind is made more vivid, blurred and bent at the
  * rounded edge like a thick lens (with a little colour fringing), under a
@@ -42,7 +39,8 @@ val LocalScene = staticCompositionLocalOf<Backdrop> { emptyBackdrop() }
  *
  * Refraction needs Android 13 (runtime shaders) and blur Android 12; on older
  * phones the library leaves those out and the tint and [edge] remain. Glass is
- * for what floats and for controls, never for long text.
+ * only for what floats over the page or artwork (see GlassBudgetTest); [fringe]
+ * adds a little colour at the lens edge.
  */
 fun Modifier.liquidGlass(
     backdrop: Backdrop,
@@ -52,6 +50,7 @@ fun Modifier.liquidGlass(
     lens: Dp,
     blur: Dp,
     swell: () -> Float = NoSwell,
+    fringe: Boolean = false,
 ): Modifier =
     drawBackdrop(
         backdrop = backdrop,
@@ -63,7 +62,7 @@ fun Modifier.liquidGlass(
                 refractionHeight = lens.toPx() * (1f + swell() * 0.5f),
                 refractionAmount = lens.toPx() * (1.6f + swell()),
                 depthEffect = true,
-                chromaticAberration = true,
+                chromaticAberration = fringe,
             )
         },
         highlight = { Highlight.Default },
@@ -83,13 +82,9 @@ fun Modifier.liquidGlass(
 
 private val NoSwell = { 0f }
 
-/** The usual glass on this screen's [LocalScene]. */
+/** A solid card a step above the page, with no outline: what everything that does not float is made of. */
 @Composable
-fun Modifier.glass(
-    shape: CornerBasedShape = CircleShape,
-    tint: Color = MaterialTheme.lumiere.glass,
-    swell: () -> Float = NoSwell,
-): Modifier = liquidGlass(LocalScene.current, shape, tint, MaterialTheme.lumiere.glassLine, lens = 14.dp, blur = 10.dp, swell = swell)
+fun Modifier.card(shape: CornerBasedShape = CircleShape): Modifier = background(MaterialTheme.colorScheme.surfaceContainerLowest, shape)
 
 /** 0 at rest, springing to 1 while [source] is pressed: the jelly squish of a touched glass button. */
 @Composable

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -36,12 +37,11 @@ import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.LumiereApp
 import app.lumiere.ui.common.EmptyState
-import app.lumiere.ui.common.GlassButton
 import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.theme.LumiereTheme
 import kotlinx.coroutines.flow.flowOf
@@ -601,7 +601,7 @@ class ScreenshotTest {
     ) {
         ui.setContent {
             LumiereTheme(theme) {
-                Scene(null, Modifier.fillMaxSize()) {
+                Surface(Modifier.fillMaxSize()) {
                     Column(
                         Modifier.statusBarsPadding().padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -615,8 +615,8 @@ class ScreenshotTest {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             PillChip("All", true) {}
                             PillChip("Favourites", false) {}
-                            GlassButton(R.drawable.ic_search, "Search", {})
-                            GlassButton(R.drawable.ic_add, "Add", {}, solid = true)
+                            RoundButton(R.drawable.ic_search, "Search", {})
+                            RoundButton(R.drawable.ic_add, "Add", {}, solid = true)
                         }
                         OfflineBanner()
                         EmptyState(R.drawable.ic_movie, "Nothing here yet", "Add a film, series or anime to start.") {

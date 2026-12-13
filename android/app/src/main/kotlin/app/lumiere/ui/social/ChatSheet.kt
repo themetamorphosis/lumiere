@@ -2,6 +2,7 @@ package app.lumiere.ui.social
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -53,8 +54,7 @@ import app.lumiere.core.social.Message
 import app.lumiere.core.social.Person
 import app.lumiere.core.social.draft
 import app.lumiere.ui.account.PaneField
-import app.lumiere.ui.common.GlassButton
-import app.lumiere.ui.common.Scene
+import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.launch
 
@@ -122,10 +122,10 @@ fun ChatSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         dragHandle = null,
     ) {
-        Scene(null) {
+        Box {
             Column(Modifier.fillMaxSize().imePadding().testTag("chat")) {
                 Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton(R.drawable.ic_close, "Close", onClose)
+                    RoundButton(R.drawable.ic_close, "Close", onClose)
                     Text(
                         person.label,
                         style = MaterialTheme.typography.titleMedium,
@@ -178,9 +178,9 @@ fun ChatSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    GlassButton(R.drawable.ic_movie, "Send a title", { picking = true })
+                    RoundButton(R.drawable.ic_movie, "Send a title", { picking = true })
                     Column(Modifier.weight(1f)) { PaneField("Message", draft, null, KeyboardType.Text) { draft = it } }
-                    GlassButton(R.drawable.ic_send, "Send", ::send, solid = true)
+                    RoundButton(R.drawable.ic_send, "Send", ::send, solid = true)
                 }
             }
         }

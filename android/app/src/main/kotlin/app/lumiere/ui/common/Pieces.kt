@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import app.lumiere.R
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
+import com.kyant.backdrop.Backdrop
 
 /**
  * A title as its poster, its name and its year. With no [poster] it shows the
@@ -105,23 +106,35 @@ fun PosterCard(
 }
 
 /**
- * A round button of glass with an icon, named [label] for screen readers.
- * [solid] fills it instead, for a screen's main action.
+ * A round button with an icon, named [label] for screen readers. It is a solid
+ * card on a page; give the artwork it floats [over] and it is glass instead.
+ * [solid] fills it, for a screen's main action.
  */
 @Composable
-fun GlassButton(
+fun RoundButton(
     @DrawableRes icon: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     solid: Boolean = false,
-    tint: Color = MaterialTheme.lumiere.glass,
-    ink: Color = MaterialTheme.colorScheme.onSurface,
+    over: Backdrop? = null,
 ) {
     val c = MaterialTheme.colorScheme
+    val k = MaterialTheme.lumiere
     val touch = remember { MutableInteractionSource() }
     val swell = pressSwell(touch)
-    val surface = if (solid) Modifier.background(c.primary, CircleShape) else Modifier.glass(tint = tint, swell = swell)
+    val surface =
+        when {
+            solid -> Modifier.background(c.primary, CircleShape)
+            over != null -> Modifier.liquidGlass(over, CircleShape, k.artGlass, k.glassLine, lens = 14.dp, blur = 10.dp, swell = swell)
+            else -> Modifier.card()
+        }
+    val ink =
+        when {
+            solid -> c.onPrimary
+            over != null -> k.onArt
+            else -> c.onSurface
+        }
     Box(
         modifier
             .size(46.dp)
@@ -131,11 +144,11 @@ fun GlassButton(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(painterResource(icon), null, Modifier.size(21.dp), tint = if (solid) c.onPrimary else ink)
+        Icon(painterResource(icon), null, Modifier.size(21.dp), tint = ink)
     }
 }
 
-/** One choice of a few, side by side in a capsule of glass; the chosen one is solid. */
+/** One choice of a few, side by side in a solid capsule; the chosen one is solid. */
 @Composable
 fun <T> Segments(
     options: List<T>,
@@ -148,7 +161,7 @@ fun <T> Segments(
     Row(
         modifier
             .fillMaxWidth()
-            .glass()
+            .card()
             .height(50.dp)
             .padding(4.dp)
             .selectableGroup(),
@@ -200,13 +213,13 @@ fun PillChip(
     )
 }
 
-/** A group of rows on a pane of glass. */
+/** A group of rows on a solid card. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier.fillMaxWidth().glass(MaterialTheme.shapes.large), content = content)
+    Column(modifier.fillMaxWidth().card(MaterialTheme.shapes.large), content = content)
 }
 
 /** An icon in a round tile. */
@@ -237,7 +250,7 @@ fun PageTitle(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (onBack != null) GlassButton(R.drawable.ic_arrow_back, "Back", onBack)
+        if (onBack != null) RoundButton(R.drawable.ic_arrow_back, "Back", onBack)
         Row(Modifier.weight(1f).padding(start = 4.dp)) {
             if (lead != null) {
                 Text(
@@ -261,7 +274,7 @@ fun PageTitle(
 }
 
 /**
- * Never a blank screen: an icon in a circle of glass, what is missing, and a
+ * Never a blank screen: an icon in a round card, what is missing, and a
  * line on what will fill it, with an optional [action].
  */
 @Composable
@@ -277,7 +290,7 @@ fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(Modifier.size(84.dp).glass(), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(84.dp).card(), contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), null, Modifier.size(34.dp))
         }
         Spacer(Modifier.height(10.dp))
@@ -295,14 +308,14 @@ fun EmptyState(
     }
 }
 
-/** Offline is a normal state, not an error: a calm pane that says what still works. */
+/** Offline is a normal state, not an error: a calm card that says what still works. */
 @Composable
 fun OfflineBanner(
     modifier: Modifier = Modifier,
     line: String = "Everything on this phone still works.",
 ) {
     Row(
-        modifier.fillMaxWidth().glass(MaterialTheme.shapes.large).padding(16.dp),
+        modifier.fillMaxWidth().card(MaterialTheme.shapes.large).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(painterResource(R.drawable.ic_wifi_off), null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
