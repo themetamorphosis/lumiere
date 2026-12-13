@@ -6,54 +6,54 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Slate and glass. The artwork is the only colour: the chrome is cool slate,
-// off-white and clear glass, with no accent. The main action is a solid pale
-// pill on the dark page and an ink one on the light page.
+// Quiet and neutral. The page is a soft charcoal or warm paper with no colour
+// cast, cards are solid and one step lighter with no outlines, and posters are
+// the only colour. The main action is a solid pill of the opposite tone.
 
-internal val Slate = Color(0xFF1A2025)
-internal val Mist = Color(0xFFE9EEF0)
-internal val Frost = Color(0xFFDCE3E6)
-internal val Ink = Color(0xFF151A1D)
+internal val Charcoal = Color(0xFF0F0F0E)
+internal val Paper = Color(0xFFF0EFEB)
+internal val Bone = Color(0xFFECECE7)
+internal val Ink = Color(0xFF161614)
 private val White = Color(0xFFFFFFFF)
 
 internal val LumiereDark =
     darkColorScheme(
-        primary = Frost,
+        primary = Bone,
         onPrimary = Ink,
-        primaryContainer = Frost,
+        primaryContainer = Bone,
         onPrimaryContainer = Ink,
         inversePrimary = Ink,
-        secondary = Color(0xFFC3CED3),
+        secondary = Color(0xFFC6C6C0),
         onSecondary = Ink,
-        secondaryContainer = Frost,
+        secondaryContainer = Bone,
         onSecondaryContainer = Ink,
-        tertiary = Color(0xFFB4C0C6),
+        tertiary = Color(0xFFB6B6B0),
         onTertiary = Ink,
-        tertiaryContainer = Color(0xFF3A464D),
-        onTertiaryContainer = Color(0xFFE4EAED),
-        background = Slate,
-        onBackground = Color(0xFFF2F5F6),
-        surface = Slate,
-        onSurface = Color(0xFFF2F5F6),
-        surfaceVariant = Color(0xFF2C353B),
-        onSurfaceVariant = Color(0xFFAFBCC2),
-        surfaceTint = Frost,
-        inverseSurface = Frost,
+        tertiaryContainer = Color(0xFF353532),
+        onTertiaryContainer = Bone,
+        background = Charcoal,
+        onBackground = Bone,
+        surface = Charcoal,
+        onSurface = Bone,
+        surfaceVariant = Color(0xFF262624),
+        onSurfaceVariant = Color(0xFF9D9D96),
+        surfaceTint = Bone,
+        inverseSurface = Bone,
         inverseOnSurface = Ink,
         error = Color(0xFFFF9A93),
         onError = Color(0xFF4A0D09),
         errorContainer = Color(0xFF4A1F1D),
         onErrorContainer = Color(0xFFFFDAD6),
-        outline = Color(0xFF74838B),
-        outlineVariant = Color(0xFF323C43),
+        outline = Color(0xFF6F6F69),
+        outlineVariant = Color(0xFF2A2A27),
         scrim = Color(0xFF000000),
-        surfaceBright = Color(0xFF3A444B),
-        surfaceDim = Slate,
-        surfaceContainerLowest = Color(0xFF232A30),
-        surfaceContainerLow = Color(0xFF20272C),
-        surfaceContainer = Color(0xFF262E34),
-        surfaceContainerHigh = Color(0xFF2C353B),
-        surfaceContainerHighest = Color(0xFF333D44),
+        surfaceBright = Color(0xFF373734),
+        surfaceDim = Charcoal,
+        surfaceContainerLowest = Color(0xFF1A1A18),
+        surfaceContainerLow = Color(0xFF1C1C1A),
+        surfaceContainer = Color(0xFF20201E),
+        surfaceContainerHigh = Color(0xFF282826),
+        surfaceContainerHighest = Color(0xFF31312E),
     )
 
 internal val LumiereLight =
@@ -62,38 +62,38 @@ internal val LumiereLight =
         onPrimary = White,
         primaryContainer = Ink,
         onPrimaryContainer = White,
-        inversePrimary = Frost,
-        secondary = Color(0xFF46535A),
+        inversePrimary = Bone,
+        secondary = Color(0xFF4F4F4A),
         onSecondary = White,
         secondaryContainer = Ink,
         onSecondaryContainer = White,
-        tertiary = Color(0xFF46535A),
+        tertiary = Color(0xFF4F4F4A),
         onTertiary = White,
-        tertiaryContainer = Color(0xFFD3DCE0),
+        tertiaryContainer = Color(0xFFDDDCD6),
         onTertiaryContainer = Ink,
-        background = Mist,
+        background = Paper,
         onBackground = Ink,
-        surface = Mist,
+        surface = Paper,
         onSurface = Ink,
-        surfaceVariant = Color(0xFFD9E1E4),
-        onSurfaceVariant = Color(0xFF48555C),
+        surfaceVariant = Color(0xFFE4E3DD),
+        onSurfaceVariant = Color(0xFF5E5F59),
         surfaceTint = Ink,
         inverseSurface = Ink,
-        inverseOnSurface = Mist,
+        inverseOnSurface = Paper,
         error = Color(0xFFB3261E),
         onError = White,
         errorContainer = Color(0xFFFBE4E1),
         onErrorContainer = Color(0xFF5F0B07),
-        outline = Color(0xFF78868D),
-        outlineVariant = Color(0xFFCDD6DA),
+        outline = Color(0xFF86877F),
+        outlineVariant = Color(0xFFE2E1DB),
         scrim = Color(0xFF000000),
         surfaceBright = White,
-        surfaceDim = Color(0xFFD3DCE0),
+        surfaceDim = Color(0xFFDDDCD6),
         surfaceContainerLowest = White,
-        surfaceContainerLow = Color(0xFFF4F7F8),
-        surfaceContainer = Color(0xFFE2E8EB),
-        surfaceContainerHigh = Color(0xFFDCE3E6),
-        surfaceContainerHighest = Color(0xFFD3DCE0),
+        surfaceContainerLow = Color(0xFFF8F7F4),
+        surfaceContainer = Color(0xFFEBEAE5),
+        surfaceContainerHigh = Color(0xFFE4E3DD),
+        surfaceContainerHighest = Color(0xFFDDDCD6),
     )
 
 /**
@@ -114,24 +114,24 @@ data class LumiereColors(
 
 internal val DarkExtras =
     LumiereColors(
-        paper = Frost,
-        onPaper = Ink,
-        onPaperMuted = Color(0xFF46535A),
+        paper = Color(0xFF242422),
+        onPaper = Bone,
+        onPaperMuted = Color(0xFFADADA6),
         glass = Color(0x14FFFFFF),
-        glassLine = Color(0x1FFFFFFF),
-        onArt = Color(0xFFF2F5F6),
-        artGlass = Color(0x59141A1E),
+        glassLine = Color(0x14FFFFFF),
+        onArt = Color(0xFFF2F2EF),
+        artGlass = Color(0x66121210),
     )
 
 internal val LightExtras =
     LumiereColors(
-        paper = White,
-        onPaper = Ink,
-        onPaperMuted = Color(0xFF48555C),
-        glass = Color(0x80FFFFFF),
-        glassLine = Color(0xB3FFFFFF),
-        onArt = Color(0xFFF2F5F6),
-        artGlass = Color(0x59141A1E),
+        paper = Color(0xFF1C1C1A),
+        onPaper = Color(0xFFF3F3EF),
+        onPaperMuted = Color(0xFFADADA6),
+        glass = Color(0x99FFFFFF),
+        glassLine = Color(0x14000000),
+        onArt = Color(0xFFF2F2EF),
+        artGlass = Color(0x66121210),
     )
 
 val LocalLumiereColors = staticCompositionLocalOf { DarkExtras }

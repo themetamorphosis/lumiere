@@ -38,7 +38,6 @@ import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.SectionTitle
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.shell.Page
-import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -178,7 +177,7 @@ private fun Choice(
 
 @Composable
 private fun Line() {
-    HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.lumiere.glassLine)
+    HorizontalDivider(Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable

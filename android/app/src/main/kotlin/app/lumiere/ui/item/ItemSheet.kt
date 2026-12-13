@@ -71,7 +71,6 @@ import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Scene
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.rememberPicture
-import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -303,7 +302,7 @@ private fun Fields(
 }
 
 @Composable
-private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.lumiere.glassLine)
+private fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
 /**
  * A row in a pane: the field's name, small, over what is typed, with no box of

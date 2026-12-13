@@ -35,10 +35,10 @@ class ThemeTest {
     }
 
     @Test
-    fun slateAndMistAndSystemFollowsALightPhone() {
+    fun quietNeutralPagesAndSystemFollowsALightPhone() {
         val seen = pages()
-        assertEquals(Color(0xFF1A2025), seen[ThemeMode.Dark])
-        assertEquals(Color(0xFFE9EEF0), seen[ThemeMode.Light])
+        assertEquals(Color(0xFF0F0F0E), seen[ThemeMode.Dark])
+        assertEquals(Color(0xFFF0EFEB), seen[ThemeMode.Light])
         assertEquals(seen[ThemeMode.Light], seen[ThemeMode.System])
     }
 
@@ -47,6 +47,21 @@ class ThemeTest {
     fun systemFollowsADarkPhone() {
         val seen = pages()
         assertEquals(seen[ThemeMode.Dark], seen[ThemeMode.System])
+    }
+
+    @Test
+    fun pagesAndCardsHaveNoColourCastAndCardsStandAStepAboveThePage() {
+        ui.setContent {
+            listOf(ThemeMode.Light, ThemeMode.Dark).forEach { m ->
+                LumiereTheme(m) {
+                    val c = MaterialTheme.colorScheme
+                    listOf(c.surface, c.surfaceContainerLowest, c.surfaceContainer, c.surfaceContainerHighest, c.onSurface)
+                        .forEach { assertTrue("$m $it", maxOf(it.red, it.green, it.blue) - minOf(it.red, it.green, it.blue) < 0.03f) }
+                    assertTrue("$m card", c.surfaceContainerLowest.luminance() > c.surface.luminance())
+                }
+            }
+        }
+        ui.waitForIdle()
     }
 
     @Test
@@ -64,6 +79,8 @@ class ThemeTest {
                     pairs += Triple("$m page", c.surface, c.onSurface)
                     pairs += Triple("$m page muted", c.surface, c.onSurfaceVariant)
                     pairs += Triple("$m card muted", c.surfaceContainerLowest, c.onSurfaceVariant)
+                    pairs += Triple("$m card", c.surfaceContainerLowest, c.onSurface)
+                    pairs += Triple("$m raised muted", c.surfaceContainerHigh, c.onSurfaceVariant)
                     pairs += Triple("$m container", c.primaryContainer, c.onPrimaryContainer)
                     val pane = MaterialTheme.lumiere.glass.compositeOver(c.surface)
                     glass += Triple("$m glass", pane, c.onSurface)

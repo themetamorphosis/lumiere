@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The app opens dark (its default theme), so the window is slate before the first frame. -->
-    <color name="window_background">#1A2025</color>
-    <color name="slate">#1A2025</color>
-    <color name="frost">#DCE3E6</color>
+    <!-- The app opens dark (its default theme), so the window is the page colour before the first frame. -->
+    <color name="window_background">#0F0F0E</color>
+    <color name="slate">#0F0F0E</color>
+    <color name="frost">#ECECE7</color>
 </resources>

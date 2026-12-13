@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import app.lumiere.data.Prefs
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.SectionTitle
-import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.first
@@ -42,7 +41,7 @@ fun CatalogueSettings(
         SectionTitle("Catalogue")
         Panel {
             KeySetting(prefs, writes)
-            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.lumiere.glassLine)
+            HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
             ServerSetting(prefs, writes)
         }
         Hint(
