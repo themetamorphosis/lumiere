@@ -118,6 +118,10 @@ kotlin {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(layout.projectDirectory.file("compose-stability.conf"))
+}
+
 ktlint {
     version.set(libs.versions.ktlint)
     android.set(true)

@@ -54,7 +54,7 @@ fun AboutTitle(
         if (details.cast.isNotEmpty()) {
             SectionTitle("Cast")
             LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(details.cast) { Person(it) }
+                items(details.cast, contentType = { "person" }) { Person(it) }
             }
         }
     }

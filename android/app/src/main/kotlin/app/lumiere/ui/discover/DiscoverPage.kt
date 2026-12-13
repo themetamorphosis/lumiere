@@ -222,7 +222,9 @@ private fun Row(
                 if (found.stale != null) Note("Last updated ${agoText(found.fetchedAt, System.currentTimeMillis())}")
                 if (found.value.isEmpty()) Note("Nothing matches.")
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(found.value) { title ->
+                    // A catalogue can list a title twice, and a key must be its own.
+                    val titles = found.value.distinctBy { "${it.tmdbId} ${it.title} ${it.year}" }
+                    items(titles, key = { "${it.tmdbId} ${it.title} ${it.year}" }, contentType = { "poster" }) { title ->
                         PosterCard(
                             title.title,
                             title.year,

@@ -150,7 +150,7 @@ fun ShelfPage(
                 } else if (shelf.matching == 0) {
                     wide("none") { NothingMatches { view.value = view.value.widened() } }
                 } else {
-                    items(shelf.items, key = { it.id }) { item ->
+                    items(shelf.items, key = { it.id }, contentType = { v.grid }) { item ->
                         if (v.grid) Tile(item, actions) else Line(item, actions)
                     }
                 }

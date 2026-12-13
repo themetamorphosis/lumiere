@@ -162,7 +162,7 @@ private fun Posters(
                 .PaddingValues(horizontal = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        items(items, key = { it.id }) { item ->
+        items(items, key = { it.id }, contentType = { "poster" }) { item ->
             PosterCard(
                 item.title,
                 item.year,
