@@ -334,7 +334,7 @@ Every web feature has a home in the app. **L** = works in Local mode, **A** = Ac
 **Rules that come out of this research:**
 
 1. Posters are the colour. The chrome stays quiet so artwork carries each screen.
-2. Glass is for what floats over scenery or artwork: the tab bar, buttons, segmented controls and panes. Text on it must stay readable with the blur off.
+2. Glass is for what floats over scenery or artwork: the tab bar, buttons, menus, segmented controls and panes. Text on it must stay readable with the blur off.
 3. One job per screen and one main action, as in the ticket app.
 4. Offline is a normal state, not an error. Show a calm banner and keep working.
 5. Never show a blank screen. Use skeleton posters while loading and an icon + line + action when empty.
