@@ -12,7 +12,7 @@ ANDROID_RUN   := docker run --rm -u $(UID_GID) -e HOME=/repo/.cache/home -e GRAD
 GRADLE        := $(ANDROID_RUN) $(ANDROID_IMAGE) ./gradlew --no-daemon --console=plain
 
 .PHONY: up down logs test test-api test-web lint promote-admin \
-	android-cache android-image android-lint android-test android-build android-apk \
+	android-cache android-image android-lint android-test android-build android-apk android-release android-jank \
 	no-pragmas verify verify-android
 
 up:            ## Build and start the full stack
@@ -61,6 +61,17 @@ android-build: android-cache android-image ## Unsigned release APK (minified), a
 android-apk: android-cache android-image ## Debug APK: make android-apk [API=https://…/api/v1] [WEB=web.host] (API defaults to the local stack)
 	$(GRADLE) :app:assembleDebug $(if $(API),-Plumiere.apiBaseUrl=$(API)) $(if $(WEB),-Plumiere.webHost=$(WEB))
 	@echo "APK: android/app/build/outputs/apk/debug/app-debug.apk"
+
+# A signed, minified APK to install on a phone. Set ANDROID_KEYSTORE (a path under
+# .cache/) with LUMIERE_KEYSTORE_PASSWORD, LUMIERE_KEY_ALIAS and LUMIERE_KEY_PASSWORD
+# to sign with your release key. Without it, a throwaway key made once in
+# .cache/signing is used: good for testing on your own phone, never for a release.
+android-release: android-cache android-image ## Signed release APK: lumiere-<version>.apk
+	$(ANDROID_RUN) -e ANDROID_KEYSTORE=$(ANDROID_KEYSTORE) -e LUMIERE_KEYSTORE_PASSWORD -e LUMIERE_KEY_ALIAS -e LUMIERE_KEY_PASSWORD \
+		$(ANDROID_IMAGE) sh ../scripts/android-release.sh
+
+android-jank: ## Frame times on the connected phone: make android-jank [PKG=com.lumiere.app]
+	sh scripts/android-jank.sh $(PKG)
 
 # ---------- Gate ----------
 

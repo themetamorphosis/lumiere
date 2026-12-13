@@ -31,6 +31,10 @@ val debugApiBaseUrl: String = apiBaseUrl.ifEmpty { "http://10.0.2.2:8000/api/v1"
 // Where the web app is, so its password reset and share links open the app: make android-apk WEB=lumiere.example.com
 val webHost: String = providers.gradleProperty("lumiere.webHost").getOrElse("lumiere.example.com")
 
+// A signing key, given only to make android-release: a path and passwords in the
+// environment, never in git. Without it the release APK stays unsigned.
+val releaseKeystore = providers.environmentVariable("LUMIERE_KEYSTORE")
+
 android {
     namespace = "app.lumiere"
     buildToolsVersion = "37.0.0"
@@ -50,6 +54,17 @@ android {
         manifestPlaceholders["webHost"] = webHost
     }
 
+    signingConfigs {
+        if (releaseKeystore.isPresent) {
+            create("release") {
+                storeFile = file(releaseKeystore.get())
+                storePassword = providers.environmentVariable("LUMIERE_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("LUMIERE_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("LUMIERE_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -59,6 +74,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            if (releaseKeystore.isPresent) signingConfig = signingConfigs.getByName("release")
         }
     }
 
