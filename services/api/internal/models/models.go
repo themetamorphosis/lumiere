@@ -80,22 +80,36 @@ type WatchlistItem struct {
 	Runtime     *int       `json:"runtime"`
 	CreatedAt   *time.Time `json:"createdAt"`
 	UpdatedAt   *time.Time `json:"updatedAt"`
+	TvmazeID    *int64     `json:"tvmazeId"`
+	MalID       *int64     `json:"malId"`
+	// Episodes per season, for a show typed by hand.
+	Seasons []int `json:"seasons"`
+	// When a film was watched, in epoch milliseconds.
+	WatchedAt []int64 `json:"watchedAt"`
+	// A show's ticks; filled in by the handlers that answer with them.
+	Episodes []Tick `json:"episodes"`
 }
+
+// Tick is one watched episode: season, number, plays and when last, in milliseconds.
+type Tick []int64
 
 const WatchlistColumns = `id, "userId", title, "mediaType", "tmdbId", status, COALESCE(favorite, false),
 	COALESCE(genres, '{}'), notes, description, year, "endYear", COALESCE(running, false), "coverUrl",
-	runtime, "createdAt", "updatedAt"`
+	runtime, "createdAt", "updatedAt", "tvmazeId", "malId", seasons, "watchedAt"`
 
 func ScanWatchlistItem(row pgx.Row) (*WatchlistItem, error) {
 	i := &WatchlistItem{}
 	err := row.Scan(&i.ID, &i.UserID, &i.Title, &i.MediaType, &i.TmdbID, &i.Status, &i.Favorite,
 		&i.Genres, &i.Notes, &i.Description, &i.Year, &i.EndYear, &i.Running, &i.CoverURL,
-		&i.Runtime, &i.CreatedAt, &i.UpdatedAt)
+		&i.Runtime, &i.CreatedAt, &i.UpdatedAt, &i.TvmazeID, &i.MalID, &i.Seasons, &i.WatchedAt)
 	if err != nil {
 		return nil, err
 	}
 	if i.Genres == nil {
 		i.Genres = []string{}
+	}
+	if i.Episodes == nil {
+		i.Episodes = []Tick{}
 	}
 	return i, nil
 }
@@ -117,13 +131,30 @@ type PublicWatchlistItem struct {
 	Runtime     *int       `json:"runtime"`
 	CreatedAt   *time.Time `json:"createdAt"`
 	UpdatedAt   *time.Time `json:"updatedAt"`
+	// Progress through a show; never which day, and never a note.
+	EpisodesWatched int          `json:"episodesWatched"`
+	LastEpisode     *LastEpisode `json:"lastEpisode"`
+}
+
+// LastEpisode is the furthest episode ticked.
+type LastEpisode struct {
+	Season int64 `json:"season"`
+	Number int64 `json:"number"`
 }
 
 func (i *WatchlistItem) Public() PublicWatchlistItem {
-	return PublicWatchlistItem{ID: i.ID, Title: i.Title, MediaType: i.MediaType, Status: i.Status,
+	out := PublicWatchlistItem{ID: i.ID, Title: i.Title, MediaType: i.MediaType, Status: i.Status,
 		Favorite: i.Favorite, Genres: i.Genres, Description: i.Description, Year: i.Year,
 		EndYear: i.EndYear, Running: i.Running, CoverURL: i.CoverURL, Runtime: i.Runtime,
 		CreatedAt: i.CreatedAt, UpdatedAt: i.UpdatedAt}
+	// Ticks are in order, so the last is the furthest. Specials never count.
+	for _, t := range i.Episodes {
+		if t[0] > 0 {
+			out.EpisodesWatched++
+			out.LastEpisode = &LastEpisode{t[0], t[1]}
+		}
+	}
+	return out
 }
 
 type ShareLink struct {

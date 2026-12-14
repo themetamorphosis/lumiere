@@ -125,6 +125,7 @@ func (s *Server) Router() http.Handler {
 			m.Get("/top-rated", s.limit("media-list", 120, time.Minute, s.topRated))
 			m.Get("/discover", s.limit("media-list", 120, time.Minute, s.discover))
 			m.Get("/details", s.limit("media-list", 120, time.Minute, s.details))
+			m.Get("/tv/{id}/seasons/{n}", s.limit("media-list", 120, time.Minute, s.season))
 		})
 		api.Post("/upload", s.authed(s.limitUser("upload", 20, time.Minute, s.uploadAvatar)))
 		api.Post("/snapshots", s.authed(s.limitUser("upload", 20, time.Minute, s.uploadSnapshot)))
@@ -135,6 +136,10 @@ func (s *Server) Router() http.Handler {
 			wl.Patch("/{id}/toggle-favorite", s.authed(s.toggleFavorite))
 			wl.Patch("/{id}", s.authed(s.updateWatchlistItem))
 			wl.Delete("/{id}", s.authed(s.deleteWatchlistItem))
+			wl.Get("/{id}/episodes", s.authed(s.listEpisodes))
+			wl.Put("/{id}/episodes/{season}/{number}", s.authed(s.oneEpisode(true)))
+			wl.Delete("/{id}/episodes/{season}/{number}", s.authed(s.oneEpisode(false)))
+			wl.Post("/{id}/episodes/mark", s.authed(s.markEpisodes))
 		})
 		api.Route("/share", func(sh chi.Router) {
 			sh.Get("/", s.authed(s.listShareLinks))

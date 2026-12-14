@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -38,6 +39,12 @@ type itemInput struct {
 	Running     *bool    `json:"running"`
 	CoverURL    *string  `json:"coverUrl"`
 	Runtime     *int     `json:"runtime"`
+	TvmazeID    *int64   `json:"tvmazeId"`
+	MalID       *int64   `json:"malId"`
+	Seasons     []int    `json:"seasons"`
+	WatchedAt   []int64  `json:"watchedAt"`
+	// Ticks brought along by a library being moved, or a delete being undone.
+	Episodes []models.Tick `json:"episodes"`
 }
 
 func (in *itemInput) validate(v *httpx.Validation, prefix string) {
@@ -62,6 +69,18 @@ func (in *itemInput) validate(v *httpx.Validation, prefix string) {
 	if in.Genres == nil {
 		in.Genres = []string{}
 	}
+	for field, id := range map[string]*int64{"tvmazeId": in.TvmazeID, "malId": in.MalID} {
+		if id != nil && (*id <= 0 || *id > maxTmdbID) {
+			v.Add(prefix+field, "Input should be a positive catalogue id")
+		}
+	}
+	if in.Seasons == nil {
+		in.Seasons = []int{}
+	}
+	if in.WatchedAt == nil {
+		in.WatchedAt = []int64{}
+	}
+	validWatched(v, prefix, in.WatchedAt, in.Seasons, in.Episodes)
 }
 
 func metadataMissing(field string, it *models.WatchlistItem) bool {
@@ -118,6 +137,7 @@ func (in *itemInput) toItem(userID string) *models.WatchlistItem {
 		ID: uuid.NewString(), UserID: userID, Title: in.Title, MediaType: in.MediaType, TmdbID: in.TmdbID,
 		Status: in.Status, Genres: in.Genres, Notes: in.Notes, Description: in.Description,
 		Year: in.Year, EndYear: in.EndYear, CoverURL: in.CoverURL, Runtime: in.Runtime,
+		TvmazeID: in.TvmazeID, MalID: in.MalID, Seasons: in.Seasons, WatchedAt: in.WatchedAt,
 	}
 	if in.Favorite != nil {
 		it.Favorite = *in.Favorite
@@ -129,12 +149,13 @@ func (in *itemInput) toItem(userID string) *models.WatchlistItem {
 }
 
 const insertItemSQL = `INSERT INTO "WatchlistItem" (id, "userId", title, "mediaType", "tmdbId", status, favorite,
-	genres, notes, description, year, "endYear", running, "coverUrl", runtime)
-	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`
+	genres, notes, description, year, "endYear", running, "coverUrl", runtime, "tvmazeId", "malId", seasons, "watchedAt")
+	VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`
 
 func itemArgs(it *models.WatchlistItem) []any {
 	return []any{it.ID, it.UserID, it.Title, it.MediaType, it.TmdbID, it.Status, it.Favorite, it.Genres,
-		it.Notes, it.Description, it.Year, it.EndYear, it.Running, it.CoverURL, it.Runtime}
+		it.Notes, it.Description, it.Year, it.EndYear, it.Running, it.CoverURL, it.Runtime,
+		it.TvmazeID, it.MalID, it.Seasons, it.WatchedAt}
 }
 
 // enrichLater fills missing metadata in the background, keeping it tied to
@@ -226,6 +247,16 @@ func (s *Server) listWatchlist(w http.ResponseWriter, r *http.Request) {
 		}
 		items = append(items, it)
 	}
+	ticks, err := ticksWhere(r.Context(), s.DB, `i."userId" = $1`, u.ID)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	for _, it := range items {
+		if found := ticks[it.ID]; found != nil {
+			it.Episodes = found
+		}
+	}
 	httpx.JSON(w, 200, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset,
 		"has_more": limit > 0 && offset+limit < total})
 }
@@ -267,6 +298,12 @@ func (s *Server) insertItem(ctx context.Context, userID string, in *itemInput) (
 		return nil, errStatus{400, "Item already exists in your watchlist"}
 	}
 	if err != nil {
+		return nil, err
+	}
+	if err := saveTicks(ctx, s.DB, created.ID, in.Episodes); err != nil {
+		return nil, err
+	}
+	if err := withTicks(ctx, s.DB, created); err != nil {
 		return nil, err
 	}
 	if anyMetadataMissing(created) {
@@ -390,6 +427,10 @@ func (s *Server) batchImport(w http.ResponseWriter, r *http.Request) {
 				s.internal(w, r, err)
 				return
 			}
+			if err := saveTicks(r.Context(), tx, id, items[pending[id]].Episodes); err != nil {
+				s.internal(w, r, err)
+				return
+			}
 			results[pending[id]] = "imported"
 			inserted++
 		}
@@ -499,6 +540,36 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 			it.Title = *t
 		}
 	}
+	wasWatched := it.Status == "watched"
+	id := func(field string, dst **int64) {
+		if !p.Has(field) {
+			return
+		}
+		var val *int64
+		if _, err := p.Get(field, &val); err != nil || val != nil && (*val <= 0 || *val > maxTmdbID) {
+			v.Add(field, "Input should be a positive catalogue id")
+			return
+		}
+		*dst = val
+	}
+	id("tvmazeId", &it.TvmazeID)
+	id("malId", &it.MalID)
+	if p.Has("seasons") {
+		var seasons []int
+		if _, err := p.Get("seasons", &seasons); err != nil {
+			v.Add("seasons", "Input should be a list of episode counts")
+		} else {
+			it.Seasons = append([]int{}, seasons...)
+		}
+	}
+	if p.Has("watchedAt") {
+		var watched []int64
+		if _, err := p.Get("watchedAt", &watched); err != nil {
+			v.Add("watchedAt", "Input should be a list of times")
+		} else {
+			it.WatchedAt = append([]int64{}, watched...)
+		}
+	}
 	if p.Has("status") {
 		var st string
 		if _, err := p.Get("status", &st); err != nil || !validate.Statuses[st] {
@@ -526,16 +597,21 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 	integer("year", &it.Year)
 	integer("endYear", &it.EndYear)
 	integer("runtime", &it.Runtime)
+	validWatched(v, "", it.WatchedAt, it.Seasons, nil)
+	// A film just finished was watched today, unless the request says when.
+	if it.MediaType == "movie" && it.Status == "watched" && !wasWatched && len(it.WatchedAt) == 0 && !p.Has("watchedAt") {
+		it.WatchedAt = []int64{time.Now().UnixMilli()}
+	}
 	if !v.OK() {
 		v.Write(w)
 		return
 	}
 	updated, err := models.ScanWatchlistItem(tx.QueryRow(r.Context(), `UPDATE "WatchlistItem" SET
 		title=$3, status=$4, favorite=$5, genres=$6, notes=$7, description=$8, year=$9, "endYear"=$10,
-		running=$11, "coverUrl"=$12, runtime=$13, "updatedAt"=now()
+		running=$11, "coverUrl"=$12, runtime=$13, "tvmazeId"=$14, "malId"=$15, seasons=$16, "watchedAt"=$17, "updatedAt"=now()
 		WHERE id=$1 AND "userId"=$2 RETURNING `+models.WatchlistColumns,
 		it.ID, it.UserID, it.Title, it.Status, it.Favorite, it.Genres, it.Notes, it.Description, it.Year,
-		it.EndYear, it.Running, it.CoverURL, it.Runtime))
+		it.EndYear, it.Running, it.CoverURL, it.Runtime, it.TvmazeID, it.MalID, it.Seasons, it.WatchedAt))
 	if db.IsUniqueViolation(err) {
 		httpx.Error(w, 400, "Item already exists in your watchlist")
 		return
@@ -545,6 +621,10 @@ func (s *Server) updateWatchlistItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	if err := withTicks(r.Context(), tx, updated); err != nil {
 		s.internal(w, r, err)
 		return
 	}
