@@ -51,6 +51,9 @@ internal fun statsImage(
     write("LUMIÈRE", 156f, 40f, 800)
     write(d.hoursWatched.toString(), 440f, 240f, 800)
     write(if (d.hoursWatched == 1) "hour watched" else "hours watched", 520f, 52f, 300, muted)
+    if (d.episodesWatched > 0) {
+        write(if (d.episodesWatched == 1) "1 episode" else "${d.episodesWatched} episodes", 600f, 52f, 700)
+    }
     d.statuses.forEachIndexed { i, status ->
         val x = EDGE + i * (SIDE - 2 * EDGE) / d.statuses.size
         write(status.count.toString(), 720f, 96f, 800, x = x)

@@ -24,6 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
@@ -33,9 +34,12 @@ import app.lumiere.core.library.ActivityKind
 import app.lumiere.core.library.ShelfView
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
+import app.lumiere.core.progress.Progress
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PosterCard
+import app.lumiere.ui.common.ProgressNote
 import app.lumiere.ui.common.SectionTitle
 import app.lumiere.ui.common.rememberPicture
 
@@ -48,13 +52,14 @@ import app.lumiere.ui.common.rememberPicture
 internal fun DashboardSections(
     d: Dashboard,
     open: (Item) -> Unit,
+    next: (Item, EpisodeRef) -> Unit,
     onShow: (ShelfView) -> Unit,
     onShare: () -> Unit,
 ) {
     Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(top = 16.dp)) {
         if (d.continueWatching.isNotEmpty()) {
             Heading("Continue watching")
-            Posters(d.continueWatching, favorite = false, open)
+            Posters(d.continueWatching, favorite = false, open) { item -> UpNext(item, d.progress[item.id], next) }
         }
         Heading("Your numbers")
         Inset { StatBento(d, onShow) }
@@ -107,11 +112,13 @@ private fun StatBento(
 ) {
     val hours = "${counted(d.hoursWatched, "hour")} watched"
     val rest = "${counted(d.total, "title")}, ${d.addedThisWeek} added this week"
+    val episodes = if (d.episodesWatched > 0) "${counted(d.episodesWatched, "episode")} watched" else null
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Panel(Modifier.saidAs("$hours, $rest")) {
+        Panel(Modifier.saidAs(listOfNotNull(hours, episodes, rest).joinToString(", "))) {
             Column(Modifier.padding(20.dp)) {
                 Text(d.hoursWatched.toString(), style = MaterialTheme.typography.displayMedium)
                 Text(if (d.hoursWatched == 1) "hour watched" else "hours watched", style = MaterialTheme.typography.titleSmall)
+                episodes?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
                 Text(rest, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -155,6 +162,7 @@ private fun Posters(
     items: List<Item>,
     favorite: Boolean,
     open: (Item) -> Unit,
+    under: @Composable (Item) -> Unit = {},
 ) {
     LazyRow(
         contentPadding =
@@ -163,16 +171,41 @@ private fun Posters(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(items, key = { it.id }, contentType = { "poster" }) { item ->
-            PosterCard(
-                item.title,
-                item.year,
-                onClick = { open(item) },
-                modifier = Modifier.width(112.dp),
-                favorite = favorite,
-                poster = rememberPicture(item.poster, 112.dp),
-            )
+            Column(Modifier.width(112.dp)) {
+                PosterCard(
+                    item.title,
+                    item.year,
+                    onClick = { open(item) },
+                    favorite = favorite,
+                    poster = rememberPicture(item.poster, 112.dp),
+                )
+                under(item)
+            }
         }
     }
+}
+
+/** A show's next episode, with a button that ticks it from here. */
+@Composable
+private fun UpNext(
+    item: Item,
+    progress: Progress?,
+    next: (Item, EpisodeRef) -> Unit,
+) {
+    val episode = progress?.next ?: return
+    ProgressNote(progress, Modifier.padding(horizontal = 6.dp))
+    Text(
+        listOfNotNull("Next: ${episode.ref.label}", episode.name).joinToString(", "),
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = 2,
+        minLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+    )
+    OutlinedButton(
+        onClick = { next(item, episode.ref) },
+        modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Watched ${episode.ref.label} of ${item.title}" },
+    ) { Text("+1") }
 }
 
 private val ActivityKind.said: String
@@ -184,6 +217,7 @@ private val ActivityKind.said: String
             ActivityKind.WISHLISTED -> "moved to the wishlist"
             ActivityKind.FAVOURITED -> "added to favourites"
             ActivityKind.EDITED -> "edited"
+            ActivityKind.EPISODE -> "watched an episode"
         }
 
 /** What happened lately, a title to a row. */

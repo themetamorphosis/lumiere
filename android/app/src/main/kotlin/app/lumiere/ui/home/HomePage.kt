@@ -29,6 +29,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,8 +52,10 @@ import app.lumiere.core.library.HomeFeed
 import app.lumiere.core.library.Library
 import app.lumiere.core.library.ShelfView
 import app.lumiere.core.library.homeFeed
+import app.lumiere.core.media.Problem
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
@@ -76,6 +79,9 @@ class HomeActions(
     val more: () -> Unit,
     val markWatched: (Item) -> Unit,
     val startWatching: (Item) -> Unit,
+    /** Ticks a show's next episode. */
+    val next: (Item, EpisodeRef) -> Unit,
+    val refresh: suspend (Item) -> Problem?,
 )
 
 // How many titles can be swiped through.
@@ -98,6 +104,16 @@ fun HomePage(
         value = library.homeFeed(SPOTLIGHT) to library.dashboard(System.currentTimeMillis(), ZoneId.systemDefault())
     }
     val items = read?.first?.items.orEmpty()
+    // The shows under way may have new episodes, which only their lists know.
+    val watching =
+        read
+            ?.second
+            ?.continueWatching
+            .orEmpty()
+    val connected = online()
+    LaunchedEffect(watching.map { it.id }, connected) {
+        if (connected) watching.forEach { val _ = actions.refresh(it) }
+    }
     val scroll = rememberScrollState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -138,7 +154,7 @@ fun HomePage(
                         ) { PrimaryButton(onClick = actions.add) { Text("Add a title") } }
                     } else {
                         Spotlight(status, items, pager, actions)
-                        DashboardSections(dashboard, actions.open, onShow) {
+                        DashboardSections(dashboard, actions.open, actions.next, onShow) {
                             scope.launch { context.startActivity(withContext(Dispatchers.IO) { statsShare(context, dashboard) }) }
                         }
                     }

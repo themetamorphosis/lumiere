@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
+import app.lumiere.core.progress.Progress
 import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.Backdrop
@@ -70,12 +73,16 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     favorite: Boolean = false,
     poster: ImageBitmap? = null,
+    /** How far into a show, under its year. */
+    progress: Progress? = null,
+    onHold: (() -> Unit)? = null,
 ) {
-    val described = listOfNotNull(title, year?.toString(), "favourite".takeIf { favorite }).joinToString(", ")
+    val far = progress?.last?.label
+    val described = listOfNotNull(title, year?.toString(), "favourite".takeIf { favorite }, far).joinToString(", ")
     Column(
         modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
+            .combinedClickable(onLongClick = onHold, onClick = onClick)
             .semantics { contentDescription = described },
     ) {
         // Room below the year, so the ripple's rounded corner never clips it.
@@ -102,6 +109,23 @@ fun PosterCard(
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
+            ProgressNote(progress, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp))
+        }
+    }
+}
+
+/** "S2 · E5" over a thin bar, for a show with something ticked; nothing otherwise. */
+@Composable
+fun ProgressNote(
+    progress: Progress?,
+    modifier: Modifier = Modifier,
+) {
+    val last = progress?.last ?: return
+    Column(modifier) {
+        Text(last.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // Without a list of episodes there is nothing to measure against.
+        if (progress.aired > 0) {
+            LinearProgressIndicator({ progress.fraction }, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp))
         }
     }
 }

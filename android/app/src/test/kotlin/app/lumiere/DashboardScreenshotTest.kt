@@ -72,7 +72,10 @@ class DashboardScreenshotTest {
     fun sharedPicture() {
         val graph = stocked(ThemeMode.Dark)
         val stats = runBlocking { graph.library.dashboard(System.currentTimeMillis(), ZoneOffset.UTC) }
-        save("stats-card", statsImage(ApplicationProvider.getApplicationContext<Context>(), stats))
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        save("stats-card", statsImage(context, stats))
+        save("stats-card-episode", statsImage(context, stats.copy(episodesWatched = 1)))
+        save("stats-card-episodes", statsImage(context, stats.copy(episodesWatched = 24)))
     }
 
     private fun home(

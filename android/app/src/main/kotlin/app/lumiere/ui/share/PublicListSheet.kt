@@ -98,7 +98,8 @@ private fun LazyListScope.listContent(list: PublicList) {
 @Composable
 private fun TitleRow(item: PublicItem) {
     val picture = rememberPreview(item.coverUrl)
-    val facts = listOfNotNull(item.year?.toString(), item.mediaType.label, item.status.label).joinToString(" · ")
+    val facts =
+        listOfNotNull(item.year?.toString(), item.mediaType.label, item.status.label, item.lastEpisode?.label).joinToString(" · ")
     ListItem(
         leadingContent = {
             Artwork(item.title, picture, Modifier.size(width = 44.dp, height = 66.dp).clip(RoundedCornerShape(10.dp)))
