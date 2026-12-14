@@ -16,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.lumiere.AppGraph
 import app.lumiere.core.settings.AppMode
@@ -28,6 +29,7 @@ import app.lumiere.ui.common.fade
 import app.lumiere.ui.share.PublicListSheet
 import app.lumiere.ui.shell.Notices
 import app.lumiere.ui.shell.Shell
+import app.lumiere.ui.shell.UpdatePrompt
 import app.lumiere.ui.theme.LumiereTheme
 import app.lumiere.ui.welcome.WelcomeScreen
 import kotlinx.coroutines.flow.map
@@ -48,6 +50,11 @@ fun LumiereApp(graph: AppGraph) {
     // Null until settings are read, so neither the welcome nor the shell flashes up by mistake.
     val choice by remember(graph) { graph.prefs.mode.map(::Choice) }.collectAsStateWithLifecycle(null)
     val scope = graph.scope
+    // Each time the app comes back to the front, so a phone left open for days still hears of a new version.
+    LifecycleStartEffect(graph) {
+        graph.checkForUpdate()
+        onStopOrDispose {}
+    }
     var signingIn by rememberSaveable { mutableStateOf(false) }
     // The token of a reset link being used, kept with the screen once taken from the graph.
     var resetting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,6 +117,7 @@ fun LumiereApp(graph: AppGraph) {
                 )
             }
             viewing?.let { slug -> PublicListSheet(graph, slug) { viewing = null } }
+            UpdatePrompt(graph.updater, graph.installer)
             resetting?.let { token ->
                 ResetSheet(
                     graph,

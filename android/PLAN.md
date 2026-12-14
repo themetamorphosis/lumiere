@@ -674,8 +674,8 @@ Settings (dark and light) are attached to the phase and approved by the user.
 **Done when**: a signed APK installs from the release page, and a newer build offers itself and installs.
 
 Built so far: `make android-keygen` (run once by the owner) and `.github/workflows/release.yml`,
-which signs the APK for a `v*` tag and attaches it with `latest.json`. Still to do: the in-app update
-check, the privacy screen, and the walk on a phone.
+which signs the APK for a `v*` tag and attaches it with `latest.json`. The in-app update check is in
+(`core/update`). Still to do: the privacy screen, and the walk on a phone.
 
 ### Phase 13: Telegram backup
 

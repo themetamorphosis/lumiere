@@ -28,12 +28,15 @@ import app.lumiere.core.media.TvMazeSource
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.social.Poller
 import app.lumiere.core.social.Social
+import app.lumiere.core.update.Updater
 import app.lumiere.data.AesGcmCipher
 import app.lumiere.data.AutoBackupWorker
 import app.lumiere.data.EnrichWorker
+import app.lumiere.data.Installer
 import app.lumiere.data.KeystoreKey
 import app.lumiere.data.LibraryFiles
 import app.lumiere.data.Prefs
+import app.lumiere.data.SessionInstaller
 import app.lumiere.data.TokenVault
 import app.lumiere.data.onlineFlow
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +49,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import java.io.File
 import javax.crypto.SecretKey
 
@@ -93,7 +98,21 @@ class AppGraph(
     sessionKey: () -> SecretKey = KeystoreKey(),
     /** How often friends and chats are checked while the app is in front, in milliseconds. */
     pollEvery: Long = 15_000,
+    /** The GitHub releases this app's newer versions are published in. */
+    releases: String = "https://github.com/themetamorphosis/lumiere/releases/",
+    /** Only a release build looks for a newer app; debug builds are installed by hand. */
+    private val checkUpdates: Boolean = !BuildConfig.DEBUG,
+    val installer: Installer = SessionInstaller(context.applicationContext),
 ) {
+    /** Newer versions of this app. */
+    val updater =
+        Updater(releases.toHttpUrl(), OkHttpClient(), BuildConfig.VERSION_CODE, File(context.cacheDir, "updates"), scope, Dispatchers.IO)
+
+    /** Looks for a newer app (release builds only). */
+    fun checkForUpdate() {
+        if (checkUpdates) updater.check()
+    }
+
     val prefs = Prefs(PreferenceDataStoreFactory.create { context.preferencesDataStoreFile(prefsFile) })
     private val local = LocalLibrary(BundledSQLiteDriver(), context.getDatabasePath(databaseName).path)
 

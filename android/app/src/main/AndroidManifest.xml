@@ -6,6 +6,9 @@
     <!-- To look titles up and fetch their posters. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- To install its own updates; Android still asks every time. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- The library lives on the phone; it leaves only in a backup file the person makes. -->
     <application
         android:name=".LumiereApplication"
@@ -44,6 +47,10 @@
                 <data android:pathPrefix="/share/" />
             </intent-filter>
         </activity>
+        <!-- Hears how installing an update went. -->
+        <receiver
+            android:name=".data.InstallReceiver"
+            android:exported="false" />
         <!-- Hands another app a picture to share, such as the stats card. -->
         <provider
             android:name="androidx.core.content.FileProvider"

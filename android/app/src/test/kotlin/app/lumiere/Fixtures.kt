@@ -22,6 +22,7 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
+import app.lumiere.data.Installer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -56,6 +57,10 @@ fun testGraph(
     scheduleBackups: (BackupEvery) -> Unit = {},
     /** How often friends and chats are checked, in milliseconds: quick, so tests need not wait. */
     pollEvery: Long = 150,
+    /** Where newer apps are looked for; only an update test asks. */
+    releases: String = "$NOWHERE/releases/",
+    checkUpdates: Boolean = false,
+    installer: Installer = Installer { true },
 ): AppGraph {
     val name = "test-${UUID.randomUUID()}"
     val graph =
@@ -70,6 +75,9 @@ fun testGraph(
             scheduleBackups = scheduleBackups,
             sessionKey = { TEST_KEY },
             pollEvery = pollEvery,
+            releases = releases,
+            checkUpdates = checkUpdates,
+            installer = installer,
         )
     runBlocking {
         if (server != null) graph.prefs.setServer(server)

@@ -69,6 +69,12 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Tokens** live only in `TokenVault` (Keystore AES-GCM). Tests pass `sessionKey = { TEST_KEY }`, since Robolectric has no Keystore.
 - **App tests** sign in against `FakeLumiere`, a whole server in memory (`testGraph(server = …)`, then `signInTo`).
 
+## Updates
+
+- `core/update/Updater` reads `latest.json` from the newest GitHub release (written by `.github/workflows/release.yml`) each time the app comes to the front, accepts only an APK of those releases with a matching SHA-256, and `data/Install.kt` hands it to Android; `ui/shell/Update.kt` is the dialog, and the row under More that brings it back after Later.
+- Release builds only (`AppGraph(checkUpdates)`); tests pass their own `releases` address and `Installer` to `testGraph`.
+- An update reaches phones only when a version tag is released, and installs only over an app signed with the same key.
+
 ## Share links
 
 - **Calls are extensions** on `LumiereApi` in `core/share/ShareApi.kt`, so the client itself is untouched. `publicList` is anonymous (`authed = false`): the session is never sent, and the viewer works with no account.

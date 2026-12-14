@@ -292,7 +292,10 @@ fun Shell(
                                                         { stack.add(it) },
                                                         back,
                                                         { AccountSettings(graph, mode, onSignIn) },
-                                                    ) { CatalogueSettings(graph.prefs, graph.scope) }
+                                                    ) {
+                                                        CatalogueSettings(graph.prefs, graph.scope)
+                                                        UpdateRow(graph.updater)
+                                                    }
                                                 }
 
                                                 Place.Data -> {
