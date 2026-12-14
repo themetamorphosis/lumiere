@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -212,13 +211,13 @@ private fun Spotlight(
     }
 }
 
-/** The title's artwork, name and facts on a solid card, with one button. */
+/** The title's artwork, name and facts straight on the page, with one button. */
 @Composable
 private fun HeroCard(
     item: Item,
     actions: HomeActions,
 ) {
-    val k = MaterialTheme.lumiere
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val (label, act) =
         when (item.status) {
             Status.WATCHING -> "Mark as watched" to actions.markWatched
@@ -230,7 +229,6 @@ private fun HeroCard(
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
-            .background(k.paper)
             .clickable { actions.open(item) }
             .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -247,7 +245,6 @@ private fun HeroCard(
         Text(
             item.title,
             style = MaterialTheme.typography.titleLarge,
-            color = k.onPaper,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 14.dp),
@@ -257,11 +254,11 @@ private fun HeroCard(
                 Text(
                     fact,
                     style = MaterialTheme.typography.labelMedium,
-                    color = k.onPaperMuted,
+                    color = muted,
                     maxLines = 1,
                     modifier =
                         Modifier
-                            .border(1.dp, k.onPaperMuted.copy(alpha = 0.4f), CircleShape)
+                            .border(1.dp, muted.copy(alpha = 0.4f), CircleShape)
                             .padding(horizontal = 14.dp, vertical = 5.dp),
                 )
             }
@@ -269,7 +266,6 @@ private fun HeroCard(
         Button(
             onClick = { act(item) },
             modifier = Modifier.padding(top = 14.dp).fillMaxWidth(0.76f).height(50.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = k.onPaper, contentColor = k.paper),
         ) { Text(label) }
     }
 }

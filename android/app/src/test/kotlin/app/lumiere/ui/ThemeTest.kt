@@ -66,7 +66,6 @@ class ThemeTest {
 
     @Test
     fun everyPairingReadsOnPageCardAndGlass() {
-        val extras = mutableListOf<LumiereColors>()
         val pairs = mutableListOf<Triple<String, Color, Color>>()
         val glass = mutableListOf<Triple<String, Color, Color>>()
         var family: FontFamily? = null
@@ -74,7 +73,6 @@ class ThemeTest {
             listOf(ThemeMode.Light, ThemeMode.Dark).forEach { m ->
                 LumiereTheme(m) {
                     val c = MaterialTheme.colorScheme
-                    extras += MaterialTheme.lumiere
                     pairs += Triple("$m primary", c.primary, c.onPrimary)
                     pairs += Triple("$m page", c.surface, c.onSurface)
                     pairs += Triple("$m page muted", c.surface, c.onSurfaceVariant)
@@ -92,10 +90,6 @@ class ThemeTest {
         ui.waitForIdle()
         // WCAG AA for text.
         pairs.forEach { (name, a, b) -> assertTrue(name, contrast(a, b) >= 4.5) }
-        extras.forEach { k ->
-            assertTrue(contrast(k.paper, k.onPaper) >= 4.5)
-            assertTrue(contrast(k.paper, k.onPaperMuted) >= 4.5)
-        }
         // Text on clear glass, as it looks over the plain page.
         glass.forEach { (name, a, b) -> assertTrue(name, contrast(a, b) >= 4.5) }
         assertEquals(Manrope, family)

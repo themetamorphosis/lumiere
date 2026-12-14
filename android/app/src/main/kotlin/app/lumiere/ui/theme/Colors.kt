@@ -97,15 +97,11 @@ internal val LumiereLight =
     )
 
 /**
- * The colours M3 has no role for: the solid card a screen leads with and its
- * text, the tint of clear glass and its edge, and what goes over artwork (white
- * text, and a darker glass so it reads on a bright picture).
+ * The colours M3 has no role for: the tint of clear glass and its edge, and what
+ * goes over artwork (white text, and a darker glass so it reads on a bright picture).
  */
 @Immutable
 data class LumiereColors(
-    val paper: Color,
-    val onPaper: Color,
-    val onPaperMuted: Color,
     val glass: Color,
     val glassLine: Color,
     val onArt: Color,
@@ -114,9 +110,6 @@ data class LumiereColors(
 
 internal val DarkExtras =
     LumiereColors(
-        paper = Color(0xFF242422),
-        onPaper = Bone,
-        onPaperMuted = Color(0xFFADADA6),
         glass = Color(0x14FFFFFF),
         glassLine = Color(0x14FFFFFF),
         onArt = Color(0xFFF2F2EF),
@@ -125,9 +118,6 @@ internal val DarkExtras =
 
 internal val LightExtras =
     LumiereColors(
-        paper = Color(0xFF1C1C1A),
-        onPaper = Color(0xFFF3F3EF),
-        onPaperMuted = Color(0xFFADADA6),
         glass = Color(0x99FFFFFF),
         glassLine = Color(0x14000000),
         onArt = Color(0xFFF2F2EF),
