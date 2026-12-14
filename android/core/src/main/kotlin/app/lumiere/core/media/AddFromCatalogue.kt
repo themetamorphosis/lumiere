@@ -18,4 +18,6 @@ fun CatalogueTitle.draft(status: Status): ItemDraft =
         year = year,
         tmdbId = tmdbId,
         coverUrl = posterUrl.takeIf { tmdbId == null },
+        tvmazeId = tvmazeId,
+        malId = malId,
     )

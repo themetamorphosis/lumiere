@@ -77,13 +77,23 @@ class FakeWatchlist(
                 .filter { it.isNotEmpty() }
         return when {
             seen.method == "GET" && parts.isEmpty() -> page(seen.query.orEmpty())
+
             seen.method == "POST" && parts.isEmpty() -> created(Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "POST" && parts == listOf("batch") -> batch(Json.parseToJsonElement(seen.body).jsonArray)
+
             seen.method == "PUT" -> tick(parts[0], parts[2].toInt(), parts[3].toInt())
-            seen.method == "POST" && parts.drop(1) == listOf("episodes", "mark") -> mark(parts[0], Json.parseToJsonElement(seen.body).jsonObject)
+
+            seen.method == "POST" && parts.drop(
+                1,
+            ) == listOf("episodes", "mark") -> mark(parts[0], Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "PATCH" && parts.size == 2 -> toggle(parts[0])
+
             seen.method == "PATCH" -> patch(parts[0], Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "DELETE" -> delete(parts[0])
+
             else -> detail(404, "Not Found")
         }
     }
@@ -140,7 +150,11 @@ class FakeWatchlist(
 
     /** Ticks as the server keeps them: `[season, number, plays, lastAt]`. */
     fun ticks(id: String): List<List<Long>> =
-        items.getValue(id)["episodes"]?.jsonArray.orEmpty().map { row -> row.jsonArray.map { it.jsonPrimitive.long } }
+        items
+            .getValue(id)["episodes"]
+            ?.jsonArray
+            .orEmpty()
+            .map { row -> row.jsonArray.map { it.jsonPrimitive.long } }
 
     private fun tick(
         id: String,

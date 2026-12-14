@@ -36,7 +36,8 @@ data class Watch(
 }
 
 /** The episodes of a show typed by hand: [counts] says how many each season has, from the first. */
-fun typedEpisodes(counts: List<Int>): List<Episode> = counts.flatMapIndexed { season, count -> (1..count).map { Episode(season + 1, it) } }
+fun typedEpisodes(counts: List<Int>): List<Episode> =
+    buildList { counts.forEachIndexed { season, count -> repeat(count) { add(Episode(season + 1, it + 1)) } } }
 
 /** A show's episodes, in order, and which of them have been watched. */
 data class ShowState(
@@ -132,3 +133,16 @@ fun statusAfter(
         status == Status.WISHLIST -> Status.WATCHING
         else -> status
     }
+
+/** The minutes spent on a show's episodes; [total] is the whole series' length, for those with none of their own. */
+fun ShowState.minutesWatched(total: Int): Long {
+    val lengths = episodes.associate { it.ref to it.runtime }
+    val known = lengths.values.filterNotNull()
+    val guess =
+        when {
+            known.isNotEmpty() -> known.average()
+            episodes.isNotEmpty() -> total.toDouble() / episodes.size
+            else -> 0.0
+        }
+    return watches.sumOf { watch -> (lengths[watch.ref]?.toDouble() ?: guess) * watch.plays }.toLong()
+}

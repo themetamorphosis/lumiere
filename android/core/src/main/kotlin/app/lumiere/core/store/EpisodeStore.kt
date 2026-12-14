@@ -12,13 +12,23 @@ private const val WATCHES = "SELECT item_id, season, number, plays, last_at FROM
 internal class EpisodeStore(
     private val db: Db,
 ) {
-    fun list(itemId: String): List<Episode> = db.query("$EPISODES WHERE item_id = ? ORDER BY season, number", itemId, row = ::episode).map { it.second }
+    fun list(itemId: String): List<Episode> =
+        db.query("$EPISODES WHERE item_id = ? ORDER BY season, number", itemId, row = ::episode).map { it.second }
 
-    fun watches(itemId: String): List<Watch> = db.query("$WATCHES WHERE item_id = ? ORDER BY season, number", itemId, row = ::watch).map { it.second }
+    fun watches(itemId: String): List<Watch> =
+        db.query("$WATCHES WHERE item_id = ? ORDER BY season, number", itemId, row = ::watch).map {
+            it.second
+        }
 
-    fun lists(): Map<String, List<Episode>> = db.query("$EPISODES ORDER BY season, number", row = ::episode).groupBy({ it.first }, { it.second })
+    fun lists(): Map<String, List<Episode>> =
+        db.query("$EPISODES ORDER BY season, number", row = ::episode).groupBy({
+            it.first
+        }, { it.second })
 
-    fun allWatches(): Map<String, List<Watch>> = db.query("$WATCHES ORDER BY season, number", row = ::watch).groupBy({ it.first }, { it.second })
+    fun allWatches(): Map<String, List<Watch>> =
+        db.query("$WATCHES ORDER BY season, number", row = ::watch).groupBy({
+            it.first
+        }, { it.second })
 
     fun replaceList(
         itemId: String,

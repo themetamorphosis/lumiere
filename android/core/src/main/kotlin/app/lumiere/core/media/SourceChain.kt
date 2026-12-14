@@ -13,6 +13,8 @@ class SourceChain(
         type: MediaType,
     ): Fetched<TitleDetails> = first { it.details(tmdbId, type) }
 
+    override suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes> = first { it.episodes(show) }
+
     /** Asks one source after another until nothing is missing. */
     override suspend fun metadata(wanted: Wanted): Fetched<Metadata> {
         var gathered = Metadata()

@@ -129,10 +129,22 @@ class RemoteEpisodesTest {
             val item = saved(ItemDraft("Heat", MediaType.MOVIE, Status.WISHLIST))
             val once = (library.watchedAgain(item.id) as SaveResult.Saved).item
             assertEquals(1, once.watches.size)
-            assertEquals(1, web.items.getValue(item.id).getValue("watchedAt").jsonArray.size)
+            assertEquals(
+                1,
+                web.items
+                    .getValue(item.id)
+                    .getValue("watchedAt")
+                    .jsonArray.size,
+            )
             val none = (library.forgetWatch(item.id, once.watches.single()) as SaveResult.Saved).item
             assertEquals(Status.WATCHING, none.status)
-            assertEquals("pending", web.items.getValue(item.id).getValue("status").jsonPrimitive.content)
+            assertEquals(
+                "pending",
+                web.items
+                    .getValue(item.id)
+                    .getValue("status")
+                    .jsonPrimitive.content,
+            )
         }
 
     @Test

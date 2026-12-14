@@ -66,12 +66,20 @@ class EpisodeBackupTest {
         assertEquals(listOf(Watch(1, 1, 2, 9)), dark.episodes)
         assertEquals(listOf(3), dark.draft.seasons)
         assertEquals(listOf(5L), dark.watches)
-        assertNull(opened.backup.items.last().episodes)
+        assertNull(
+            opened.backup.items
+                .last()
+                .episodes,
+        )
     }
 
     @Test
     fun aFirstVersionBackupStillRestores() {
         val opened = read("""{"format":"lumiere-backup","version":1,"items":[{"title":"Heat"}]}""")
-        assertTrue(opened.backup.items.single().episodes == null)
+        assertTrue(
+            opened.backup.items
+                .single()
+                .episodes == null,
+        )
     }
 }

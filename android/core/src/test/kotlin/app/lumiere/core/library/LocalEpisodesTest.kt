@@ -221,7 +221,13 @@ class LocalEpisodesTest {
             assertEquals(1, item.timesWatched)
             assertEquals(listOf(item.updatedAt, time), library.watchedAgain(item.id).item().watches)
             val wished = saved(heat.copy(title = "Ronin"))
-            assertEquals(1, library.watchedAgain(wished.id).item().watches.size)
+            assertEquals(
+                1,
+                library
+                    .watchedAgain(wished.id)
+                    .item()
+                    .watches.size,
+            )
             assertEquals(Status.WATCHED, status(wished.id))
         }
 
@@ -254,7 +260,14 @@ class LocalEpisodesTest {
         runTest {
             saved(dark).also { library.tick(it.id, first) }
             library.restore(listOf(entry(dark.copy(title = "1899"), 5, listOf(Watch(1, 1, 1, 9)))), RestoreMode.REPLACE) { false }
-            assertEquals(listOf(9L), library.ticks().values.flatten().map { it.lastAt })
+            assertEquals(
+                listOf(9L),
+                library
+                    .ticks()
+                    .values
+                    .flatten()
+                    .map { it.lastAt },
+            )
             assertEquals(listOf(ActivityKind.EPISODE, ActivityKind.ADDED), log().sortedBy { it != ActivityKind.EPISODE })
         }
 }

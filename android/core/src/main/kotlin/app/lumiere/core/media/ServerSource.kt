@@ -1,7 +1,10 @@
 package app.lumiere.core.media
 
 import app.lumiere.core.model.MediaType
+import app.lumiere.core.progress.Episode
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -53,6 +56,39 @@ class ServerSource(
     ): Fetched<TitleDetails>? {
         val base = base() ?: return null
         return http.json(base.media("details", "tmdb_id" to tmdbId.toString()).of(type)) { detailsFrom(it, type) }
+    }
+
+    override suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes>? {
+        val base = base() ?: return null
+        val id = show.tmdbId ?: return null
+
+        suspend fun season(number: Int) =
+            http.json(
+                base
+                    .media("tv")
+                    .addPathSegment(id.toString())
+                    .addPathSegment("seasons")
+                    .addPathSegment(number.toString())
+                    .of(show.mediaType),
+            ) { body ->
+                val episodes =
+                    body.list("episodes").map {
+                        Episode(number, it.int("number")!!, it.text("name"), it.text("airDate"), it.int("runtime"))
+                    }
+                val seasons = body.list("seasons").map { it.jsonPrimitive.int }
+                Triple(seasons, body.text("running") == "true", episodes)
+            }
+        // The first season also says which others there are, and whether more are coming.
+        val first = season(1)
+        if (first !is Fetched.Ok) return first as Fetched.Failed
+        val (seasons, running, ofFirst) = first.value
+        val episodes = ofFirst.toMutableList()
+        for (number in seasons - 1) {
+            val more = season(number)
+            if (more !is Fetched.Ok) return more as Fetched.Failed
+            episodes += more.value.third
+        }
+        return Fetched.Ok(ShowEpisodes(episodes.sortedBy { it.ref }, running))
     }
 
     override suspend fun metadata(wanted: Wanted): Fetched<Metadata>? {

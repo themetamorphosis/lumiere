@@ -15,6 +15,9 @@ data class CatalogueTitle(
     val genres: List<String> = emptyList(),
     /** Out of ten. */
     val rating: Double? = null,
+    /** TVMaze's and MyAnimeList's ids, from their own searches. */
+    val tvmazeId: Long? = null,
+    val malId: Long? = null,
 )
 
 data class CastMember(
@@ -149,6 +152,8 @@ abstract class MetadataSource {
     ): Fetched<TitleDetails>? = null
 
     open suspend fun metadata(wanted: Wanted): Fetched<Metadata>? = null
+
+    open suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes>? = null
 }
 
 /** A show's episodes as a catalogue gives them, and the ids it goes by there. */
