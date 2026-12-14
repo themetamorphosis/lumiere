@@ -238,8 +238,8 @@ class AccountTest {
         ui.onNodeWithText("Ada").assertExists()
         ui.onNodeWithText(lumiere.email).assertExists()
         ui.waitForText("Signed in to ${java.net.URI(lumiere.address).host}")
-        // Your data is the phone's; the wishlist has no room in the bar.
-        ui.onNodeWithText("Your data").assertDoesNotExist()
+        // Your data holds only Telegram here; the wishlist has no room in the bar.
+        ui.onNodeWithText("Your data").assertExists()
         ui.onNodeWithText("Wishlist").assertExists()
     }
 

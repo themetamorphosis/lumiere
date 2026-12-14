@@ -296,7 +296,7 @@ fun Shell(
                                                 }
 
                                                 Place.Data -> {
-                                                    DataPage(graph, back)
+                                                    DataPage(graph, mode, back)
                                                 }
 
                                                 Place.Share -> {
