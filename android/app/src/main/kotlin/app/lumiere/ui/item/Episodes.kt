@@ -20,7 +20,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -54,6 +53,7 @@ import app.lumiere.core.progress.ofSeason
 import app.lumiere.core.progress.upTo
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.PillChip
+import app.lumiere.ui.common.ProgressLine
 import app.lumiere.ui.common.SectionTitle
 import app.lumiere.ui.common.card
 import java.time.LocalDate
@@ -111,7 +111,7 @@ fun LazyListScope.episodes(
                 if (progress.upToDate) {
                     Text("Up to date", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                LinearProgressIndicator({ progress.fraction }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                ProgressLine(progress.fraction, Modifier.padding(top = 8.dp))
             }
         }
     }

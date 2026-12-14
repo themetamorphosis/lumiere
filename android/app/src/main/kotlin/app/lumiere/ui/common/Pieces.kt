@@ -125,7 +125,7 @@ fun ProgressNote(
         Text(last.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Without a list of episodes there is nothing to measure against.
         if (progress.aired > 0) {
-            LinearProgressIndicator({ progress.fraction }, Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp))
+            ProgressLine(progress.fraction, Modifier.padding(top = 3.dp).height(3.dp))
         }
     }
 }
@@ -388,3 +388,16 @@ fun SectionTitle(
         modifier = modifier.padding(start = 6.dp, top = 14.dp, bottom = 10.dp),
     )
 }
+
+/** How far along something is: one line, the part still to go faint. */
+@Composable
+fun ProgressLine(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+) = LinearProgressIndicator(
+    { fraction },
+    modifier.fillMaxWidth(),
+    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f),
+    gapSize = 0.dp,
+    drawStopIndicator = {},
+)
