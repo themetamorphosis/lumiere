@@ -3,6 +3,7 @@ package app.lumiere.core.share
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The most links one account may have (the server's limit). */
@@ -143,6 +144,8 @@ data class PublicItem(
     val endYear: Int?,
     val runtime: Int?,
     val coverUrl: String?,
+    /** The furthest episode its owner has ticked. */
+    val lastEpisode: EpisodeRef? = null,
 )
 
 /** What a share link shows: whose it is, what it filters by, and the titles. [total] counts them all. */

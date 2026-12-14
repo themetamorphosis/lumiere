@@ -11,6 +11,7 @@ import app.lumiere.core.api.value
 import app.lumiere.core.auth.Tokens
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,6 +183,21 @@ class ShareApiTest {
     ) = """{"id":"$id","title":"$title","mediaType":"movie","status":"watched","favorite":true,"genres":["Crime"],
         "description":"A thief","year":1995,"endYear":null,"running":false,"coverUrl":"https://image.tmdb.org/p.jpg","runtime":170,
         "createdAt":"2026-12-01T10:00:00Z","updatedAt":"2026-12-02T10:00:00Z"$extra}"""
+
+    @Test
+    fun aSharedShowSaysHowFarItsOwnerIs() =
+        runTest {
+            val far = publicItem(extra = ""","episodesWatched":17,"lastEpisode":{"season":2,"number":5}""")
+            val none = publicItem(id = "w2", extra = ""","episodesWatched":0,"lastEpisode":null""")
+            server.answer = { json(publicJson("$far,$none")) }
+            val items =
+                server
+                    .api()
+                    .publicList("heat-fans")
+                    .value()
+                    .items
+            assertEquals(listOf(EpisodeRef(2, 5), null), items.map { it.lastEpisode })
+        }
 
     @Test
     fun aPublicListIsReadWithoutSigningIn() =
