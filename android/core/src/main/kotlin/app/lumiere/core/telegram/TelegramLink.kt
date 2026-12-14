@@ -14,8 +14,8 @@ const val BAD_TOKEN = "That token isn't right. Copy the whole of it from @BotFat
 const val NEEDS_PASSPHRASE =
     "The backup in this chat is locked. Type its passphrase, or unpin it in Telegram to start afresh."
 
-// A number, a colon and a key, as BotFather writes it.
-private val TOKEN = Regex("[0-9]+:[A-Za-z0-9_-]+")
+// A number, a colon and a key, as BotFather writes it, standing as a word of its own.
+private val TOKEN = Regex("(?<!\\S)[0-9]+:[A-Za-z0-9_-]+(?!\\S)")
 
 /** How connecting went. */
 sealed interface Linked {
@@ -49,8 +49,8 @@ class TelegramLink(
         token: String,
         passphrase: String? = null,
     ): Linked {
-        val typed = token.trim()
-        if (!TOKEN.matches(typed)) return Linked.Refused(BAD_TOKEN)
+        // The whole of BotFather's message may be pasted; a time in it looks alike, but is shorter.
+        val typed = TOKEN.findAll(token).map { it.value }.maxByOrNull { it.length } ?: return Linked.Refused(BAD_TOKEN)
         val bot = api(typed)
         val name =
             when (val answer = bot.botName()) {

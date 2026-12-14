@@ -46,6 +46,13 @@ class TelegramLinkTest {
     }
 
     @Test
+    fun theTokenIsFoundInAWholePastedMessage() {
+        val message = "Done! Sent 21:45\nUse this token to access the HTTP API:\n${telegram.token}\nKeep your token secure."
+        assertEquals(Linked.Done("my_library_bot"), runBlocking { new.link.connect(message) })
+        assertEquals(telegram.token, new.store.secretToken)
+    }
+
+    @Test
     fun aWrongTokenIsRefused() {
         assertEquals(Linked.Refused(BAD_TOKEN), runBlocking { new.link.connect("1:wrong") })
         telegram.refuse("getMe", 404, "Not Found")
