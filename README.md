@@ -118,6 +118,16 @@ make android-apk API=https://api.example.com/api/v1 WEB=example.com
 
 [Android source](android/) · [Build plan and device checks](android/PLAN.md)
 
+### Backup to Telegram
+
+The app can keep your library in a Telegram chat and update it after every change.
+
+1. In Telegram, open **@BotFather**, send `/newbot` and follow it. Copy the token.
+2. In the app, open **More → Your data → Telegram backup** and paste the token.
+3. Open your new bot and press **Start**.
+
+The bot's chat then holds the pinned backup file and a readable list. To bring a library back, use **Restore from Telegram** with the same token. Telegram can read bot chats, so turn on **Lock with a passphrase** if that matters to you.
+
 ## Behind the scenes
 
 | Component | Stack | Where to look |

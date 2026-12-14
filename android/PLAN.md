@@ -682,6 +682,8 @@ check, the privacy screen, and the walk on a phone.
 Asked for on 2026-12-14: keep the library in a Telegram chat as well, and
 update it there on its own whenever a title is added or changed.
 
+**Built** (2026-12-14): `:core/telegram`, the passphrase lock, background sending, More → Your data → Telegram and Restore from Telegram. Screenshots reviewed, light and dark. Not yet done: a walk on a real phone with a real bot. The readable list has no episode line until Phase 14 is merged.
+
 **How it works.** Telegram's Bot API, with a bot the person owns. There is no
 Lumière server in the middle and no Telegram login inside the app:
 
