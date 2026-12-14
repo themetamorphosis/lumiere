@@ -39,6 +39,11 @@ class LockedBackupTest {
     }
 
     @Test
+    fun aLockTakesTheFullRoundsUnlessToldOtherwise() {
+        assertEquals(600_000, ByteBuffer.wrap(locked(plain, "p")).getInt(8))
+    }
+
+    @Test
     fun aChangedOrCutFileDoesNotOpen() {
         val sealed = locked(plain, "p", FEW)
         assertNull(unlocked(sealed.copyOf().also { it[it.size - 1] = (it.last() + 1).toByte() }, "p"))

@@ -24,6 +24,8 @@ internal fun writeBackup(
     kind: BackupKind,
     app: String,
     at: Long,
+    /** More entries for the zip, which restoring ignores. */
+    extra: Map<String, String> = emptyMap(),
 ) {
     // Only whole pictures go in, each once.
     val wanted = if (kind == BackupKind.FULL) items.flatMap { listOfNotNull(it.poster, it.backdrop) } else emptyList()
@@ -44,6 +46,7 @@ internal fun writeBackup(
         put(LIBRARY, library)
         put(SETTINGS, json("theme" to settings.theme.name, "server" to settings.server).toString().toByteArray())
         pictures.forEach { put(PICTURES + it, posters.file(it)!!.readBytes()) }
+        extra.forEach { (name, text) -> put(name, text.toByteArray()) }
     }
 }
 

@@ -100,7 +100,8 @@ class FakeTelegram : ExternalResource() {
         if (down) return MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build()
         val path = request.url.encodedPath
         if (path.startsWith("/file/bot$token/")) {
-            val bytes = files[path.substringAfterLast('/')] ?: return MockResponse(code = 404)
+            val id = path.substringAfterLast('/')
+            val bytes = messages.firstOrNull { it.fileId == id }?.bytes ?: files[id] ?: return MockResponse(code = 404)
             return MockResponse.Builder().body(Buffer().write(bytes)).build()
         }
         val method = path.substringAfterLast('/')

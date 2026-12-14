@@ -120,6 +120,14 @@ class TelegramApiTest {
         }
 
     @Test
+    fun leftToItselfItWaitsForReal() =
+        runBlocking {
+            telegram.refuse("sendMessage", 429, "Too Many Requests", retryAfter = 0)
+            TelegramApi(telegram.token, telegram.base).post(4242, "x").value()
+            assertEquals(1, telegram.posts().size)
+        }
+
+    @Test
     fun noAnswerIsOfflineAndNonsenseIsAFailure() =
         runBlocking {
             telegram.answer("getMe", MockResponse(code = 502, body = "<html>Bad gateway</html>"))
