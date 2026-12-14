@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.coroutines.core)
     // api: the app hands in the client's settings.
     api(libs.okhttp)
+    implementation(libs.okhttp.coroutines)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)
