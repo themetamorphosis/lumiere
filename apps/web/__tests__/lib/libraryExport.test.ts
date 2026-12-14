@@ -13,12 +13,13 @@ const items: (Item & { userId?: string })[] = [
     id: "a1", userId: "someone", title: "Dark", mediaType: "tv", status: "pending", favorite: true,
     year: 2017, endYear: 2020, running: false, tmdbId: 70523, genres: ["Drama", "Mystery"],
     notes: "Season 2 next", description: "A child goes missing.", runtime: 53,
+    tvmazeId: 17861, episodes: [[1, 1, 2, 1765050000000], [1, 2, 1, 1765060000000]],
     coverUrl: "https://image.tmdb.org/t/p/w780/dark.jpg",
     createdAt: 1765000000000, updatedAt: 1765100000000,
   },
   {
     id: "a2", userId: "someone", title: "Heat", mediaType: "movie", status: "watched", favorite: false,
-    createdAt: 1764000000000, updatedAt: 1764000000000,
+    watchedAt: [1764000000000], createdAt: 1764000000000, updatedAt: 1764000000000,
   },
 ];
 

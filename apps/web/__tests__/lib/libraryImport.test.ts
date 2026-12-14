@@ -47,15 +47,17 @@ describe("library import", () => {
         title: "Dark", mediaType: "tv", status: "pending", favorite: true, year: 2017, endYear: 2020,
         running: false, tmdbId: 70523, genres: ["Drama", "Mystery"], notes: "Season 2 next",
         description: "A child goes missing.", runtime: 53, coverUrl: "https://image.tmdb.org/t/p/w780/dark.jpg",
+        tvmazeId: 17861, episodes: [[1, 1, 2, 1765050000000], [1, 2, 1, 1765060000000]],
       } },
       { row: 2, title: "Heat", entry: {
         title: "Heat", mediaType: "movie", status: "watched", favorite: false, running: false, genres: [],
+        watchedAt: [1764000000000],
       } },
     ]);
   });
 
   it("refuses a backup from a newer Lumière rather than reading part of it", () => {
-    const file = JSON.stringify({ format: "lumiere-backup", version: 2, items: [{ title: "Heat" }] });
+    const file = JSON.stringify({ format: "lumiere-backup", version: 3, items: [{ title: "Heat" }] });
     expect(parseLibraryImport(file, "movie", "watched")).toEqual([
       { row: 1, title: "", error: "This backup was made by a newer Lumière and can't be imported here." },
     ]);

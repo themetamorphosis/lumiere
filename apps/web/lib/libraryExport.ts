@@ -4,7 +4,7 @@ import type { Item } from "@/lib/types";
 export const BACKUP_FORMAT = "lumiere-backup";
 
 /** The newest layout this app knows. */
-export const BACKUP_VERSION = 1;
+export const BACKUP_VERSION = 2;
 
 /** The `library.json` of a backup. Ids and owners stay behind; they mean nothing elsewhere. */
 export function libraryBackup(items: Item[], at: Date): string {
@@ -26,6 +26,11 @@ export function libraryBackup(items: Item[], at: Date): string {
       notes: item.notes,
       description: item.description,
       runtime: item.runtime,
+      tvmazeId: item.tvmazeId,
+      malId: item.malId,
+      seasons: item.seasons,
+      watchedAt: item.watchedAt,
+      episodes: item.episodes,
       coverUrl: item.coverUrl,
       createdAt: item.createdAt,
       updatedAt: item.updatedAt,

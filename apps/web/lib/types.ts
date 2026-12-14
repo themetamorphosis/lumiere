@@ -1,6 +1,11 @@
 export type MediaType = "movie" | "tv" | "anime";
 export type Status = "watched" | "pending" | "wishlist";
 
+/** One watched episode: season, number, plays and when last, in milliseconds. */
+export type Tick = [season: number, number: number, plays: number, lastAt: number];
+
+export type Episode = { season: number; number: number; name?: string | null; airDate?: string | null };
+
 export type Item = {
   id: string;
   title: string;
@@ -18,6 +23,14 @@ export type Item = {
 
   coverUrl?: string;
   runtime?: number;   // total runtime in minutes (cached from TMDB)
+
+  tvmazeId?: number;
+  malId?: number;
+  /** Episodes per season, for a show typed by hand. */
+  seasons?: number[];
+  /** When a film was watched, in epoch milliseconds. */
+  watchedAt?: number[];
+  episodes?: Tick[];
 
   createdAt: number;
   updatedAt: number;
@@ -107,7 +120,10 @@ export type ShareLink = {
 };
 
 /** A watchlist item as an anonymous visitor sees it — no `notes`, no `userId`. */
-export type PublicItem = Omit<Item, "notes">;
+export type PublicItem = Omit<Item, "notes" | "episodes" | "watchedAt"> & {
+  episodesWatched?: number;
+  lastEpisode?: { season: number; number: number } | null;
+};
 
 export type PublicWatchlist = {
   slug: string;

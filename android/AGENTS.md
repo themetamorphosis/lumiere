@@ -61,6 +61,12 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Slow file work** goes through `AppGraph.work`, which shows its label and then says how it went.
 - **File tests** use `FakeDocuments` (a real `DocumentsProvider`) and `FakePicker` (the system picker). A documents provider only answers the `query(uri, projection, null, null)` form.
 
+## Episodes
+
+- **Rules in `core/progress`**: what has aired, the next episode, up to date, and how a tick moves the status. The Go API applies the same rules (`handlers/episodes.go`), and the two are changed together.
+- **Ticks are by season and number**, not a catalogue's episode id. A show's list is a cache (`ShowRefresher` keeps it fresh); the ticks are the person's data and go in the backup.
+- **In `:app`**: `ui/item/Episodes.kt` (the title page's rows and Set episodes), `AskAll.kt`, `Rewatches.kt` (a film's watch dates), `ProgressLine` and **+1** on cards and Home.
+
 ## Account
 
 - **One client**: `LumiereApi.call` adds the bearer token, renews it once on a 401 (one renewal shared by concurrent calls), and turns every answer into an `ApiResult`. A refused renewal or a 403 ends the session: `signedOut` fires and `AppGraph` returns to the welcome with the reason.

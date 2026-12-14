@@ -792,6 +792,8 @@ phone stops sending in Account mode. Not part of this phase.
 Asked for on 2026-12-14: count TV and anime episode by episode, not only the
 whole series.
 
+**Built** (2026-12-14): the app, the Go API and the web. Screenshots of the Episodes list, progress on a card and Continue watching reviewed, light and dark. Not done: a walk on a real phone; TMDB with a real key; the web's Continue watching (its row is still sample data and is not shown anywhere).
+
 **What it looks like.**
 
 - A show's page gets **Episodes**: seasons as a row of capsules, and under

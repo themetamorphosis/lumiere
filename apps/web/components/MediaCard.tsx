@@ -1,5 +1,6 @@
 "use client";
 
+import { progressLabel } from "@/lib/progress";
 import React, { useState } from "react";
 import type { Item } from "@/lib/types";
 import { motion } from "framer-motion";
@@ -31,7 +32,7 @@ export default function MediaCard({
   }
 
   const y = yearLabel(item);
-  const meta = [y, ...(item.genres?.slice(0, 2) || [])]
+  const meta = [y, progressLabel(item.episodes), ...(item.genres?.slice(0, 2) || [])]
     .filter(Boolean)
     .join(" | ");
 

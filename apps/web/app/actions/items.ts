@@ -91,6 +91,11 @@ function normalizeItems(rows: Extract<ReturnType<typeof safeParseWatchlistItems>
     endYear: item.endYear ?? undefined,
     running: item.running ?? undefined,
     runtime: item.runtime ?? undefined,
+    tvmazeId: item.tvmazeId ?? undefined,
+    malId: item.malId ?? undefined,
+    seasons: item.seasons?.length ? item.seasons : undefined,
+    watchedAt: item.watchedAt?.length ? item.watchedAt : undefined,
+    episodes: item.episodes?.length ? item.episodes : undefined,
     createdAt: item.createdAt ? new Date(item.createdAt).getTime() : Date.now(),
     updatedAt: item.updatedAt ? new Date(item.updatedAt).getTime() : Date.now(),
   }));

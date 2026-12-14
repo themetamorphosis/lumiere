@@ -93,3 +93,10 @@ describe("EmptyState", () => {
     expect(onCta).toHaveBeenCalledOnce();
   });
 });
+
+describe("progress on a card", () => {
+  it("says how far along a show is", () => {
+    renderCard({ mediaType: "tv", episodes: [[2, 5, 1, 0]] });
+    expect(screen.getByText(/S2 · E5/)).toBeInTheDocument();
+  });
+});

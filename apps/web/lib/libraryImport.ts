@@ -19,6 +19,16 @@ const importFields = z.object({
   description: z.string().max(2000).optional(),
   coverUrl: z.string().optional(),
   runtime: integerField.nonnegative().optional(),
+  tvmazeId: z.number().int().positive().optional(),
+  malId: z.number().int().positive().optional(),
+  seasons: z.array(z.number().int().min(0).max(5000)).max(100).optional(),
+  watchedAt: z.array(z.number().int().nonnegative()).max(1000).optional(),
+  episodes: z.array(z.tuple([
+    z.number().int().min(0).max(100000),
+    z.number().int().min(0).max(100000),
+    z.number().int().min(1).max(1000),
+    z.number().int().nonnegative(),
+  ])).max(20000).optional(),
 });
 
 export type LibraryImportFormat = "csv" | "json" | "txt";
@@ -89,6 +99,11 @@ function parseEntry(input: unknown, mediaType: MediaType, status: Status, row: n
     notes: val("notes"),
     description: val("description"),
     coverUrl: val("coverurl"),
+    tvmazeId: parseInteger(val("tvmazeid")),
+    malId: parseInteger(val("malid")),
+    seasons: val("seasons"),
+    watchedAt: val("watchedat"),
+    episodes: val("episodes"),
   });
 
   if (parsed.success) return { row, title: parsed.data.title, entry: parsed.data };
