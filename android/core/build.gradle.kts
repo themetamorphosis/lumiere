@@ -19,6 +19,11 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+// The Telegram that answers in tests is also the app tests' one.
+sourceSets.test {
+    kotlin.srcDir("src/sharedTest/kotlin")
+}
+
 ktlint {
     version.set(libs.versions.ktlint)
 }
