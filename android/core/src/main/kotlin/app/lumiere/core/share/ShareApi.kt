@@ -131,7 +131,9 @@ private fun publicItemOf(json: JsonElement) =
         coverUrl = json.text("coverUrl"),
         // Null for a film and for a show nothing is ticked on; an older server sends neither.
         lastEpisode =
-            (json.jsonObject["lastEpisode"] as? JsonObject)?.let { EpisodeRef(it.required("season").toInt(), it.required("number").toInt()) },
+            (json.jsonObject["lastEpisode"] as? JsonObject)?.let(::refOf),
     )
+
+private fun refOf(json: JsonElement) = EpisodeRef(json.required("season").toInt(), json.required("number").toInt())
 
 private fun millis(time: String) = OffsetDateTime.parse(time).toInstant().toEpochMilli()
