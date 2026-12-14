@@ -14,13 +14,16 @@ class PlaceTest {
     @Test
     fun withAnAccountSocialIsInTheBarAndTheWishlistMovesUnderMore() {
         assertEquals(listOf(Place.Home, Place.Library, Place.Discover, Place.Social), Place.bar(AppMode.Account))
-        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant), Place.underMore(AppMode.Account))
+        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant, Place.Data), Place.underMore(AppMode.Account))
     }
 
     @Test
     fun adminIsUnderMoreOnlyForAnAdminSignedInToAnAccount() {
-        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant, Place.Admin), Place.underMore(AppMode.Account, admin = true))
-        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant), Place.underMore(AppMode.Account, admin = false))
+        assertEquals(
+            listOf(Place.Wishlist, Place.Share, Place.Assistant, Place.Data, Place.Admin),
+            Place.underMore(AppMode.Account, admin = true),
+        )
+        assertEquals(listOf(Place.Wishlist, Place.Share, Place.Assistant, Place.Data), Place.underMore(AppMode.Account, admin = false))
         // A phone on its own has no server, so no admin section, whoever it belongs to.
         assertEquals(listOf(Place.Data), Place.underMore(AppMode.Local, admin = true))
     }

@@ -8,6 +8,7 @@ import app.lumiere.core.api.LumiereApi
 import app.lumiere.core.assistant.Assistant
 import app.lumiere.core.auth.AccountSession
 import app.lumiere.core.backup.BackupEvery
+import app.lumiere.core.backup.BackupSettings
 import app.lumiere.core.backup.Backups
 import app.lumiere.core.backup.RestoreCounts
 import app.lumiere.core.backup.movedText
@@ -29,6 +30,11 @@ import app.lumiere.core.media.TvMazeSource
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.social.Poller
 import app.lumiere.core.social.Social
+import app.lumiere.core.telegram.TELEGRAM
+import app.lumiere.core.telegram.TelegramApi
+import app.lumiere.core.telegram.TelegramLink
+import app.lumiere.core.telegram.TelegramRestore
+import app.lumiere.core.telegram.TelegramSync
 import app.lumiere.core.update.Updater
 import app.lumiere.data.AesGcmCipher
 import app.lumiere.data.AutoBackupWorker
@@ -38,6 +44,8 @@ import app.lumiere.data.KeystoreKey
 import app.lumiere.data.LibraryFiles
 import app.lumiere.data.Prefs
 import app.lumiere.data.SessionInstaller
+import app.lumiere.data.TelegramSettings
+import app.lumiere.data.TelegramWorker
 import app.lumiere.data.TokenVault
 import app.lumiere.data.onlineFlow
 import kotlinx.coroutines.CoroutineScope
@@ -46,6 +54,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -61,6 +70,7 @@ data class Endpoints(
     val jikan: String = "https://api.jikan.moe/v4",
     val tvMaze: String = "https://api.tvmaze.com",
     val images: String = "https://image.tmdb.org/t/p/",
+    val telegram: String = TELEGRAM,
 )
 
 /** How many of the phone's titles have gone to the account, of how many, and once finished what became of them. */
@@ -89,7 +99,7 @@ class AppGraph(
     databaseName: String = "lumiere.db",
     /** Whether the internet can be reached. */
     val online: Flow<Boolean> = onlineFlow(context),
-    endpoints: Endpoints = Endpoints(),
+    private val endpoints: Endpoints = Endpoints(),
     private val builtIn: BuiltIn = BuiltIn(),
     /** Asks for the waiting details to be fetched when there is next a network. */
     private val later: () -> Unit = { EnrichWorker.schedule(context) },
@@ -104,6 +114,8 @@ class AppGraph(
     /** Only a release build looks for a newer app; debug builds are installed by hand. */
     private val checkUpdates: Boolean = !BuildConfig.DEBUG,
     val installer: Installer = SessionInstaller(context.applicationContext),
+    /** Asks for the library to be sent to Telegram shortly. */
+    private val scheduleTelegram: () -> Unit = { TelegramWorker.schedule(context) },
 ) {
     /** Newer versions of this app. */
     val updater =
@@ -176,10 +188,34 @@ class AppGraph(
     private val accountEnrich = EnrichQueue(accountCopy, sources, accountPosters)
     private val modes = ModeSwitch(local, posters, account, accountCopy, accountPosters)
 
-    private val backups = Backups(local, posters, "android ${BuildConfig.VERSION_NAME}") { System.currentTimeMillis() }
+    private val appName = "android ${BuildConfig.VERSION_NAME}"
+    private val backups = Backups(local, posters, appName) { System.currentTimeMillis() }
 
     /** Backups and imports, to and from files. */
     val files = LibraryFiles(context, prefs, backups, scheduleBackups)
+
+    /** The connection to a Telegram chat, if there is one. */
+    val telegram = TelegramSettings(prefs, tokens)
+
+    private fun bot(token: String) = TelegramApi(token, endpoints.telegram)
+
+    val telegramSync =
+        TelegramSync(
+            telegram,
+            source = {
+                when (prefs.mode.first()) {
+                    AppMode.Local -> local
+                    AppMode.Account -> accountCopy
+                    null -> null
+                }
+            },
+            posters = posters,
+            settings = { BackupSettings(prefs.theme.first(), prefs.server.first()) },
+            app = appName,
+            api = ::bot,
+        )
+    val telegramLink = TelegramLink(telegram, ::bot)
+    val telegramRestore = TelegramRestore(telegram, ::bot, backups)
 
     /** What the foot of the screen has to say next, if anything. */
     val notice = MutableStateFlow<Notice?>(null)
@@ -199,6 +235,12 @@ class AppGraph(
         // ending the session, so only an account that is still in use can be ended.
         scope.launch { api.signedOut.collect { why -> if (!leaving && prefs.mode.first() == AppMode.Account) leaveAccount(why) } }
         scope.launch { session.restore() }
+        // Every change to the library in use is sent on, while there is a chat that will have it.
+        scope.launch {
+            combine(prefs.mode, telegram.states) { mode, state -> mode.takeIf { state?.stopped == false } }
+                .distinctUntilChanged()
+                .collectLatest { mode -> if (mode != null) library(mode).changes.collect { scheduleTelegram() } }
+        }
     }
 
     // True while the person is leaving the account by choice.
@@ -247,6 +289,8 @@ class AppGraph(
         social.clear()
         assistant.clear()
         forgetAccount()
+        // Whoever signs in next must not have their library sent to this chat.
+        telegramLink.disconnect()
         prefs.setMode(null)
         if (why != null) notice.value = Notice(why)
     }

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -41,6 +42,7 @@ import app.lumiere.core.model.Status
 import app.lumiere.core.progress.EpisodeRef
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
+import app.lumiere.core.telegram.FakeTelegram
 import app.lumiere.ui.LumiereApp
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.OfflineBanner
@@ -78,6 +80,9 @@ class ScreenshotTest {
 
     @get:Rule(order = 2)
     val lumiere = FakeLumiere()
+
+    @get:Rule(order = 3)
+    val telegram = FakeTelegram()
 
     @Test
     fun episodesDark() = episodes("episodes-dark", ThemeMode.Dark)
@@ -240,6 +245,68 @@ class ScreenshotTest {
         ui.waitForText("3 ready to import · 0 can't be read")
         ui.mainClock.advanceTimeBy(2_000)
         shoot(name, ui.onNode(hasTestTag("import-sheet")))
+    }
+
+    @Test
+    fun telegramConnectDark() = telegramSheet("telegram-connect-dark", ThemeMode.Dark, connected = false)
+
+    @Test
+    fun telegramConnectLight() = telegramSheet("telegram-connect-light", ThemeMode.Light, connected = false)
+
+    @Test
+    fun telegramDark() = telegramSheet("telegram-dark", ThemeMode.Dark, connected = true)
+
+    @Test
+    fun telegramLight() = telegramSheet("telegram-light", ThemeMode.Light, connected = true)
+
+    @Test
+    fun telegramRestoreDark() = telegramRestore("telegram-restore-dark", ThemeMode.Dark)
+
+    @Test
+    fun telegramRestoreLight() = telegramRestore("telegram-restore-light", ThemeMode.Light)
+
+    private fun telegramGraph(
+        theme: ThemeMode,
+        connected: Boolean,
+    ): AppGraph {
+        val graph = testGraph(AppMode.Local, theme, telegram = telegram.base)
+        graph.seed(movie("Arrival", 2016), movie("Heat", 1995))
+        if (connected) {
+            runBlocking {
+                graph.telegramLink.connect(telegram.token)
+                graph.telegramSync.send(manual = true)
+            }
+        }
+        return graph
+    }
+
+    private fun telegramSheet(
+        name: String,
+        theme: ThemeMode,
+        connected: Boolean,
+    ) {
+        openData(telegramGraph(theme, connected), FakePicker())
+        fromData("Telegram backup")
+        ui.waitForText(if (connected) "Connected to @my_library_bot" else "Open @BotFather")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("telegram-sheet")))
+    }
+
+    private fun telegramRestore(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        openData(telegramGraph(theme, connected = true), FakePicker())
+        fromData("Restore from Telegram")
+        ui.waitForText("Latest · 2 titles")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name, ui.onNode(hasTestTag("telegram-restore-sheet")))
+    }
+
+    // Rows at the foot of Your data, which have to be scrolled to.
+    private fun fromData(text: String) {
+        ui.onNode(hasTestTag("page") and hasScrollToNodeAction()).performScrollToNode(hasText(text))
+        activate(text)
     }
 
     private fun openData(

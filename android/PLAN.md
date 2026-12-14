@@ -11,8 +11,8 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
-**Phases 13 (Telegram backup) and 14 (Episodes) are planned** (2026-12-14),
-not started. Open questions 5 to 7 are theirs.
+**Phases 13 (Telegram backup) and 14 (Episodes) are built and merged**
+(2026-12-14). Not yet walked on a real phone.
 
 **Phase 11 (Smooth and calm) is built and meets its frame target in most
 passes** (2026-12-14). Done: signed release and `make android-jank`, neutral
@@ -681,6 +681,8 @@ which signs the APK for a `v*` tag and attaches it with `latest.json`. The in-ap
 
 Asked for on 2026-12-14: keep the library in a Telegram chat as well, and
 update it there on its own whenever a title is added or changed.
+
+**Built** (2026-12-14): `:core/telegram`, the passphrase lock, background sending, More → Your data → Telegram and Restore from Telegram. Screenshots reviewed, light and dark. Not yet done: a walk on a real phone with a real bot. The readable list says how far each show is ("S2 · E5").
 
 **How it works.** Telegram's Bot API, with a bot the person owns. There is no
 Lumière server in the middle and no Telegram login inside the app:

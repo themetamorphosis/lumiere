@@ -33,6 +33,7 @@ import app.lumiere.core.backup.restoredText
 import app.lumiere.core.backup.titles
 import app.lumiere.core.media.agoText
 import app.lumiere.core.nav.Place
+import app.lumiere.core.settings.AppMode
 import app.lumiere.ui.common.IconBadge
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.SectionTitle
@@ -47,6 +48,7 @@ import java.time.LocalDate
 @Composable
 fun DataPage(
     graph: AppGraph,
+    mode: AppMode,
     onBack: (() -> Unit)?,
 ) {
     val working by graph.working.collectAsStateWithLifecycle()
@@ -60,6 +62,9 @@ fun DataPage(
     var kind by rememberSaveable { mutableStateOf(BackupKind.FULL) }
     var restoring by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by rememberSaveable { mutableStateOf(false) }
+    var telegram by rememberSaveable { mutableStateOf(false) }
+    var fromTelegram by rememberSaveable { mutableStateOf(false) }
+    val chat by graph.telegram.states.collectAsStateWithLifecycle(null)
 
     fun backUp(
         to: Uri?,
@@ -88,58 +93,73 @@ fun DataPage(
     val idle = working == null
     Page(Place.Data.title, onBack) {
         working?.let { label -> item(key = "working") { Working(label) } }
-        item(key = "backup") {
-            SectionTitle("Back up")
-            Panel {
-                Choice(R.drawable.ic_save, "Back up everything", "Titles, settings and posters in one file", idle) {
-                    zip(BackupKind.FULL)
+        // An account's library is on the server: only Telegram is this phone's to do with it.
+        val phone = mode == AppMode.Local
+        if (phone) {
+            item(key = "backup") {
+                SectionTitle("Back up")
+                Panel {
+                    Choice(R.drawable.ic_save, "Back up everything", "Titles, settings and posters in one file", idle) {
+                        zip(BackupKind.FULL)
+                    }
+                    Line()
+                    Choice(R.drawable.ic_save, "Back up without posters", "Much smaller. Posters are fetched again", idle) {
+                        zip(BackupKind.NO_POSTERS)
+                    }
+                    Line()
+                    Choice(R.drawable.ic_view_list, "Export titles as JSON", "To open on the web", idle) {
+                        jsonPicker.launch(backupName(BackupKind.JSON, LocalDate.now()))
+                    }
                 }
-                Line()
-                Choice(R.drawable.ic_save, "Back up without posters", "Much smaller. Posters are fetched again", idle) {
-                    zip(BackupKind.NO_POSTERS)
+                Note(last?.let { "Last backup: ${agoText(it, System.currentTimeMillis())}." } ?: "Not backed up yet.")
+            }
+            item(key = "automatic") {
+                SectionTitle("Automatic backup")
+                Panel {
+                    val chosen = folder.isNotEmpty()
+                    Choice(
+                        R.drawable.ic_folder,
+                        if (chosen) folderName.ifEmpty { "Backup folder" } else "Choose a folder",
+                        if (chosen) "Tap to choose another folder" else "On this phone or in Drive",
+                        idle,
+                    ) { folderPicker.launch(null) }
+                    if (chosen) {
+                        Segments(
+                            BackupEvery.entries,
+                            every,
+                            { it.label },
+                            { graph.scope.launch { graph.files.backUpEvery(it) } },
+                            Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                        )
+                    }
                 }
-                Line()
-                Choice(R.drawable.ic_view_list, "Export titles as JSON", "To open on the web", idle) {
-                    jsonPicker.launch(backupName(BackupKind.JSON, LocalDate.now()))
+                if (failed) {
+                    Note("The last automatic backup couldn't be written. Choose the folder again.", MaterialTheme.colorScheme.error)
+                } else {
+                    Note("The five newest automatic backups are kept.")
                 }
             }
-            Note(last?.let { "Last backup: ${agoText(it, System.currentTimeMillis())}." } ?: "Not backed up yet.")
+            item(key = "bring") {
+                SectionTitle("Bring titles in")
+                Panel {
+                    Choice(R.drawable.ic_restore, "Restore a backup", "You see what it holds first", idle) {
+                        backupPicker.launch(arrayOf("*/*"))
+                    }
+                    Line()
+                    Choice(R.drawable.ic_send, "Restore from Telegram", "The copy in your bot's chat", idle) {
+                        fromTelegram = true
+                    }
+                    Line()
+                    Choice(R.drawable.ic_add, "Import a list", "CSV, JSON or one title a line", idle) { importing = true }
+                }
+            }
         }
-        item(key = "automatic") {
-            SectionTitle("Automatic backup")
+        item(key = "telegram") {
+            SectionTitle("Telegram")
             Panel {
-                val chosen = folder.isNotEmpty()
-                Choice(
-                    R.drawable.ic_folder,
-                    if (chosen) folderName.ifEmpty { "Backup folder" } else "Choose a folder",
-                    if (chosen) "Tap to choose another folder" else "On this phone or in Drive",
-                    idle,
-                ) { folderPicker.launch(null) }
-                if (chosen) {
-                    Segments(
-                        BackupEvery.entries,
-                        every,
-                        { it.label },
-                        { graph.scope.launch { graph.files.backUpEvery(it) } },
-                        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                    )
-                }
+                Choice(R.drawable.ic_send, "Telegram backup", telegramLine(chat), true) { telegram = true }
             }
-            if (failed) {
-                Note("The last automatic backup couldn't be written. Choose the folder again.", MaterialTheme.colorScheme.error)
-            } else {
-                Note("The five newest automatic backups are kept.")
-            }
-        }
-        item(key = "bring") {
-            SectionTitle("Bring titles in")
-            Panel {
-                Choice(R.drawable.ic_restore, "Restore a backup", "You see what it holds first", idle) {
-                    backupPicker.launch(arrayOf("*/*"))
-                }
-                Line()
-                Choice(R.drawable.ic_add, "Import a list", "CSV, JSON or one title a line", idle) { importing = true }
-            }
+            Note("Your library, kept in a chat with your own bot and updated as it changes.")
         }
     }
 
@@ -157,6 +177,17 @@ fun DataPage(
         )
     }
     if (importing) ImportSheet(graph.library, graph.files, graph.scope) { importing = false }
+    if (telegram) TelegramSheet(graph) { telegram = false }
+    if (fromTelegram) {
+        TelegramRestoreSheet(
+            graph,
+            onFetched = { file ->
+                fromTelegram = false
+                restoring = file.toString()
+            },
+            onClose = { fromTelegram = false },
+        )
+    }
 }
 
 @Composable

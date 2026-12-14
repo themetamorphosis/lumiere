@@ -27,7 +27,7 @@ enum class Place(
 
         /**
          * The places listed under More because the bar has no room for them. Your data
-         * backs up and imports the phone's own library, so it is not offered with an account.
+         * backs up and imports the phone's own library; with an account it holds only Telegram.
          * Share links need an account to keep them, and the assistant lives on the server.
          * Admin is for an admin's account.
          */
@@ -37,8 +37,8 @@ enum class Place(
         ): List<Place> =
             when {
                 mode != AppMode.Account -> listOf(Data)
-                admin -> listOf(Wishlist, Share, Assistant, Admin)
-                else -> listOf(Wishlist, Share, Assistant)
+                admin -> listOf(Wishlist, Share, Assistant, Data, Admin)
+                else -> listOf(Wishlist, Share, Assistant, Data)
             }
     }
 }

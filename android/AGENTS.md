@@ -67,6 +67,13 @@ Logic with branches belongs in `:core` as plain classes; `:app` draws it and hol
 - **Ticks are by season and number**, not a catalogue's episode id. A show's list is a cache (`ShowRefresher` keeps it fresh); the ticks are the person's data and go in the backup.
 - **In `:app`**: `ui/item/Episodes.kt` (the title page's rows and Set episodes), `AskAll.kt`, `Rewatches.kt` (a film's watch dates), `ProgressLine` and **+1** on cards and Home.
 
+## Telegram backup
+
+- **Rules in `core/telegram`**: `TelegramApi` (the Bot API; its base address is a parameter), `TelegramLink` (connect), `TelegramSync` (edit the pinned file or send a dated copy, hold a library that shrank by more than half), `TelegramRestore`, `Words` (what is written in the chat). What was sent is remembered in `TelegramState`.
+- **In `:app`**: `data/TelegramSettings`, `data/TelegramWorker` (one unique job, so a burst of changes sends once), `ui/data/TelegramSheet` and `TelegramRestoreSheet`.
+- **The bot token** lives only sealed on the phone, never in a backup, a log or saved state. A locked backup has no readable list.
+- **Tests** use `FakeTelegram`; point `testGraph(telegram = …)` at it.
+
 ## Account
 
 - **One client**: `LumiereApi.call` adds the bearer token, renews it once on a 401 (one renewal shared by concurrent calls), and turns every answer into an `ApiResult`. A refused renewal or a 403 ends the session: `signedOut` fires and `AppGraph` returns to the welcome with the reason.
