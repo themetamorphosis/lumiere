@@ -35,11 +35,12 @@ class TestApplication : LumiereApplication() {
     override fun createGraph() =
         AppGraph(
             this,
-            endpoints = Endpoints(NOWHERE, NOWHERE, NOWHERE, NOWHERE),
+            endpoints = Endpoints(NOWHERE, NOWHERE, NOWHERE, NOWHERE, NOWHERE),
             builtIn = BuiltIn("", ""),
             later = {},
             scheduleBackups = {},
             sessionKey = { TEST_KEY },
+            scheduleTelegram = {},
         )
 }
 
@@ -56,6 +57,8 @@ fun testGraph(
     scheduleBackups: (BackupEvery) -> Unit = {},
     /** How often friends and chats are checked, in milliseconds: quick, so tests need not wait. */
     pollEvery: Long = 150,
+    telegram: String = NOWHERE,
+    scheduleTelegram: () -> Unit = {},
 ): AppGraph {
     val name = "test-${UUID.randomUUID()}"
     val graph =
@@ -64,12 +67,13 @@ fun testGraph(
             name,
             databaseName = "$name.db",
             online = online,
-            endpoints = Endpoints(web, web, web, "$web/img/"),
+            endpoints = Endpoints(web, web, web, "$web/img/", telegram),
             builtIn = BuiltIn(key, ""),
             later = later,
             scheduleBackups = scheduleBackups,
             sessionKey = { TEST_KEY },
             pollEvery = pollEvery,
+            scheduleTelegram = scheduleTelegram,
         )
     runBlocking {
         if (server != null) graph.prefs.setServer(server)

@@ -9,7 +9,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.lumiere.core.auth.TokenStore
 import app.lumiere.core.auth.Tokens
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -104,6 +106,20 @@ class TokenVault(
     override suspend fun writeProfile(json: String?) {
         store.edit { if (json == null) it.remove(PROFILE) else it[PROFILE] = cipher.seal(json) }
     }
+
+    /** Another secret kept sealed, by [name]. */
+    suspend fun readSecret(name: String): String? = store.data.first()[stringPreferencesKey(name)]?.let(cipher::open)
+
+    suspend fun writeSecret(
+        name: String,
+        value: String?,
+    ) {
+        val key = stringPreferencesKey(name)
+        store.edit { if (value == null) it.remove(key) else it[key] = cipher.seal(value) }
+    }
+
+    /** Whether there is a secret called [name]. */
+    fun holdsSecret(name: String): Flow<Boolean> = store.data.map { stringPreferencesKey(name) in it }
 
     private companion object {
         val SESSION = stringPreferencesKey("session")

@@ -89,6 +89,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The tests of :core have a Telegram on this machine, which the app's screens are tested against too.
+    sourceSets.getByName("test").kotlin.directories += "../core/src/sharedTest/kotlin"
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

@@ -74,7 +74,18 @@ class Prefs(
         store.edit { it[BACKUP_FAILED] = true }
     }
 
+    /** The Telegram connection, as one line of text; blank when there is none. */
+    val telegram: Flow<String> = store.data.map { it[TELEGRAM].orEmpty() }
+
+    suspend fun updateTelegram(change: (String) -> String?) {
+        store.edit {
+            val next = change(it[TELEGRAM].orEmpty())
+            if (next == null) it.remove(TELEGRAM) else it[TELEGRAM] = next
+        }
+    }
+
     private companion object {
+        val TELEGRAM = stringPreferencesKey("telegram")
         val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
         val BACKUP_EVERY = stringPreferencesKey("backup_every")
         val LAST_BACKUP = longPreferencesKey("last_backup")
