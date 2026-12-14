@@ -18,6 +18,7 @@ enum class Sort(
 /**
  * One shelf: a kind of title with a status, narrowed by [search] and [favoritesOnly].
  * With no status it is both of the library's shelves, and never the wishlist.
+ * [begun] adds, after the rest, those under way with an episode ticked.
  */
 data class LibraryQuery(
     val mediaType: MediaType,
@@ -25,6 +26,7 @@ data class LibraryQuery(
     val search: String = "",
     val favoritesOnly: Boolean = false,
     val sort: Sort = Sort.RECENT,
+    val begun: Boolean = false,
 )
 
 /** What came of saving a title. */

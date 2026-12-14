@@ -338,6 +338,7 @@ private fun Tile(
             favorite = item.favorite,
             poster = rememberPicture(item.poster, 120.dp),
             progress = progress,
+            finished = item.status == Status.WATCHED,
             onHold = { held = true },
         )
         NextEpisode(item, progress, held, { held = false }, actions)
@@ -384,7 +385,7 @@ private fun Line(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            ProgressNote(progress, Modifier.padding(top = 4.dp, end = 12.dp))
+            ProgressNote(progress, item.status == Status.WATCHED, Modifier.padding(top = 4.dp, end = 12.dp))
             NextEpisode(item, progress, held, { held = false }, actions)
         }
         if (item.status == Status.WISHLIST) {

@@ -28,7 +28,10 @@ data class ShelfView(
 ) {
     // Favourites in the library are a shelf of their own, watched or still watching.
     val query: LibraryQuery
-        get() = LibraryQuery(mediaType, status.takeUnless { favoritesOnly && it != Status.WISHLIST }, search, favoritesOnly, sort)
+        get() {
+            val shelf = status.takeUnless { favoritesOnly && it != Status.WISHLIST }
+            return LibraryQuery(mediaType, shelf, search, favoritesOnly, sort, begun = shelf == Status.WATCHED)
+        }
 
     /** Whether a search or filter may be hiding titles. */
     val narrowed: Boolean get() = search.isNotBlank() || favoritesOnly

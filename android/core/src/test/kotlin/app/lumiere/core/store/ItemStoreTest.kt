@@ -8,6 +8,7 @@ import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.Watch
 import app.lumiere.core.rules.Field
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -186,6 +187,32 @@ class ItemStoreTest {
         assertEquals(listOf("Wanted film"), titles(LibraryQuery(MediaType.MOVIE, Status.WISHLIST)))
         assertEquals(listOf("Watched series"), titles(LibraryQuery(MediaType.TV, Status.WATCHED)))
         assertEquals(1, store.count(LibraryQuery(MediaType.TV, Status.WATCHED)))
+    }
+
+    @Test
+    fun aWatchedShelfThatTakesTheBegunPutsThemLastInEverySort() {
+        val episodes = EpisodeStore(db)
+
+        fun series(
+            title: String,
+            status: Status,
+            year: Int,
+            season: Int? = null,
+        ) {
+            val item = add(ItemDraft(title, MediaType.TV, status, year = year, runtime = year))
+            if (season != null) episodes.put(item.id, Watch(season, 1, 1, 0))
+        }
+        series("Begun", Status.WATCHING, 2024, season = 1)
+        series("Finished", Status.WATCHED, 2001)
+        series("Opened", Status.WATCHING, 2023)
+        series("Only a special", Status.WATCHING, 2022, season = 0)
+        series("Wanted", Status.WISHLIST, 2021, season = 1)
+        series("Also finished", Status.WATCHED, 2002, season = 1)
+        val watched = LibraryQuery(MediaType.TV, Status.WATCHED, begun = true)
+        assertEquals(listOf("Also finished", "Finished", "Begun"), titles(watched.copy(sort = Sort.TITLE)))
+        for (sort in Sort.entries) assertEquals("Begun", titles(watched.copy(sort = sort)).last())
+        assertEquals(3, store.count(watched))
+        assertEquals(listOf("Also finished", "Finished"), titles(watched.copy(begun = false, sort = Sort.TITLE)))
     }
 
     @Test

@@ -2,6 +2,9 @@ package app.lumiere.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -277,6 +280,27 @@ class EpisodesTest {
             .performClick()
         ui.onNodeWithText("Save changes").performScrollTo().performClick()
         ui.waitForText("Mark all 3 aired episodes too?")
+    }
+
+    @Test
+    fun theWatchedShelfTakesABegunShowAndOnlyItHasABar() {
+        val graph = testGraph(AppMode.Local)
+        val begun = graph.seedShow(title = "Dark")
+        val done = graph.seedShow(title = "Fleabag", status = Status.WATCHED)
+        runBlocking {
+            graph.library.tick(begun.id, EpisodeRef(1, 1))
+            graph.library.tick(done.id, EpisodeRef(1, 1))
+        }
+        start(graph)
+        ui.goTo("Library")
+        ui.onNodeWithText("TV").performClick()
+        ui.waitForDescription("Dark, S1 · E1")
+        ui.waitForDescription("Fleabag, S1 · E1")
+        val bars = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
+        ui.onAllNodes(bars, useUnmergedTree = true).assertCountEquals(1)
+        ui.onNodeWithContentDescription("Show as list").performClick()
+        ui.waitForDescription("Add Dark to favourites")
+        ui.onAllNodes(bars, useUnmergedTree = true).assertCountEquals(1)
     }
 
     @Test

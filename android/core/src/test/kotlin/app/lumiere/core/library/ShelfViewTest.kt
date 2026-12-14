@@ -13,7 +13,11 @@ class ShelfViewTest {
     @Test
     fun startsOnMoviesNewestFirstAsAGrid() {
         val view = ShelfView(Status.WATCHED)
-        assertEquals(LibraryQuery(MediaType.MOVIE, Status.WATCHED), view.query)
+        // The watched shelf takes in what has only been begun; the others are one status each.
+        assertEquals(LibraryQuery(MediaType.MOVIE, Status.WATCHED, begun = true), view.query)
+        assertFalse(ShelfView(Status.WATCHING).query.begun)
+        assertFalse(ShelfView(Status.WISHLIST).query.begun)
+        assertFalse(view.copy(favoritesOnly = true).query.begun)
         assertTrue(view.grid)
         assertEquals(ShelfView.PAGE, view.limit)
     }

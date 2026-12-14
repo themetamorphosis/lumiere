@@ -122,7 +122,9 @@ internal class ItemStore(
         offset: Int = 0,
     ): List<Item> {
         val (where, args) = where(query)
-        val sql = "SELECT $COLUMNS FROM item WHERE $where ORDER BY ${query.sort.order()} LIMIT ? OFFSET ?"
+        // What is only begun comes after what is finished, however the rest is sorted.
+        val last = if (query.begun) "status = '${Status.WATCHING.wire}', " else ""
+        val sql = "SELECT $COLUMNS FROM item WHERE $where ORDER BY $last${query.sort.order()} LIMIT ? OFFSET ?"
         return db.query(sql, *args, limit, offset, row = ::read)
     }
 
@@ -208,8 +210,17 @@ internal class ItemStore(
     private fun where(query: LibraryQuery): Pair<String, Array<Any>> {
         val conditions = mutableListOf("media_type = ?")
         val args = mutableListOf<Any>(query.mediaType.wire)
-        conditions += if (query.status == null) "status <> ?" else "status = ?"
+        val shelf = if (query.status == null) "status <> ?" else "status = ?"
         args += (query.status ?: Status.WISHLIST).wire
+        if (query.begun) {
+            // Specials never count.
+            conditions +=
+                "($shelf OR (status = ? AND EXISTS " +
+                "(SELECT 1 FROM episode_watch WHERE episode_watch.item_id = item.id AND season > 0)))"
+            args += Status.WATCHING.wire
+        } else {
+            conditions += shelf
+        }
         if (query.favoritesOnly) conditions += "favorite = 1"
         val words = fold(query.search.trim())
         if (words.isNotEmpty()) {

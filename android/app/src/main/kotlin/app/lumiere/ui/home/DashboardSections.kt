@@ -193,7 +193,7 @@ private fun UpNext(
     next: (Item, EpisodeRef) -> Unit,
 ) {
     val episode = progress?.next ?: return
-    ProgressNote(progress, Modifier.padding(horizontal = 6.dp))
+    ProgressNote(progress, finished = false, Modifier.padding(horizontal = 6.dp))
     Text(
         listOfNotNull("Next: ${episode.ref.label}", episode.name).joinToString(", "),
         style = MaterialTheme.typography.bodySmall,

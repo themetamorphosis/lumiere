@@ -75,6 +75,8 @@ fun PosterCard(
     poster: ImageBitmap? = null,
     /** How far into a show, under its year. */
     progress: Progress? = null,
+    /** Marked watched, so there is nothing left to measure. */
+    finished: Boolean = false,
     onHold: (() -> Unit)? = null,
 ) {
     val far = progress?.last?.label
@@ -109,22 +111,23 @@ fun PosterCard(
                     modifier = Modifier.padding(horizontal = 6.dp),
                 )
             }
-            ProgressNote(progress, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp))
+            ProgressNote(progress, finished, Modifier.padding(start = 6.dp, end = 6.dp, top = 4.dp))
         }
     }
 }
 
-/** "S2 · E5" over a thin bar, for a show with something ticked; nothing otherwise. */
+/** "S2 · E5" for a show with something ticked, over a thin bar while there is more to watch. */
 @Composable
 fun ProgressNote(
     progress: Progress?,
+    finished: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val last = progress?.last ?: return
     Column(modifier) {
         Text(last.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Without a list of episodes there is nothing to measure against.
-        if (progress.aired > 0) {
+        if (progress.aired > 0 && !progress.complete && !finished) {
             ProgressLine(progress.fraction, Modifier.padding(top = 3.dp).height(3.dp))
         }
     }
