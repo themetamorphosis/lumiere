@@ -11,6 +11,9 @@ brand are Lumière's own (see "Design system").
 
 ## Status
 
+**Phases 13 (Telegram backup) and 14 (Episodes) are planned** (2026-12-14),
+not started. Open questions 5 to 7 are theirs.
+
 **Phase 11 (Smooth and calm) is built and meets its frame target in most
 passes** (2026-12-14). Done: signed release and `make android-jank`, neutral
 palette, solid pages and cards, glass only on what floats, poster memory
@@ -674,6 +677,263 @@ Built so far: `make android-keygen` (run once by the owner) and `.github/workflo
 which signs the APK for a `v*` tag and attaches it with `latest.json`. Still to do: the in-app update
 check, the privacy screen, and the walk on a phone.
 
+### Phase 13: Telegram backup
+
+Asked for on 2026-12-14: keep the library in a Telegram chat as well, and
+update it there on its own whenever a title is added or changed.
+
+**How it works.** Telegram's Bot API, with a bot the person owns. There is no
+Lumière server in the middle and no Telegram login inside the app:
+
+1. In Telegram, the person makes a bot with @BotFather (two minutes; the app
+   shows the steps) and copies its token.
+2. Under More → Your data → **Telegram**, they paste the token. The app checks
+   it (`getMe`) and asks them to open the bot and press **Start**. It then reads
+   `getUpdates` to find that chat, and says "Connected to @their_bot".
+3. The app sends one message to the chat, a document `lumiere-library.lumiere`
+   (the same file as a backup without posters, see D7), and pins it. Its caption
+   reads "Lumière · 312 titles · updated 14 Dec, 21:40".
+4. **On every change** (add, edit, status, favourite, delete, restore, import,
+   and episodes once Phase 14 lands), the app replaces that pinned file in
+   place with `editMessageMedia`. The chat does not fill up: the pinned message
+   is always the whole library, as it is now.
+5. **Snapshots**: once a week (Off, Daily or Weekly; Weekly by default) the
+   app sends a new dated file, `lumiere-2026-12-14.lumiere`, instead of editing.
+   An edit cannot be undone, so the snapshots are the history to go back to.
+6. **A readable list**, on by default: a second pinned message,
+   `lumiere-list.txt`, edited the same way. It holds every title grouped by
+   type and status, with year, favourite mark and notes (and "S2 · E5 of 10"
+   once Phase 14 lands), so the list can be read in Telegram on any device.
+7. **Post each change**, off by default: a short message per add or status
+   change ("Added *Dune: Part Two* (2024) · Movie · Watched").
+
+**When it runs.** Every write moves `Library.changes`. A `TelegramSync`
+watcher in `AppGraph` turns that into a WorkManager unique job
+(`ExistingWorkPolicy.REPLACE`, a 20 s delay so a burst of edits sends once,
+a network constraint, exponential back-off). Offline changes are sent when
+the network returns, also after the app is closed. More → Telegram shows
+"Last sent: …", or the last error and **Send now**.
+
+**Restoring from Telegram.** On a new phone: Welcome → Use on this phone →
+Restore → **From Telegram**, paste the same token, then `getChat` gives the
+pinned message, `getFile` downloads it, and Phase 4's restore preview (Merge
+or Replace) takes over. Older snapshots are listed from the chat to pick from.
+The Bot API downloads files only up to 20 MB, so Telegram files never carry
+posters (a 1,000-title library without posters is well under 1 MB); posters
+come back from the catalogue, as with a web export.
+
+**Safeguards.**
+
+- A sync that would shrink the pinned library by more than half, or empty it,
+  is held, and the app asks first. A wiped phone never overwrites the good copy.
+- The pinned message was deleted or unpinned: send a new one and pin it.
+  The token was revoked (401) or the bot blocked (403): stop, show it under
+  More, and do not retry until the person fixes it.
+- 429 from Telegram: wait for its `retry_after`.
+
+**Privacy and secrets.**
+
+- The bot token is a password to the chat. It is sealed in `TokenVault`
+  (Keystore AES-GCM), never written to a backup file, a log or git.
+- Bot chats are not end-to-end encrypted: Telegram can read what is sent.
+  Optional **Lock with a passphrase** encrypts the `.lumiere` file (AES-GCM, key
+  from PBKDF2-SHA256, salt and iterations in the file's header). A locked
+  backup cannot be read as a list, so with it on the readable list is off.
+  The privacy screen (Phase 12) says what goes to Telegram.
+
+**Modes.** Local mode sends the phone's library. Account mode sends the
+account's copy on the phone, so a change made on the web reaches Telegram the
+next time the phone reads the account. Sending from the server, so web edits
+go at once, is a later step (see the end of this phase).
+
+**Work, in this order** (each slice test-first):
+
+1. `:core/telegram`: `TelegramApi` (OkHttp: `getMe`, `getUpdates`, `getChat`,
+   `sendDocument`, `editMessageMedia`, `pinChatMessage`, `sendMessage`,
+   `getFile` and the download), its errors as `ApiResult` (401, 403, 400
+   "message to edit not found", 429 with `retry_after`, offline). The base
+   address is a parameter, so tests point it at MockWebServer.
+2. `:core/telegram`: `TelegramLink` (connect: the token check, finding the chat,
+   the first pin), `TelegramSync` (what to send: edit or snapshot, the shrink
+   guard, recovering a lost pin), `ReadableList` (the text file; split by type
+   when it nears Telegram's 50 MB document limit, which in practice is never),
+   and the change message's wording.
+3. `:core/backup`: the optional passphrase lock (`LockedBackup`), read and
+   written by `Backups`, with a wrong passphrase refused cleanly.
+4. `:app`: settings in `Prefs` (chat id, message ids, last sent, snapshot
+   rhythm, readable list, post each change), the token in `TokenVault`,
+   `TelegramWorker`, the watcher in `AppGraph`.
+5. `:app`: More → Your data → Telegram (connect with the steps, status,
+   Send now, Disconnect), and Restore → From Telegram, both `FullScreen`.
+6. Docs: a Telegram section in `android/AGENTS.md`; the README says how to
+   make the bot.
+
+**Tests first**: every call against MockWebServer, with Telegram's real
+answer shapes as fixtures; a burst of ten edits sends once; offline then
+online sends once; the shrink guard holds an empty library; a lost pin makes
+a new one; a revoked token stops retrying; the weekly snapshot falls on the
+right day across a time-zone change; send → restore round trip gives the
+same library; a locked file with a wrong passphrase changes nothing; the
+token never appears in a backup, a log line or saved state. Screenshots of
+the Telegram screen and the restore choice, light and dark.
+
+**Done when**: gate 4.3 passes, plus on a real phone: connect a bot; add a
+title and see the pinned file and list change within a minute; add three in
+airplane mode and see them arrive once online; wipe the app, restore from
+Telegram, and get every title back.
+
+**Later, if wanted (Account mode from the server):** a Go migration for a
+per-user Telegram link (token encrypted with a server key), a worker that
+sends after each watchlist write, and the same screen on the web. Then the
+phone stops sending in Account mode. Not part of this phase.
+
+### Phase 14: Episodes
+
+Asked for on 2026-12-14: count TV and anime episode by episode, not only the
+whole series.
+
+**What it looks like.**
+
+- A show's page gets **Episodes**: seasons as a row of capsules, and under
+  the chosen one its episodes (number, name, air date, length) with a tick
+  each. Long-press a tick to **Mark up to here**; the season's menu has
+  **Mark season watched** and **Unmark season**. Episodes not yet aired are
+  shown dimmed and cannot be ticked. Specials (season 0) sit last and never
+  count toward progress.
+- Progress everywhere a show appears: "S2 · E5" and a thin bar on Library
+  cards, "12 of 24 episodes" on the page, "Up to date" when every aired
+  episode is watched and the show is still running.
+- **Continue watching** on Home shows the next episode ("Next: S2 E6, *The
+  Shore*") with a **+1** button that ticks it without opening the page. The
+  same **+1** is in a card's long-press menu in the Library.
+- Ticking an episode again counts a rewatch (the tick shows "×2").
+- A title with no catalogue match (typed by hand) gets **Set episodes**:
+  type how many seasons and episodes each has, then tick the same way.
+- Movies keep one "watched" mark, plus a **times watched** count and the
+  dates, so a rewatch counts too (open question 5).
+
+**Status follows the ticks** (`core/progress/StatusRule`), and is never
+moved behind the person's back in a way they did not do:
+
+| What happens | Status becomes |
+|---|---|
+| First episode ticked on a Wishlist title | Watching |
+| Every aired episode ticked, the show has ended | Watched |
+| Every aired episode ticked, still running | stays Watching, "Up to date" |
+| A new episode airs on an "Up to date" show | stays Watching, it shows in Continue watching |
+| An episode unticked on a Watched title | Watching |
+| The whole title set to Watched by hand | asks: "Mark all 48 aired episodes too?" |
+
+**Data** (`:core`, migration 3, tested from every old version):
+
+```sql
+-- The catalogue's episodes, a cache like catalogue_cache: refreshed when a
+-- running show's page opens and the copy is a day old, kept offline.
+CREATE TABLE episode (
+  item_id TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
+  name TEXT, air_date TEXT, runtime INTEGER,
+  PRIMARY KEY (item_id, season, number)
+);
+-- What the person watched: user data, backed up. Keyed by season and number,
+-- not a catalogue's episode id, so it survives a change of source and works
+-- for titles typed by hand.
+CREATE TABLE episode_watch (
+  item_id TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
+  plays INTEGER NOT NULL DEFAULT 1, last_at INTEGER NOT NULL,
+  PRIMARY KEY (item_id, season, number)
+);
+ALTER TABLE item ADD COLUMN tvmaze_id INTEGER;  -- which show to ask TVMaze for
+ALTER TABLE item ADD COLUMN mal_id INTEGER;     -- which anime to ask Jikan for
+ALTER TABLE item ADD COLUMN plays INTEGER NOT NULL DEFAULT 0;  -- a movie's times watched
+```
+
+Every tick writes `episode_watch`, bumps the item's `updated_at` (so merge
+and sync see it) and adds an `activity` row of kind `episode`, so the
+heatmap counts episodes watched on the day they were watched. A deleted
+title keeps its ticks for Undo, as its history does now.
+
+**Where the episodes come from** (D5's chain, first answer wins):
+
+- **TMDB** (with a key): `/tv/{id}` for the seasons, `/tv/{id}/season/{n}`
+  for each season's episodes, fetched as the season is opened.
+- **A Lumière server**: a new `GET /api/v1/media/tv/{id}/seasons/{n}`, which
+  is TMDB's answer cached in Redis for 6 h, as details are.
+- **TVMaze** (no key): `/shows/{id}/episodes`, every season in one call.
+- **Jikan** for anime: `/anime/{mal_id}/episodes` (100 a page) and the
+  episode count; one season per MyAnimeList entry, which is how MAL counts.
+- Choosing a search result now saves `tvmaze_id` or `mal_id` too. Titles
+  saved before this phase find theirs once, by the same title-and-year match
+  `EnrichQueue` uses, and then keep it.
+
+**Counts that change**
+
+- **Hours watched** counts the runtime of each watched episode (times its
+  plays), and a movie's runtime times its plays. A show half watched now
+  counts its half; today it counts nothing until Watched.
+- Home's stats gain **Episodes watched**; the shared stats card shows it.
+
+**Backup, web and server**
+
+- **Backup version 2** (`BACKUP_VERSION` in `core/backup/Format.kt` and
+  `apps/web/lib/libraryExport.ts`, the contract fixtures updated on both
+  sides): each item may carry `"episodes": [[season, number, plays, lastAt], …]`
+  and `"plays"`. Version 1 files still restore. A title's ticks travel with
+  it: on Merge, the newer `updatedAt` brings its whole set. Telegram (Phase
+  13) sends the same file, so it carries episodes with no extra work.
+- **Go API, test-first against real Postgres and Redis**: migration
+  `0003_episodes` (`WatchedEpisode`: item, season, number, plays, last
+  watched; `WatchlistItem.plays`, `tvmazeId`, `malId`), and
+  `GET /watchlist/{id}/episodes`, `PUT` and `DELETE /watchlist/{id}/episodes/{season}/{number}`,
+  `POST /watchlist/{id}/episodes/mark` (`{"upTo": {"season": 2, "number": 5}}`
+  or `{"season": 2}`, one transaction), with the status rule above applied on
+  the server, and the media endpoint above. Share links show progress, never
+  notes.
+- **Web**: the same Episodes list in the title editor, progress on cards,
+  and the next episode in Continue watching, each new file covered by its
+  own tests.
+- **App in Account mode**: `RemoteLibrary` writes ticks to the server first,
+  then mirrors them, as every Account write does.
+
+**Work, in this order** (each slice test-first; the Go and web slices can be
+built beside the app's, as Phases 7 and 8 were):
+
+1. `:core`: migration 3, `EpisodeStore`, `Progress` (next episode, aired
+   count, up to date) and `StatusRule`, on the `Library` seam.
+2. `:core/media`: the episode lists from TMDB, TVMaze and Jikan, the new ids
+   on search results, and the one-time id lookup for old titles.
+3. `:core/backup`: version 2 written and read; version 1 still read.
+4. `:core/dash`: hours from episodes and plays; Episodes watched.
+5. `:app`: the Episodes part of a title's page, Set episodes for typed
+   titles, progress on cards, **+1** on Home and in the Library.
+6. Go: `0003_episodes`, the endpoints, the media endpoint; then the web.
+7. `:app` Account mode through `RemoteLibrary`.
+
+**Tests first**: each row of the status table; marking up to an episode
+across a season boundary; specials never counted; unaired episodes refused;
+a rewatch counts plays and hours; a new season appearing on a cached show; a
+show whose source renumbers (ticks kept by season and number); migration 3
+from versions 1 and 2; v1 and v2 backups round trip, and merge keeps the
+newer set; the web and phone contract fixtures with episodes; Go: every
+endpoint, a stranger's item is a 404, `mark` is all or nothing; a 300-episode
+anime scrolls with keys and content types. Screenshots of the Episodes list,
+progress on cards and Continue watching with +1, light and dark.
+
+**Done when**: gate 4.3 passes, plus on a real phone: tick a whole season of
+a running show offline and see Continue watching move to the next episode;
+the same ticks show on the web in Account mode; a backup and a Telegram
+restore bring every tick back.
+
+**Open questions for these phases** (my default first):
+
+5. **Movies**: does "episode by episode for movies" mean counting rewatches
+   (the default above), or something else, such as films in a collection
+   (*The Lord of the Rings* 1 to 3) ticked one by one?
+6. **Telegram lock**: passphrase lock off by default (the readable list is
+   then possible), or on?
+7. **Order**: Phase 13 and Phase 14 touch different files apart from
+   `AppGraph` and More, so they can be built side by side from `android/plan`,
+   as Phases 7 and 8 were; or one after the other, Telegram first.
+
 ---
 
 ## 7. Risks and how the plan handles them
@@ -686,3 +946,7 @@ check, the privacy screen, and the walk on a phone.
 | A TMDB key exposed in the APK | Open question 2. The key can always be overridden in Settings, and it is never in git. |
 | Account-mode cache drifting from the server | The cache is overwritten from every server response; there are no offline writes in v1. |
 | A big library (thousands of items) | Lazy grids with keys, paged SQL, posters decoded at display size. A 5,000-item fixture is part of the Phase 2 and Phase 5 tests. |
+| A wiped or broken library overwrites the Telegram copy | The shrink guard asks before sending a library less than half the size; weekly snapshots are never edited. |
+| The bot token leaks | It lives only in `TokenVault`; tests check it is in no backup, log or saved state. Revoking it in @BotFather cuts access at once. |
+| Telegram is blocked or slow where the person is | Sync waits and retries in the background; the file backups of Phase 4 still work. |
+| Episode lists differ between TMDB, TVMaze and MAL | Ticks are kept by season and number, not a catalogue's id; one source per show, remembered once found. |
