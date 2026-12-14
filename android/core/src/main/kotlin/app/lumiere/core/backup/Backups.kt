@@ -65,7 +65,27 @@ class Backups(
             items.size
         }
 
-    suspend fun open(file: File): Opened = withContext(io) { readBackup(file) }
+    /** Reads a backup, which [passphrase] opens if it is locked. */
+    suspend fun open(
+        file: File,
+        passphrase: String? = null,
+    ): Opened =
+        withContext(io) {
+            // A file that cannot be read at all is left to the reader, which says so.
+            val start = runCatching { file.inputStream().use { it.atMost(7) } }.getOrDefault(ByteArray(0))
+            if (!isLocked(start)) {
+                readBackup(file)
+            } else if (passphrase == null) {
+                Opened.Refused(LOCKED_BACKUP)
+            } else {
+                val plain = unlocked(file.readBytes(), passphrase)
+                if (plain == null) {
+                    Opened.Refused(WRONG_PASSPHRASE)
+                } else {
+                    readBackup(File(file.path + ".open").apply { writeBytes(plain) })
+                }
+            }
+        }
 
     suspend fun preview(backup: Backup): RestorePlan = archive.plan(backup.items)
 
