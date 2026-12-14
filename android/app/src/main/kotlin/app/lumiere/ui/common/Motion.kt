@@ -11,19 +11,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
 
 // The app's one motion: everything that comes, goes or is replaced cross-fades.
 
@@ -70,19 +65,4 @@ fun Loading(
 fun Arriving(content: @Composable () -> Unit) {
     val state = remember { MutableTransitionState(false).apply { targetState = true } }
     AnimatedVisibility(state, enter = fadeIn(tween(FADE_MS)), exit = fadeOut(tween(FADE_MS))) { content() }
-}
-
-/** A full-height sheet's state, and [leave]: slide it away, then do what was asked. */
-class ClosingSheet(
-    val state: SheetState,
-    val leave: (then: () -> Unit) -> Unit,
-)
-
-/** So that a button closes a sheet the way a swipe does, instead of cutting it off. */
-@Composable
-fun rememberClosingSheet(): ClosingSheet {
-    // All the way up or gone: no half-open stop.
-    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
-    val scope = rememberCoroutineScope()
-    return ClosingSheet(state) { then -> scope.launch { state.hide() }.invokeOnCompletion { then() } }
 }

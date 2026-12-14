@@ -379,6 +379,7 @@ class SocialTest {
         chatWith("Grace Hopper")
         typeIn("Message", "see this")
         ui.onNodeWithContentDescription("Send a title").performClick()
+        ui.waitForText("Dune")
         click("Dune")
         ui.waitForText("Sending Dune")
         restore.emulateSavedInstanceStateRestore()

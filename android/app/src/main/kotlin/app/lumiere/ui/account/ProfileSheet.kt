@@ -34,7 +34,7 @@ import app.lumiere.core.auth.imageAddress
 import app.lumiere.core.auth.profileProblems
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +91,7 @@ fun ProfileSheet(
             }
         }
 
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
 
     fun save() {
         val typedName = name.orEmpty()

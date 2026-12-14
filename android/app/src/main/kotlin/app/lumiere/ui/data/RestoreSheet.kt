@@ -23,7 +23,7 @@ import app.lumiere.core.backup.titles
 import app.lumiere.data.LibraryFiles
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 
 // Enough to see what is wrong with a file without scrolling past hundreds.
 private const val LISTED = 5
@@ -51,7 +51,7 @@ fun RestoreSheet(
     var asking by rememberSaveable { mutableStateOf(false) }
     val backup = (read?.opened as? Opened.Ok)?.backup
 
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
     DataSheet("Restore a backup", "restore-sheet", onClose, sheet) {
         val found = read
         if (found == null) {

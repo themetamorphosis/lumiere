@@ -1,6 +1,5 @@
 package app.lumiere.ui.item
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,6 +54,7 @@ import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.card
+import app.lumiere.ui.common.fadingBack
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -85,7 +85,6 @@ fun TitlePage(
         val found = library.item(id)
         if (found == null) actions.close() else item = found
     }
-    BackHandler(onBack = actions.close)
     // Only a TMDB title has a page in the catalogue; offline, it is the one read last time.
     val details by produceState<TitleDetails?>(null, item?.draft?.tmdbId) {
         val known = item ?: return@produceState
@@ -93,8 +92,15 @@ fun TitlePage(
         value = (catalogue.details(tmdbId, known.mediaType) as? Fetched.Ok)?.value?.value
     }
     // It takes every touch, so none reaches the page it covers.
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).pointerInput(Unit) {}) {
-        Loaded(item) { Details(it, details, actions) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .fadingBack(actions.close)
+            .background(MaterialTheme.colorScheme.surface)
+            .pointerInput(Unit) {},
+    ) {
+        // Read from the phone in a moment: a spinner would only flash inside the fade.
+        Loaded(item, waiting = {}) { Details(it, details, actions) }
     }
 }
 

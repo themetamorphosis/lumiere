@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,10 +30,11 @@ import app.lumiere.core.media.Fetched
 import app.lumiere.core.media.TitleDetails
 import app.lumiere.core.model.Status
 import app.lumiere.ui.common.Artwork
+import app.lumiere.ui.common.FullScreen
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.common.rememberPreview
 import app.lumiere.ui.item.AboutTitle
 
@@ -51,13 +51,8 @@ fun CatalogueSheet(
         val id = title.tmdbId ?: return@produceState
         value = (catalogue.details(id, title.mediaType) as? Fetched.Ok)?.value?.value
     }
-    val sheet = rememberClosingSheet()
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheet.state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null,
-    ) {
+    val sheet = rememberLeaving()
+    FullScreen(sheet, onClose) {
         Box {
             Column(
                 Modifier

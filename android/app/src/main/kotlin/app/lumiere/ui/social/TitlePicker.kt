@@ -30,7 +30,7 @@ import app.lumiere.ui.account.PaneField
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.Panel
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.common.rememberPicture
 import app.lumiere.ui.data.DataSheet
 
@@ -46,7 +46,7 @@ fun TitlePicker(
     var typed by rememberSaveable { mutableStateOf("") }
     val changes by graph.account.changes.collectAsStateWithLifecycle()
     val found by produceState(emptyList(), typed, changes) { value = graph.account.picks(typed, SHOWN) }
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
     DataSheet("Send a title", "picker", onClose, sheet) {
         item(key = "search") { Panel { PaneField("Search your library", typed, null, KeyboardType.Text) { typed = it } } }
         if (found.isEmpty()) {

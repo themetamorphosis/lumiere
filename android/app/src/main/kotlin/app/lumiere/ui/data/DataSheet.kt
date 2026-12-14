@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,10 +22,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.lumiere.R
-import app.lumiere.ui.common.ClosingSheet
+import app.lumiere.ui.common.FullScreen
+import app.lumiere.ui.common.Leaving
 import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.RoundButton
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 
 /** A full-height sheet with a close button, its name and a scrolling [content]. */
 @Composable
@@ -34,15 +34,10 @@ internal fun DataSheet(
     title: String,
     tag: String,
     onClose: () -> Unit,
-    sheet: ClosingSheet = rememberClosingSheet(),
+    sheet: Leaving = rememberLeaving(),
     content: LazyListScope.() -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheet.state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null,
-    ) {
+    FullScreen(sheet, onClose) {
         Box {
             LazyColumn(
                 Modifier.fillMaxSize().testTag(tag),

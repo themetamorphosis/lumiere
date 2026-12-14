@@ -36,7 +36,7 @@ import app.lumiere.core.backup.titles
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.data.DataSheet
 import app.lumiere.ui.data.Working
 import kotlinx.coroutines.async
@@ -85,7 +85,7 @@ fun AccountSheet(
         said = null
     }
 
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
 
     fun submit() {
         val form = AccountForm(kind, email, password.text.toString(), name, server.orEmpty())

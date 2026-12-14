@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,9 +51,10 @@ import app.lumiere.core.social.Message
 import app.lumiere.core.social.Person
 import app.lumiere.core.social.draft
 import app.lumiere.ui.account.PaneField
+import app.lumiere.ui.common.FullScreen
 import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.RoundButton
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.theme.lumiere
 import kotlinx.coroutines.launch
 
@@ -116,13 +116,8 @@ fun ChatSheet(
         }
     }
 
-    val sheet = rememberClosingSheet()
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheet.state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null,
-    ) {
+    val sheet = rememberLeaving()
+    FullScreen(sheet, onClose) {
         Box {
             Column(Modifier.fillMaxSize().imePadding().testTag("chat")) {
                 Row(Modifier.padding(start = 24.dp, end = 24.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically) {

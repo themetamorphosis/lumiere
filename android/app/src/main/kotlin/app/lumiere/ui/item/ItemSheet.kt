@@ -21,7 +21,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -63,11 +62,12 @@ import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.rules.Field
 import app.lumiere.ui.common.Artwork
+import app.lumiere.ui.common.FullScreen
 import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.common.rememberPicture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -109,7 +109,7 @@ fun ItemSheet(
         }
     }
 
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
 
     fun save(write: suspend () -> SaveResult) {
         busy = true
@@ -128,12 +128,7 @@ fun ItemSheet(
 
     // The scenery takes the title's colour as it was when the sheet opened, not as it is typed.
     val art = remember(editing, form != null) { form?.title.orEmpty() }
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheet.state,
-        containerColor = MaterialTheme.colorScheme.surface,
-        dragHandle = null,
-    ) {
+    FullScreen(sheet, onClose) {
         Box {
             Column(
                 Modifier

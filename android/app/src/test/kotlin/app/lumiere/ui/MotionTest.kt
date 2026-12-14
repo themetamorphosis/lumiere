@@ -1,5 +1,6 @@
 package app.lumiere.ui
 
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -20,6 +21,7 @@ import app.lumiere.ui.common.FADE_MS
 import app.lumiere.ui.common.Loaded
 import app.lumiere.ui.theme.LumiereTheme
 import app.lumiere.waitForDescription
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,20 +69,57 @@ class MotionTest {
     }
 
     @Test
-    fun aSheetsCloseButtonSlidesItAway() {
+    fun aBackSwipeCanBeGivenUpOrFinished() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Dune", 2021))
+        ui.setContent { LumiereApp(graph) }
+        ui.goTo("Library")
+        ui.waitForDescription("Dune, 2021")
+        ui.onNodeWithContentDescription("Dune, 2021").performClick()
+        ui.waitForIdle()
+        val back = ui.activity.onBackPressedDispatcher
+
+        fun swipe(end: () -> Unit) {
+            ui.runOnUiThread {
+                back.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+                back.dispatchOnBackProgressed(BackEventCompat(100f, 0f, 0.5f, BackEventCompat.EDGE_LEFT))
+            }
+            // The swipe is under the finger for a while before it ends.
+            ui.waitForIdle()
+            ui.runOnUiThread(end)
+            ui.waitForIdle()
+        }
+        swipe { back.dispatchOnBackCancelled() }
+        ui.onNodeWithTag("title-page").assertExists()
+        swipe { back.onBackPressed() }
+        ui.onNodeWithTag("title-page").assertDoesNotExist()
+    }
+
+    // Where the add screen's top is: a sheet slides, a page stays put and fades.
+    private fun top() =
+        ui
+            .onNodeWithTag("sheet")
+            .fetchSemanticsNode()
+            .positionInRoot.y
+
+    @Test
+    fun aScreenOpenedOverThePlacesFadesInAndOutWithoutSliding() {
         val graph = testGraph(AppMode.Local)
         ui.setContent { LumiereApp(graph) }
         ui.goTo("Library")
-        ui.onNodeWithContentDescription("Add").performClick()
-        ui.waitForIdle()
 
         ui.mainClock.autoAdvance = false
+        ui.onNodeWithContentDescription("Add").performClick()
+        ui.mainClock.advanceTimeBy(FADE_MS / 2L)
+        val opening = top()
+        ui.mainClock.advanceTimeBy(FADE_MS * 3L)
+        assertEquals(top(), opening)
+
         ui.onNodeWithContentDescription("Close").performClick()
-        ui.mainClock.advanceTimeBy(48)
-        // Still on screen, on its way down.
-        ui.onNodeWithTag("sheet").assertExists()
-        ui.mainClock.autoAdvance = true
-        ui.waitForIdle()
+        ui.mainClock.advanceTimeBy(FADE_MS / 2L)
+        // Still there, fading where it stands.
+        assertEquals(opening, top())
+        ui.mainClock.advanceTimeBy(FADE_MS * 3L)
         ui.onNodeWithTag("sheet").assertDoesNotExist()
     }
 }

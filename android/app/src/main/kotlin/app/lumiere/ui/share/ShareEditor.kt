@@ -38,7 +38,7 @@ import app.lumiere.ui.common.Panel
 import app.lumiere.ui.common.PillChip
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.SectionTitle
-import app.lumiere.ui.common.rememberClosingSheet
+import app.lumiere.ui.common.rememberLeaving
 import app.lumiere.ui.data.DataSheet
 import kotlinx.coroutines.launch
 
@@ -108,7 +108,7 @@ internal fun ShareEditor(
     var busy by remember { mutableStateOf(false) }
     val screen = rememberCoroutineScope()
 
-    val sheet = rememberClosingSheet()
+    val sheet = rememberLeaving()
 
     fun save() {
         problems = shareProblems(edit.slug, edit.label)
