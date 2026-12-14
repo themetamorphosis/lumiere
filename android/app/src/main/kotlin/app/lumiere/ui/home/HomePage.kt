@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,8 +36,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +61,7 @@ import app.lumiere.core.progress.EpisodeRef
 import app.lumiere.core.rules.runtimeText
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
+import app.lumiere.ui.common.Fading
 import app.lumiere.ui.common.Loaded
 import app.lumiere.ui.common.Loading
 import app.lumiere.ui.common.LocalBarSpace
@@ -70,6 +74,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
+import kotlin.math.abs
 
 /** What can be done from Home. */
 class HomeActions(
@@ -86,10 +91,16 @@ class HomeActions(
 // How many titles can be swiped through.
 private const val SPOTLIGHT = 8
 
+// The centre poster's share of the screen's width, and how far its neighbours step back.
+private const val CENTRE_SHARE = 0.64f
+private val CENTRE_MAX = 280.dp
+private const val SIDE_SCALE = 0.86f
+private const val SIDE_ALPHA = 0.5f
+
 /**
- * Home: one title at a time, large, on a solid card, with the one thing to do
- * with it. Swipe for the next. The scenery takes the title's colour. Below it,
- * the dashboard; [onShow] opens the shelf behind one of its numbers.
+ * Home: one title at a time, large, with its neighbours' posters beside it and
+ * the one thing to do with it. Swipe for the next. Below it, the dashboard;
+ * [onShow] opens the shelf behind one of its numbers.
  */
 @Composable
 fun HomePage(
@@ -192,9 +203,9 @@ private fun Spotlight(
         )
         Text(rest, style = MaterialTheme.typography.headlineMedium)
     }
-    HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 26.dp), pageSpacing = 10.dp) { page ->
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { HeroCard(items[page], actions) }
-    }
+    Posters(items, pager, actions.open)
+    // Only the centre title is named; the neighbours are just their posters.
+    Fading(items[pager.currentPage.coerceAtMost(items.lastIndex)], key = { it.id }) { HeroDetails(it, actions) }
     if (items.size > 1) {
         Row(Modifier.padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             repeat(items.size) { i ->
@@ -211,9 +222,43 @@ private fun Spotlight(
     }
 }
 
-/** The title's artwork, name and facts straight on the page, with one button. */
+/** The posters side by side: the centre one large, its neighbours smaller, dimmed and partly in view. */
 @Composable
-private fun HeroCard(
+private fun Posters(
+    items: List<Item>,
+    pager: PagerState,
+    open: (Item) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+        val width = minOf(maxWidth * CENTRE_SHARE, CENTRE_MAX)
+        HorizontalPager(pager, contentPadding = PaddingValues(horizontal = (maxWidth - width) / 2), pageSpacing = 14.dp) { page ->
+            val item = items[page]
+            Artwork(
+                item.title,
+                rememberPicture(item.poster, 300.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f / 3f)
+                    .graphicsLayer {
+                        val away = abs(pager.currentPage - page + pager.currentPageOffsetFraction).coerceAtMost(1f)
+                        val scale = 1f - (1f - SIDE_SCALE) * away
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = 1f - (1f - SIDE_ALPHA) * away
+                    }.clip(RoundedCornerShape(30.dp))
+                    .clickable {
+                        if (page == pager.currentPage) open(item) else scope.launch { pager.animateScrollToPage(page) }
+                    }.semantics { contentDescription = item.title }
+                    .testTag("spotlight-art"),
+            )
+        }
+    }
+}
+
+/** The title's name and facts straight on the page, with one button. */
+@Composable
+private fun HeroDetails(
     item: Item,
     actions: HomeActions,
 ) {
@@ -226,22 +271,14 @@ private fun HeroCard(
         }
     Column(
         Modifier
+            .padding(horizontal = 26.dp)
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.extraLarge)
             .clickable { actions.open(item) }
-            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Artwork(
-            item.title,
-            rememberPicture(item.poster, 300.dp),
-            Modifier
-                .fillMaxWidth(0.72f)
-                .aspectRatio(2f / 3f)
-                .clip(RoundedCornerShape(30.dp))
-                .testTag("spotlight-art"),
-        )
         Text(
             item.title,
             style = MaterialTheme.typography.titleLarge,

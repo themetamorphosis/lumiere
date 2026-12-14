@@ -4,12 +4,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
@@ -22,10 +24,12 @@ import app.lumiere.seed
 import app.lumiere.testGraph
 import app.lumiere.waitForDescription
 import app.lumiere.waitForHome
+import app.lumiere.waitForNoText
 import app.lumiere.waitForText
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,13 +128,45 @@ class HomeTest {
         ui.onNodeWithTag("title-page").assertIsDisplayed()
     }
 
+    private fun poster(title: String) = ui.onNode(hasTestTag("spotlight-art") and hasContentDescription(title))
+
+    @Test
+    fun theNextPosterShowsBesideTheCentreOne() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Ran", status = Status.WATCHING), movie("Heat", status = Status.WATCHING))
+        show(graph)
+        ui.waitForText("Heat")
+        val page = ui.onRoot().fetchSemanticsNode().boundsInRoot
+        val centre = poster("Heat").fetchSemanticsNode().boundsInRoot
+        val next = poster("Ran").fetchSemanticsNode().boundsInRoot
+        assertEquals(page.center.x, centre.center.x, 1f)
+        assertTrue("beside it", next.left > centre.right)
+        assertTrue("on the screen", next.left < page.right - 16)
+        assertTrue("smaller", next.height < centre.height)
+    }
+
+    @Test
+    fun aTapOnTheSidePosterBringsItToTheCentre() {
+        val graph = testGraph(AppMode.Local)
+        graph.seed(movie("Ran", status = Status.WATCHING), movie("Heat", status = Status.WATCHING))
+        show(graph)
+        ui.waitForText("Heat")
+        poster("Ran").performClick()
+        ui.waitForText("Ran")
+        ui.waitForNoText("Heat")
+        ui.onNodeWithTag("title-page").assertDoesNotExist()
+        poster("Ran").performClick()
+        ui.waitForDescription("Back")
+        ui.onNodeWithTag("title-page").assertIsDisplayed()
+    }
+
     @Test
     fun swipingShowsTheNextTitleAndATapOpensIt() {
         val graph = testGraph(AppMode.Local)
         graph.seed(movie("Ran", status = Status.WATCHING), movie("Heat", status = Status.WATCHING))
         show(graph)
         ui.waitForText("Heat")
-        ui.onNodeWithText("Heat").performTouchInput { swipeLeft() }
+        poster("Heat").performTouchInput { swipeLeft() }
         ui.waitForText("Ran")
         tap("Ran")
         ui.waitForDescription("Back")
