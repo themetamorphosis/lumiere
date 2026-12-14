@@ -17,15 +17,17 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 
 private const val COLUMNS =
     "id, title, media_type, status, favorite, genres, notes, description, year, end_year, running, tmdb_id, runtime, cover_url, " +
-        "needs_enrich, created_at, updated_at, poster_file, backdrop_file"
+        "needs_enrich, created_at, updated_at, poster_file, backdrop_file, tvmaze_id, mal_id, seasons, watches"
 
 // The columns a save writes, and a placeholder for each.
 private const val WRITTEN =
     "title, title_key, title_sort, search_text, media_type, status, favorite, genres, notes, description, year, " +
-        "end_year, running, tmdb_id, runtime, cover_url, needs_enrich, created_at, updated_at, poster_file, backdrop_file"
+        "end_year, running, tmdb_id, runtime, cover_url, needs_enrich, created_at, updated_at, poster_file, backdrop_file, " +
+        "tvmaze_id, mal_id, seasons, watches"
 private val MARKS = WRITTEN.split(",").joinToString { "?" }
 
 /** The `item` table: what can be done to a title, and the shelves they stand on. */
@@ -195,6 +197,10 @@ internal class ItemStore(
             item.updatedAt,
             item.poster,
             item.backdrop,
+            d.tvmazeId,
+            d.malId,
+            JsonArray(d.seasons.map(::JsonPrimitive)).toString(),
+            JsonArray(item.watches.map(::JsonPrimitive)).toString(),
             last,
         )
     }
@@ -241,13 +247,19 @@ private fun read(row: SQLiteStatement) =
                 tmdbId = row.number(11),
                 runtime = row.number(12)?.toInt(),
                 coverUrl = row.text(13),
+                tvmazeId = row.number(19),
+                malId = row.number(20),
+                seasons = numbers(row.getText(21)).map { it.toInt() },
             ),
         needsEnrich = row.getBoolean(14),
         createdAt = row.getLong(15),
         updatedAt = row.getLong(16),
         poster = row.text(17),
         backdrop = row.text(18),
+        watches = numbers(row.getText(22)),
     )
+
+private fun numbers(json: String): List<Long> = Json.parseToJsonElement(json).jsonArray.map { it.jsonPrimitive.long }
 
 private fun SQLiteStatement.text(column: Int): String? = if (isNull(column)) null else getText(column)
 

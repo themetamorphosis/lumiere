@@ -247,7 +247,7 @@ class RemoteLibraryTest {
             web.seed("Film 7")
             val drafts = (1..250).map { ItemDraft("Film $it", MediaType.MOVIE, Status.WATCHED) } + heat.copy(title = "") + heat + heat
             val gone = mutableListOf<Int>()
-            val results = library.upload(drafts) { gone += it }
+            val results = library.upload(drafts.map { Upload(it) }) { gone += it }
             assertEquals(listOf(100, 200, 252), gone)
             assertEquals(listOf(100, 100, 52), server.to("/watchlist/batch").map { it.body.split("\"title\"").size - 1 })
             assertEquals(249 + 1, results.count { it is SaveResult.Saved })
@@ -333,7 +333,7 @@ class RemoteLibraryTest {
         runTest {
             val drafts = List(150) { ItemDraft("Title $it", MediaType.MOVIE, Status.WATCHED, year = 1995) }
             val held = Held { it.path == "/watchlist/batch" }
-            val sending = async(Dispatchers.IO) { library.upload(drafts) }
+            val sending = async(Dispatchers.IO) { library.upload(drafts.map { Upload(it) }) }
             held.reached()
             library.forget()
             held.release()

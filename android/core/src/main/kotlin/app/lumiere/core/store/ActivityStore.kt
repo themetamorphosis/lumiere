@@ -13,6 +13,18 @@ internal class ActivityStore(
         at: Long,
     ) = db.execute("INSERT INTO activity (item_id, kind, at) VALUES (?, ?, ?)", itemId, kind.stored, at)
 
+    /** Takes back one thing: what an unticked episode had added. */
+    fun remove(
+        itemId: String,
+        kind: ActivityKind,
+        at: Long,
+    ) = db.execute(
+        "DELETE FROM activity WHERE id = (SELECT id FROM activity WHERE item_id = ? AND kind = ? AND at = ? LIMIT 1)",
+        itemId,
+        kind.stored,
+        at,
+    )
+
     fun clear() = db.execute("DELETE FROM activity")
 
     fun recent(limit: Int): List<Activity> =

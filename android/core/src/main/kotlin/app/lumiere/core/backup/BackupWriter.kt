@@ -2,6 +2,8 @@ package app.lumiere.core.backup
 
 import app.lumiere.core.media.PosterStore
 import app.lumiere.core.model.Item
+import app.lumiere.core.model.MediaType
+import app.lumiere.core.progress.Watch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -24,11 +26,12 @@ internal fun writeBackup(
     kind: BackupKind,
     app: String,
     at: Long,
+    ticks: Map<String, List<Watch>>,
 ) {
     // Only whole pictures go in, each once.
     val wanted = if (kind == BackupKind.FULL) items.flatMap { listOfNotNull(it.poster, it.backdrop) } else emptyList()
     val pictures = wanted.filter(posters::intact).toSet()
-    val library = library(items, pictures, app, at)
+    val library = library(items, pictures, app, at, ticks)
     if (kind == BackupKind.JSON) {
         out.write(library)
         return
@@ -52,19 +55,21 @@ private fun library(
     pictures: Set<String>,
     app: String,
     at: Long,
+    ticks: Map<String, List<Watch>>,
 ): ByteArray =
     json(
         "format" to BACKUP_FORMAT,
         "version" to BACKUP_VERSION,
         "exportedAt" to Instant.ofEpochMilli(at).toString(),
         "app" to app,
-        "items" to JsonArray(items.map { record(it, pictures) }),
+        "items" to JsonArray(items.map { record(it, pictures, ticks[it.id].orEmpty()) }),
     ).toString().toByteArray()
 
 // The names are the web importer's (apps/web/lib/libraryImport.ts), which ignores the ones it does not know.
 private fun record(
     item: Item,
     pictures: Set<String>,
+    episodes: List<Watch>,
 ): JsonObject {
     val d = item.draft
 
@@ -83,6 +88,12 @@ private fun record(
         "description" to d.description,
         "runtime" to d.runtime,
         "coverUrl" to d.coverUrl,
+        "tvmazeId" to d.tvmazeId,
+        "malId" to d.malId,
+        "seasons" to d.seasons.takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) },
+        "watchedAt" to item.watches.takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) },
+        // Said even when empty, so a merge knows the ticks were taken back.
+        "episodes" to if (d.mediaType == MediaType.MOVIE) null else ticksJson(episodes),
         "poster" to picture(item.poster),
         "backdrop" to picture(item.backdrop),
         "needsEnrich" to item.needsEnrich,
@@ -106,3 +117,7 @@ private fun json(vararg fields: Pair<String, Any?>): JsonObject =
                     }
             }.filterValues { it != JsonNull },
     )
+
+/** Ticks as the file and the server write them: `[season, number, plays, lastAt]`. */
+internal fun ticksJson(ticks: List<Watch>): JsonArray =
+    JsonArray(ticks.map { JsonArray(listOf(it.season, it.number, it.plays, it.lastAt).map(::JsonPrimitive)) })

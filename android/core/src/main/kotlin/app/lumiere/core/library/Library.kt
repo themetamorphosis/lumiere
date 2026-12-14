@@ -3,6 +3,9 @@ package app.lumiere.core.library
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
+import app.lumiere.core.progress.ShowState
+import app.lumiere.core.progress.Watch
 import kotlinx.coroutines.flow.StateFlow
 
 /** The first [items] of a shelf: [matching] titles pass its search and filter, out of [total] on it. */
@@ -11,6 +14,36 @@ data class Shelf(
     val matching: Int,
     val total: Int,
 )
+
+/** A title with its ticks, as a server holds it. No [episodes] means the answer did not say. */
+data class Held(
+    val item: Item,
+    val episodes: List<Watch>? = null,
+)
+
+/** A title to send to a server, with what has been watched of it. */
+data class Upload(
+    val draft: ItemDraft,
+    val watches: List<Long> = emptyList(),
+    val episodes: List<Watch> = emptyList(),
+)
+
+/** This film, watched once more at [at]. */
+internal fun Item.watchedAt(at: Long): Item {
+    // Watched before its day was kept: the day it was last touched is the best there is.
+    val before = watches.ifEmpty { listOfNotNull(updatedAt.takeIf { status == Status.WATCHED }) }
+    return copy(draft = draft.copy(status = Status.WATCHED), watches = before + at, updatedAt = at)
+}
+
+/** This film without the watch at [watched]; with none left it is no longer a watched one. */
+internal fun Item.withoutWatch(
+    watched: Long,
+    at: Long,
+): Item {
+    val left = watches - watched
+    val status = if (left.isEmpty() && status == Status.WATCHED) Status.WATCHING else status
+    return copy(draft = draft.copy(status = status), watches = left, updatedAt = at)
+}
 
 /** Something that happened to a title. Saved by [stored]. */
 enum class ActivityKind(
@@ -22,6 +55,7 @@ enum class ActivityKind(
     WISHLISTED("wishlisted"),
     FAVOURITED("favourited"),
     EDITED("edited"),
+    EPISODE("episode"),
 }
 
 data class Activity(
@@ -68,6 +102,33 @@ interface Library {
     suspend fun delete(id: String): Item?
 
     suspend fun restore(item: Item): SaveResult
+
+    /** Every show with a list of episodes or a tick, by title id. */
+    suspend fun shows(): Map<String, ShowState>
+
+    suspend fun show(id: String): ShowState
+
+    /** Counts one more watch of an episode: the first tick, or a rewatch. */
+    suspend fun tick(
+        id: String,
+        episode: EpisodeRef,
+    ): SaveResult
+
+    /** Ticks those of [episodes] not yet ticked, or unticks them; all of them, or none. */
+    suspend fun setWatched(
+        id: String,
+        episodes: List<EpisodeRef>,
+        watched: Boolean,
+    ): SaveResult
+
+    /** Counts one more watch of a film, today. */
+    suspend fun watchedAgain(id: String): SaveResult
+
+    /** Takes back the watch of a film at [at]. */
+    suspend fun forgetWatch(
+        id: String,
+        at: Long,
+    ): SaveResult
 
     /** What happened lately, newest first. */
     suspend fun recentActivity(limit: Int): List<Activity>

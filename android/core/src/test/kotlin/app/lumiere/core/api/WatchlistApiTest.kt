@@ -2,6 +2,8 @@ package app.lumiere.core.api
 
 import app.lumiere.core.auth.Tokens
 import app.lumiere.core.model.Item
+import app.lumiere.core.library.Held
+import app.lumiere.core.library.Upload
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
@@ -67,9 +69,9 @@ class WatchlistApiTest {
                 )
             }
             val items = server.api().watchlist().value()
-            assertEquals(listOf(heat, items[1]), items)
-            assertEquals(ItemDraft("Dark", MediaType.TV, Status.WATCHING, genres = listOf("Crime"), runtime = 170), items[1].draft)
-            assertEquals(heat.updatedAt - 500, items[1].updatedAt)
+            assertEquals(listOf(Held(heat), items[1]), items)
+            assertEquals(ItemDraft("Dark", MediaType.TV, Status.WATCHING, genres = listOf("Crime"), runtime = 170), items[1].item.draft)
+            assertEquals(heat.updatedAt - 500, items[1].item.updatedAt)
             // One request is one snapshot: titles changing between pages cannot slip through.
             assertEquals(listOf("limit=0"), server.to("/watchlist").map { it.query })
             assertEquals(listOf("a1"), server.to("/watchlist").map { it.bearer })
@@ -142,13 +144,13 @@ class WatchlistApiTest {
                     runtime = 170,
                     coverUrl = "https://image.tmdb.org/p.jpg",
                 )
-            assertEquals(heat, server.api().create(draft).value())
+            assertEquals(Held(heat), server.api().create(Upload(draft)).value())
             val sent = server.to("/watchlist").single()
             assertEquals("POST", sent.method)
             assertEquals(
                 """{"title":"Heat","mediaType":"movie","status":"watched","favorite":true,"genres":["Crime"],"notes":"IMAX",""" +
                     """"description":"Cops.","year":1995,"endYear":null,"running":false,"tmdbId":949,"runtime":170,""" +
-                    """"coverUrl":"https://image.tmdb.org/p.jpg"}""",
+                    """"coverUrl":"https://image.tmdb.org/p.jpg","tvmazeId":null,"malId":null,"seasons":[],"watchedAt":[],"episodes":[]}""",
                 sent.body,
             )
             server.answer = { detail(400, "Item already exists in your watchlist") }
@@ -156,7 +158,7 @@ class WatchlistApiTest {
                 "Item already exists in your watchlist",
                 server
                     .api()
-                    .create(draft)
+                    .create(Upload(draft))
                     .failure()
                     .message,
             )
@@ -167,7 +169,7 @@ class WatchlistApiTest {
         runTest {
             server.answer = { json("""{"success":true,"imported":1,"skipped":1,"results":["imported","duplicate"]}""") }
             val drafts = listOf(heat.draft, heat.draft.copy(title = "Ronin", tmdbId = null))
-            assertEquals(listOf(true, false), server.api().batch(drafts).value())
+            assertEquals(listOf(true, false), server.api().batch(drafts.map { Upload(it) }).value())
             val sent = server.to("/watchlist/batch").single()
             assertEquals('[', sent.body.first())
             assertEquals(2, Regex("\"title\"").findAll(sent.body).count())
@@ -177,11 +179,11 @@ class WatchlistApiTest {
     fun anEditSendsTheTitleAgainAndAStatusAlone() =
         runTest {
             server.answer = { json(heatJson) }
-            assertEquals(heat, server.api().update("w1", heat.draft).value())
+            assertEquals(Held(heat), server.api().update("w1", heat.draft).value())
             val edit = server.to("/watchlist/w1").single()
             assertEquals("PATCH", edit.method)
             assertEquals(true, edit.body.contains(""""title":"Heat""""))
-            assertEquals(heat, server.api().setStatus("w1", Status.WISHLIST).value())
+            assertEquals(Held(heat), server.api().setStatus("w1", Status.WISHLIST).value())
             assertEquals("""{"status":"wishlist"}""", server.to("/watchlist/w1").last().body)
             server.answer = { detail(404, "Watchlist item not found") }
             assertEquals(

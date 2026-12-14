@@ -3,6 +3,7 @@ package app.lumiere.core.backup
 import app.lumiere.core.importer.ImportRow
 import app.lumiere.core.media.PosterStore
 import app.lumiere.core.model.ItemDraft
+import app.lumiere.core.progress.Watch
 import app.lumiere.core.settings.ThemeMode
 import java.io.File
 import java.time.LocalDate
@@ -42,6 +43,10 @@ data class BackupItem(
     /** The names of its pictures, whether or not the file carries them. */
     val poster: String?,
     val backdrop: String?,
+    /** A show's ticks; null from a file that says nothing of them (version 1, an import). */
+    val episodes: List<Watch>? = null,
+    /** When a film was watched. */
+    val watches: List<Long> = emptyList(),
 )
 
 /** What was found in a backup file: the titles that can be restored, and the rows that cannot. */

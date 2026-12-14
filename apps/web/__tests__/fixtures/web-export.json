@@ -1,6 +1,6 @@
 {
   "format": "lumiere-backup",
-  "version": 1,
+  "version": 2,
   "exportedAt": "2026-12-11T10:00:00.000Z",
   "app": "web",
   "items": [
@@ -17,6 +17,8 @@
       "notes": "Season 2 next",
       "description": "A child goes missing.",
       "runtime": 53,
+      "tvmazeId": 17861,
+      "episodes": [[1, 1, 2, 1765050000000], [1, 2, 1, 1765060000000]],
       "coverUrl": "https://image.tmdb.org/t/p/w780/dark.jpg",
       "createdAt": 1765000000000,
       "updatedAt": 1765100000000
@@ -26,6 +28,7 @@
       "mediaType": "movie",
       "status": "watched",
       "favorite": false,
+      "watchedAt": [1764000000000],
       "createdAt": 1764000000000,
       "updatedAt": 1764000000000
     }

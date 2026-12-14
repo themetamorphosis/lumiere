@@ -10,7 +10,7 @@ import kotlinx.serialization.json.intOrNull
 const val BACKUP_FORMAT = "lumiere-backup"
 
 /** The newest layout this app knows. A file saying more is refused. */
-const val BACKUP_VERSION = 1
+const val BACKUP_VERSION = 2
 
 const val NEWER_BACKUP = "This backup was made by a newer Lumière. Update the app to open it."
 
