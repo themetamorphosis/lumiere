@@ -23,7 +23,6 @@ class GlassBudgetTest {
                 "Glass.kt" to 1,
                 "Pieces.kt" to 1,
                 "TabBar.kt" to 1,
-                "WelcomeScreen.kt" to 1,
             ),
             uses,
         )
