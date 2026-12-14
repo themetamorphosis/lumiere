@@ -1,6 +1,7 @@
 package app.lumiere.core.media
 
 import app.lumiere.core.model.MediaType
+import app.lumiere.core.progress.Episode
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonArray
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -22,6 +23,30 @@ class TvMazeSource(
         if (wanted.mediaType != MediaType.TV) return null
         return search(wanted.title) { found ->
             found.firstOrNull()?.let { Metadata(coverUrl = it.posterUrl, genres = it.genres, description = it.overview) } ?: Metadata()
+        }
+    }
+
+    override suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes>? {
+        if (show.mediaType != MediaType.TV) return null
+        val id =
+            show.tvmazeId ?: run {
+                val found = search(show.title) { it.matching(show)?.tvmazeId }
+                if (found !is Fetched.Ok) return found as Fetched.Failed
+                found.value ?: return Fetched.Failed(Problem.NOT_FOUND)
+            }
+        val url =
+            "$base/shows/$id"
+                .toHttpUrl()
+                .newBuilder()
+                .addQueryParameter("embed", "episodes")
+                .build()
+        return http.json(url) { body ->
+            val episodes =
+                body.field("_embedded")!!.list("episodes").mapNotNull { entry ->
+                    val number = entry.int("number") ?: return@mapNotNull null
+                    Episode(entry.int("season")!!, number, entry.text("name"), entry.text("airdate"), entry.int("runtime"))
+                }
+            ShowEpisodes(episodes, running = body.text("status") != "Ended", tvmazeId = id)
         }
     }
 
@@ -50,6 +75,7 @@ class TvMazeSource(
             overview = show.text("summary")?.let { it.replace(TAGS, "").ifBlank { null } },
             genres = show.strings("genres"),
             rating = show.field("rating")?.double("average"),
+            tvmazeId = show.long("id"),
         )
     }
 }

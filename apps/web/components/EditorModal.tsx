@@ -5,6 +5,7 @@ import React, { useState } from "react";
 import type { Item, Status } from "@/lib/types";
 import { Star, Trash2 } from "lucide-react";
 import { useModalA11y } from "@/hooks/useModalA11y";
+import EpisodeList from "@/components/EpisodeList";
 
 export default function EditorModal({
   item,
@@ -12,12 +13,15 @@ export default function EditorModal({
   onChange,
   onSave,
   onDelete,
+  onWatched,
 }: {
   item: Item;
   onClose: () => void;
   onChange: (next: Item) => void;
   onSave: (payload: Omit<Item, "id" | "createdAt" | "updatedAt">) => Promise<void>;
   onDelete?: () => void;
+  /** An episode was ticked and saved. */
+  onWatched?: () => void;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -189,6 +193,17 @@ export default function EditorModal({
               autoComplete="off"
             />
           </div>
+
+          {/* A saved show's episodes. */}
+          {onDelete && item.mediaType !== "movie" && (
+            <EpisodeList
+              id={item.id}
+              onTicked={({ status, episodes }) => {
+                onChange({ ...item, status, episodes });
+                onWatched?.();
+              }}
+            />
+          )}
 
           {/* Notes Field */}
           <div className="space-y-1">

@@ -5,6 +5,7 @@ import app.lumiere.core.backup.BackupItem
 import app.lumiere.core.backup.RestoreCounts
 import app.lumiere.core.backup.RestoreMode
 import app.lumiere.core.media.PosterStore
+import app.lumiere.core.model.MediaType
 
 /** What moving a library to an account did, in titles. */
 data class MoveCounts(
@@ -28,8 +29,9 @@ class ModeSwitch(
 ) {
     /** Sends every title on the phone to the account, telling [progress] how many of how many have gone. */
     suspend fun toAccount(progress: (sent: Int, of: Int) -> Unit = { _, _ -> }): MoveCounts {
-        val drafts = phone.everything().map { it.draft }
-        val results = account.upload(drafts) { progress(it, drafts.size) }
+        val ticks = phone.ticks()
+        val uploads = phone.everything().map { Upload(it.draft, it.watches, ticks[it.id].orEmpty()) }
+        val results = account.upload(uploads) { progress(it, uploads.size) }
         val imported = results.count { it is SaveResult.Saved }
         val duplicate = results.count { it is SaveResult.Duplicate }
         return MoveCounts(imported, duplicate, results.size - imported - duplicate)
@@ -46,7 +48,12 @@ class ModeSwitch(
         val names = items.flatMap { listOfNotNull(it.poster, it.backdrop) }.toSet()
         return phonePosters.holding(names) {
             names.forEach { name -> accountPosters.file(name)?.let { phonePosters.add(name, it.readBytes()) } }
-            val incoming = items.map { BackupItem(it.draft, it.createdAt, it.updatedAt, it.needsEnrich, it.poster, it.backdrop) }
+            val ticks = accountCopy.ticks()
+            val incoming =
+                items.map {
+                    val episodes = ticks[it.id].orEmpty().takeUnless { _ -> it.mediaType == MediaType.MOVIE }
+                    BackupItem(it.draft, it.createdAt, it.updatedAt, it.needsEnrich, it.poster, it.backdrop, episodes, it.watches)
+                }
             phone.restore(incoming, RestoreMode.MERGE) { phonePosters.file(it) != null }
         }
     }

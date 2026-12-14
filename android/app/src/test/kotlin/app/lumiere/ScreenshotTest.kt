@@ -28,12 +28,17 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import app.lumiere.core.backup.BackupKind
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.LumiereApp
@@ -44,6 +49,7 @@ import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
+import app.lumiere.ui.seedShow
 import app.lumiere.ui.theme.LumiereTheme
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -72,6 +78,71 @@ class ScreenshotTest {
 
     @get:Rule(order = 2)
     val lumiere = FakeLumiere()
+
+    @Test
+    fun episodesDark() = episodes("episodes-dark", ThemeMode.Dark)
+
+    @Test
+    fun episodesLight() = episodes("episodes-light", ThemeMode.Light)
+
+    @Test
+    fun progressCardDark() = progressCard("progress-card-dark", ThemeMode.Dark)
+
+    @Test
+    fun progressCardLight() = progressCard("progress-card-light", ThemeMode.Light)
+
+    @Test
+    fun continueNextDark() = continueNext("continue-next-dark", ThemeMode.Dark)
+
+    @Test
+    fun continueNextLight() = continueNext("continue-next-light", ThemeMode.Light)
+
+    // A show one episode in.
+    private fun watchingShow(
+        theme: ThemeMode,
+        status: Status = Status.WATCHING,
+    ): AppGraph {
+        val graph = testGraph(AppMode.Local, theme)
+        val show = graph.seedShow(status = status)
+        runBlocking { graph.library.tick(show.id, EpisodeRef(1, 1)) }
+        return graph
+    }
+
+    private fun episodes(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        open(watchingShow(theme, Status.WATCHED), "Library")
+        ui.onNodeWithText("TV").performClick()
+        press("Dark, S1 · E1")
+        ui.waitForText("1 of 3 episodes")
+        ui.onNode(hasTestTag("title-page")).performScrollToNode(hasContentDescription("S1 · E2, The Shore, not watched"))
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun progressCard(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        open(watchingShow(theme, Status.WATCHED), "Library")
+        ui.onNodeWithText("TV").performClick()
+        ui.waitForDescription("Dark, S1 · E1")
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
+
+    private fun continueNext(
+        name: String,
+        theme: ThemeMode,
+    ) {
+        ui.setContent { LumiereApp(watchingShow(theme)) }
+        ui.waitForText("Next: S1 · E2, The Shore")
+        ui.onNodeWithText("Continue watching").performScrollTo()
+        ui.onRoot().performTouchInput { swipeUp(centerY, centerY * 0.55f) }
+        ui.mainClock.advanceTimeBy(2_000)
+        shoot(name)
+    }
 
     private fun browsing(theme: ThemeMode) = testGraph(AppMode.Local, theme, web = web.base, key = "k")
 

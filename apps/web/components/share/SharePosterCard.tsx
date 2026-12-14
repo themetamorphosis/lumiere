@@ -32,7 +32,8 @@ export default function SharePosterCard({
   item: PublicItem;
   index: number;
 }) {
-  const meta = [item.year, item.genres?.[0]].filter(Boolean).join(" • ");
+  const reached = item.lastEpisode && `S${item.lastEpisode.season} · E${item.lastEpisode.number}`;
+  const meta = [item.year, reached, item.genres?.[0]].filter(Boolean).join(" • ");
 
   return (
     <motion.figure

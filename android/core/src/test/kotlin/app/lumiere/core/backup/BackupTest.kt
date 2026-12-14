@@ -137,7 +137,7 @@ class BackupTest {
             assertEquals(2, names.count { it.startsWith("posters/") })
             val library = zip.getInputStream(zip.getEntry("library.json")).readBytes().decodeToString()
             assertTrue(
-                library.startsWith("""{"format":"lumiere-backup","version":1,"exportedAt":"2025-12-11T10:00:00Z","app":"android 0.1.0""""),
+                library.startsWith("""{"format":"lumiere-backup","version":2,"exportedAt":"2025-12-11T10:00:00Z","app":"android 0.1.0""""),
             )
         }
     }
@@ -241,7 +241,7 @@ class BackupTest {
 
     @Test
     fun aBackupFromANewerAppIsRefused() {
-        val newer = """{"format":"lumiere-backup","version":2,"items":[]}"""
+        val newer = """{"format":"lumiere-backup","version":3,"items":[]}"""
         assertEquals(NEWER_BACKUP, refusal(file(newer)))
         assertEquals(NEWER_BACKUP, refusal(zip("library.json" to newer.toByteArray())))
     }

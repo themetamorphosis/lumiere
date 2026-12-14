@@ -1,12 +1,14 @@
 package app.lumiere.core.media
 
 import app.lumiere.core.model.MediaType
+import app.lumiere.core.progress.Episode
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 private const val SEARCH_LIMIT = 8
+private const val APPENDED = 20
 private const val CAST_LIMIT = 8
 private val WRITERS = setOf("Writer", "Screenplay", "Teleplay", "Author")
 private val COMPOSERS = setOf("Original Music Composer", "Music", "Composer")
@@ -113,6 +115,34 @@ class TmdbSource(
                 trailerKey = (videos.firstOrNull { it.text("type") == "Trailer" } ?: videos.firstOrNull())?.text("key"),
             )
         }
+    }
+
+    override suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes>? {
+        val key = key().ifBlank { return null }
+        val id = show.tmdbId ?: return null
+        val about =
+            get(key, "tv/$id") { body ->
+                val seasons = body.list("seasons").mapNotNull { it.int("season_number") }
+                seasons to (body.text("in_production") == "true")
+            }
+        if (about !is Fetched.Ok) return about as Fetched.Failed
+        val (seasons, running) = about.value
+        val episodes = mutableListOf<Episode>()
+        // TMDB appends at most twenty seasons to one answer.
+        for (chunk in seasons.chunked(APPENDED)) {
+            val found =
+                get(key, "tv/$id", "append_to_response" to chunk.joinToString(",") { "season/$it" }) { body ->
+                    chunk.flatMap { season ->
+                        body.field("season/$season")?.list("episodes").orEmpty().map {
+                            val number = it.int("episode_number")!!
+                            Episode(season, number, it.text("name"), it.text("air_date"), it.int("runtime")?.takeIf { m -> m > 0 })
+                        }
+                    }
+                }
+            if (found !is Fetched.Ok) return found as Fetched.Failed
+            episodes += found.value
+        }
+        return Fetched.Ok(ShowEpisodes(episodes, running))
     }
 
     override suspend fun metadata(wanted: Wanted): Fetched<Metadata>? {

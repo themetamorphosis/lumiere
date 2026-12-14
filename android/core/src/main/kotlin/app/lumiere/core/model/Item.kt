@@ -17,6 +17,11 @@ data class ItemDraft(
     /** Total minutes. */
     val runtime: Int? = null,
     val coverUrl: String? = null,
+    /** Which show TVMaze or Jikan means, once known. */
+    val tvmazeId: Long? = null,
+    val malId: Long? = null,
+    /** How many episodes each season has, for a show typed by hand. */
+    val seasons: List<Int> = emptyList(),
 )
 
 /** A saved title. [createdAt] and [updatedAt] are epoch milliseconds. */
@@ -30,7 +35,12 @@ data class Item(
     /** The names of the pictures saved on the phone, once they are. */
     val poster: String? = null,
     val backdrop: String? = null,
+    /** When a film was watched, each time, oldest first. */
+    val watches: List<Long> = emptyList(),
 ) {
+    /** A film marked watched has been, at least once, whether or not the day is known. */
+    val timesWatched: Int get() = maxOf(watches.size, if (status == Status.WATCHED) 1 else 0)
+
     val title: String get() = draft.title
     val mediaType: MediaType get() = draft.mediaType
     val status: Status get() = draft.status

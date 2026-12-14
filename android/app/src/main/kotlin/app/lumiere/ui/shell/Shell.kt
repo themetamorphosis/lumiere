@@ -46,11 +46,13 @@ import app.lumiere.Notice
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.library.ShelfView
 import app.lumiere.core.media.CatalogueTitle
+import app.lumiere.core.media.Problem
 import app.lumiere.core.media.draft
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
 import app.lumiere.core.nav.Place
+import app.lumiere.core.progress.EpisodeRef
 import app.lumiere.core.settings.AppMode
 import app.lumiere.core.settings.ThemeMode
 import app.lumiere.ui.account.AccountSettings
@@ -63,11 +65,13 @@ import app.lumiere.ui.data.DataPage
 import app.lumiere.ui.discover.DiscoverPage
 import app.lumiere.ui.home.HomeActions
 import app.lumiere.ui.home.HomePage
+import app.lumiere.ui.item.AskAll
 import app.lumiere.ui.item.Editing
 import app.lumiere.ui.item.EditingSaver
 import app.lumiere.ui.item.ItemSheet
 import app.lumiere.ui.item.TitleActions
 import app.lumiere.ui.item.TitlePage
+import app.lumiere.ui.item.Write
 import app.lumiere.ui.library.ShelfActions
 import app.lumiere.ui.library.ShelfPage
 import app.lumiere.ui.library.rememberShelfView
@@ -120,6 +124,25 @@ fun Shell(
     // Keeps each place's scroll while a title's page covers them.
     val places = rememberSaveableStateHolder()
 
+    // A show just set to Watched by hand, while it is asked about its episodes.
+    var finished by rememberSaveable { mutableStateOf<String?>(null) }
+    val refresh: suspend (Item) -> Problem? = remember(graph, mode) { { graph.shows(mode).refresh(it) } }
+
+    // A change made on a title, and why if it was refused.
+    val write: Write =
+        remember(graph, library) {
+            { change ->
+                graph.scope.launch {
+                    val result = library.change()
+                    if (result is SaveResult.Refused) graph.notice.value = Notice(result.message)
+                }
+            }
+        }
+
+    fun askAboutEpisodes(item: Item) {
+        if (item.status == Status.WATCHED && item.mediaType != MediaType.MOVIE) finished = item.id
+    }
+
     // A new status, or why it could not be given (offline in Account mode, say).
     fun status(
         id: String,
@@ -130,8 +153,14 @@ fun Shell(
             val result = library.setStatus(id, status)
             val said = if (result is SaveResult.Refused) result.message else moved
             said?.let { graph.notice.value = Notice(it) }
+            if (result is SaveResult.Saved) askAboutEpisodes(result.item)
         }
     }
+
+    fun tick(
+        item: Item,
+        episode: EpisodeRef,
+    ) = write { tick(item.id, episode) }
 
     fun move(
         item: Item,
@@ -145,6 +174,7 @@ fun Shell(
                 open = { viewing = it.id },
                 favorite = { graph.scope.launch { library.toggleFavorite(it.id) } },
                 startWatching = { move(it, Status.WATCHING) },
+                next = ::tick,
             )
         }
     val home =
@@ -155,6 +185,8 @@ fun Shell(
                 more = { stack.add(Place.More) },
                 markWatched = { move(it, Status.WATCHED) },
                 startWatching = { move(it, Status.WATCHING) },
+                next = ::tick,
+                refresh = refresh,
             )
         }
 
@@ -362,6 +394,8 @@ fun Shell(
                         favorite = { graph.scope.launch { library.toggleFavorite(title) } },
                         status = { status(title, it) },
                         close = { viewing = null },
+                        refresh = refresh,
+                        write = write,
                     ),
                 )
             }
@@ -375,6 +409,7 @@ fun Shell(
                 .padding(bottom = if (phone && open == null) BAR_SPACE else 8.dp),
         )
     }
+    finished?.let { id -> AskAll(id, library, refresh, write) { finished = null } }
     editing?.let { sheet ->
         ItemSheet(
             sheet,
@@ -383,7 +418,11 @@ fun Shell(
             graph.scope,
             onSaved = {
                 editing = null
-                if (sheet.id == null) added(it, sheet.status)
+                if (sheet.id == null) {
+                    added(it, sheet.status)
+                } else if (sheet.status != Status.WATCHED) {
+                    askAboutEpisodes(it)
+                }
             },
             onDelete = {
                 editing = null

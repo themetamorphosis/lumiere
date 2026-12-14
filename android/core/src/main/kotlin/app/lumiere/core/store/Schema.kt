@@ -53,4 +53,30 @@ internal val MIGRATIONS: List<List<String>> =
             // How often fetching a title's details has failed; after a few it is left alone.
             "ALTER TABLE item ADD COLUMN enrich_tries INTEGER NOT NULL DEFAULT 0",
         ),
+        listOf(
+            // The catalogue's episodes: a cache, so a show's page opens offline.
+            """
+            CREATE TABLE episode (
+              item_id TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
+              name TEXT, air_date TEXT, runtime INTEGER,
+              PRIMARY KEY (item_id, season, number)
+            )
+            """,
+            // What the person watched. By season and number, not a catalogue's id, so it survives a
+            // change of source. No foreign key: a deleted title keeps its ticks for an undo.
+            """
+            CREATE TABLE episode_watch (
+              item_id TEXT NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL,
+              plays INTEGER NOT NULL DEFAULT 1, last_at INTEGER NOT NULL,
+              PRIMARY KEY (item_id, season, number)
+            )
+            """,
+            // Which show to ask TVMaze or Jikan for.
+            "ALTER TABLE item ADD COLUMN tvmaze_id INTEGER",
+            "ALTER TABLE item ADD COLUMN mal_id INTEGER",
+            // Episodes per season, for a show typed by hand.
+            "ALTER TABLE item ADD COLUMN seasons TEXT NOT NULL DEFAULT '[]'",
+            // When a film was watched, each time.
+            "ALTER TABLE item ADD COLUMN watches TEXT NOT NULL DEFAULT '[]'",
+        ),
     )

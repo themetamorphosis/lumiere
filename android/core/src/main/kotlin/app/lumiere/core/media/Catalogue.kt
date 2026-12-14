@@ -1,6 +1,7 @@
 package app.lumiere.core.media
 
 import app.lumiere.core.model.MediaType
+import app.lumiere.core.progress.Episode
 
 /** A title as a catalogue lists it. Only a TMDB title has a [tmdbId]. */
 data class CatalogueTitle(
@@ -14,6 +15,9 @@ data class CatalogueTitle(
     val genres: List<String> = emptyList(),
     /** Out of ten. */
     val rating: Double? = null,
+    /** TVMaze's and MyAnimeList's ids, from their own searches. */
+    val tvmazeId: Long? = null,
+    val malId: Long? = null,
 )
 
 data class CastMember(
@@ -148,4 +152,37 @@ abstract class MetadataSource {
     ): Fetched<TitleDetails>? = null
 
     open suspend fun metadata(wanted: Wanted): Fetched<Metadata>? = null
+
+    open suspend fun episodes(show: ShowRef): Fetched<ShowEpisodes>? = null
+}
+
+/** A show's episodes as a catalogue gives them, and the ids it goes by there. */
+data class ShowEpisodes(
+    val episodes: List<Episode>,
+    /** More are still coming. */
+    val running: Boolean,
+    val tvmazeId: Long? = null,
+    val malId: Long? = null,
+)
+
+/** The show whose episodes are wanted. */
+data class ShowRef(
+    val title: String,
+    val mediaType: MediaType,
+    val year: Int?,
+    val tmdbId: Long? = null,
+    val tvmazeId: Long? = null,
+    val malId: Long? = null,
+)
+
+/** Where a show's list of episodes is kept on the phone. */
+interface ShowStore {
+    /** When the list was last read from a catalogue, or null. */
+    suspend fun listedAt(id: String): Long?
+
+    /** Replaces the list, and what the catalogue says of the show. Not an edit. */
+    suspend fun keepShow(
+        id: String,
+        show: ShowEpisodes,
+    )
 }

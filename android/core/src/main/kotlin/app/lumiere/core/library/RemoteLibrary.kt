@@ -6,13 +6,18 @@ import app.lumiere.core.api.SERVER_TROUBLE
 import app.lumiere.core.api.batch
 import app.lumiere.core.api.create
 import app.lumiere.core.api.delete
+import app.lumiere.core.api.markEpisodes
 import app.lumiere.core.api.setStatus
+import app.lumiere.core.api.setWatches
+import app.lumiere.core.api.tickEpisode
 import app.lumiere.core.api.toggleFavorite
 import app.lumiere.core.api.update
 import app.lumiere.core.api.watchlist
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
+import app.lumiere.core.progress.ShowState
 import app.lumiere.core.rules.cleaned
 import app.lumiere.core.rules.problems
 import kotlinx.coroutines.flow.StateFlow
@@ -83,28 +88,76 @@ class RemoteLibrary(
 
     override suspend fun recentActivity(limit: Int): List<Activity> = cache.recentActivity(limit)
 
+    override suspend fun shows(): Map<String, ShowState> = cache.shows()
+
+    override suspend fun show(id: String): ShowState = cache.show(id)
+
+    override suspend fun tick(
+        id: String,
+        episode: EpisodeRef,
+    ): SaveResult = onShow(id) { api.tickEpisode(id, episode) }
+
+    override suspend fun setWatched(
+        id: String,
+        episodes: List<EpisodeRef>,
+        watched: Boolean,
+    ): SaveResult = onShow(id) { api.markEpisodes(id, episodes, watched) }
+
+    override suspend fun watchedAgain(id: String): SaveResult = dated(id, ActivityKind.WATCHED) { it.watchedAt(now()) }
+
+    override suspend fun forgetWatch(
+        id: String,
+        at: Long,
+    ): SaveResult = dated(id, null) { it.withoutWatch(at, now()) }
+
+    // A tick or an untick: the server answers with the title, its new status and its ticks.
+    private suspend fun onShow(
+        id: String,
+        ask: suspend () -> ApiResult<Held>,
+    ): SaveResult {
+        val old = cache.item(id) ?: return SaveResult.Missing
+        val started = epoch
+        val answer = ask()
+        val status = if (answer is ApiResult.Ok) answer.value.item.status else old.status
+        val kind = if (status == old.status) null else status.reached()
+        return saved(started, answer, kind, id)
+    }
+
+    // A change to when a film was watched.
+    private suspend fun dated(
+        id: String,
+        kind: ActivityKind?,
+        change: (Item) -> Item,
+    ): SaveResult {
+        val old = cache.item(id) ?: return SaveResult.Missing
+        val changed = change(old)
+        val started = epoch
+        return saved(started, api.setWatches(id, changed.status, changed.watches), kind, id)
+    }
+
     override suspend fun add(draft: ItemDraft): SaveResult {
         val clean = draft.cleaned()
         val problems = clean.problems()
         if (problems.isNotEmpty()) return SaveResult.Invalid(problems)
         cache.twin(clean)?.let { return SaveResult.Duplicate(it) }
         val started = epoch
-        return saved(started, api.create(clean), ActivityKind.ADDED)
+        return saved(started, api.create(Upload(clean)), ActivityKind.ADDED)
     }
 
-    override suspend fun addAll(drafts: List<ItemDraft>): List<SaveResult> = upload(drafts)
+    override suspend fun addAll(drafts: List<ItemDraft>): List<SaveResult> = upload(drafts.map { Upload(it) })
 
     /**
      * Adds [drafts] a hundred at a time, telling [progress] how many have been
      * sent after each batch, then reads the library back to show them.
      */
     suspend fun upload(
-        drafts: List<ItemDraft>,
+        uploads: List<Upload>,
         progress: (Int) -> Unit = {},
     ): List<SaveResult> {
         val started = epoch
-        val clean = drafts.map { it.cleaned() }
-        val valid = clean.filter { it.problems().isEmpty() }
+        val cleaned = uploads.map { it.copy(draft = it.draft.cleaned()) }
+        val valid = cleaned.filter { it.draft.problems().isEmpty() }
+        val clean = cleaned.map { it.draft }
         // What the server said of each valid draft: true if added, false if already there, or why it could not say.
         val said = mutableListOf<Any>()
         for (chunk in valid.chunked(BATCH)) {
@@ -168,8 +221,13 @@ class RemoteLibrary(
         return ifSame(started, null) { cache.drop(id) }
     }
 
-    // An undone delete is added again, so the server gives it a new id.
-    override suspend fun restore(item: Item): SaveResult = add(item.draft)
+    // An undone delete is added again, so the server gives it a new id. The phone still has its ticks.
+    override suspend fun restore(item: Item): SaveResult {
+        cache.twin(item.draft)?.let { return SaveResult.Duplicate(it) }
+        val ticks = cache.ticks()[item.id].orEmpty()
+        val started = epoch
+        return saved(started, api.create(Upload(item.draft, item.watches, ticks)), ActivityKind.ADDED)
+    }
 
     // What a batch did to [draft], now that the phone has the server's list.
     private suspend fun found(
@@ -183,12 +241,14 @@ class RemoteLibrary(
     // A title the server answered with, saved on the phone too. A title the server no longer has goes from the phone.
     private suspend fun saved(
         started: Int,
-        answer: ApiResult<Item>,
-        kind: ActivityKind,
+        answer: ApiResult<Held>,
+        kind: ActivityKind?,
         id: String? = null,
     ): SaveResult {
         val dropped = SaveResult.Refused(SIGNED_OUT_MIDWAY)
-        if (answer is ApiResult.Ok) return ifSame<SaveResult>(started, dropped) { SaveResult.Saved(cache.put(answer.value, kind)) }
+        if (answer is ApiResult.Ok) {
+            return ifSame<SaveResult>(started, dropped) { SaveResult.Saved(cache.put(answer.value.item, kind, answer.value.episodes)) }
+        }
         val problem = answer as ApiResult.Problem
         if (id != null && problem is ApiResult.Failure && problem.status == 404) {
             return ifSame<SaveResult>(started, dropped) {

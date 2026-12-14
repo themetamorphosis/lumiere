@@ -234,11 +234,23 @@ func (s *Server) publicWatchlist(w http.ResponseWriter, r *http.Request) {
 	}
 	defer rows.Close()
 	items := []models.PublicWatchlistItem{}
+	found := []*models.WatchlistItem{}
 	for rows.Next() {
 		it, err := models.ScanWatchlistItem(rows)
 		if err != nil {
 			s.internal(w, r, err)
 			return
+		}
+		found = append(found, it)
+	}
+	ticks, err := ticksWhere(r.Context(), s.DB, `i."userId" = $1`, l.UserID)
+	if err != nil {
+		s.internal(w, r, err)
+		return
+	}
+	for _, it := range found {
+		if watched := ticks[it.ID]; watched != nil {
+			it.Episodes = watched
 		}
 		items = append(items, it.Public())
 	}

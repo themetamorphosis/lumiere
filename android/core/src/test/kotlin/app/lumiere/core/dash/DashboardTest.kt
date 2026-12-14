@@ -5,10 +5,13 @@ import app.lumiere.core.library.ActivityKind
 import app.lumiere.core.library.LocalLibrary
 import app.lumiere.core.library.SaveResult
 import app.lumiere.core.library.ShelfView
+import app.lumiere.core.media.ShowEpisodes
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.Episode
+import app.lumiere.core.progress.EpisodeRef
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -298,5 +301,43 @@ class DashboardTest {
             val d = dashboard()
             assertEquals(5_000, d.total)
             assertEquals(5_000, d.hoursWatched)
+        }
+
+    @Test
+    fun hoursCountEveryEpisodeAndEveryRewatch() =
+        runTest {
+            val film = save("Heat", runtime = 90)
+            library.watchedAgain(film.id)
+            // Half a show counts its half: 2 of 4 at 60 minutes, one of them twice, and a special.
+            val show = save("Dark", Status.WATCHING, MediaType.TV, runtime = 240)
+            library.keepShow(
+                show.id,
+                ShowEpisodes(listOf(Episode(0, 1, runtime = 60)) + (1..4).map { Episode(1, it, runtime = 60) }, running = false),
+            )
+            library.setWatched(show.id, listOf(EpisodeRef(0, 1), EpisodeRef(1, 1), EpisodeRef(1, 2)), true)
+            library.tick(show.id, EpisodeRef(1, 1))
+            val d = dashboard()
+            assertEquals(7, d.hoursWatched)
+            assertEquals(2, d.episodesWatched)
+            assertEquals(2, d.progress.getValue(show.id).watched)
+            assertEquals(ActivityKind.EPISODE, d.recent.first().kind)
+        }
+
+    @Test
+    fun episodesWithNoLengthShareTheSeriesLength() =
+        runTest {
+            val listed = save("A", Status.WATCHING, MediaType.TV, runtime = 240)
+            library.keepShow(listed.id, ShowEpisodes((1..4).map { Episode(1, it) }, running = false))
+            library.tick(listed.id, EpisodeRef(1, 1))
+            val mixed = save("B", Status.WATCHING, MediaType.TV)
+            library.keepShow(mixed.id, ShowEpisodes(listOf(Episode(1, 1, runtime = 30), Episode(1, 2)), running = false))
+            library.tick(mixed.id, EpisodeRef(1, 2))
+            val unlisted = save("C", Status.WATCHING, MediaType.TV, runtime = 600)
+            library.tick(unlisted.id, EpisodeRef(1, 1))
+            // 60 + 30 + nothing known.
+            assertEquals(2, dashboard().hoursWatched)
+            // Marked watched with no tick for every one: the whole series counts.
+            library.setStatus(unlisted.id, Status.WATCHED)
+            assertEquals(12, dashboard().hoursWatched)
         }
 }

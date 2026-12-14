@@ -166,4 +166,19 @@ class DbTest {
             assertEquals(0, db.count())
         }
     }
+
+    @Test
+    fun aLibraryFromEveryOlderVersionGainsEpisodes() {
+        for (old in 1..2) {
+            val name = "v$old.db"
+            open(MIGRATIONS.take(old), name).use { it.add("a") }
+            open(name = name).use { db ->
+                assertEquals(3, db.version)
+                assertEquals(0, db.count("episode"))
+                assertEquals(0, db.count("episode_watch"))
+                assertEquals(listOf("[]"), db.query("SELECT watches FROM item") { it.getText(0) })
+                assertEquals(listOf("[]"), db.query("SELECT seasons FROM item") { it.getText(0) })
+            }
+        }
+    }
 }

@@ -249,7 +249,7 @@ class LibraryImportTest {
     fun aBackupFromANewerAppOrWithoutTitlesIsRefused() {
         assertEquals(
             listOf("This backup was made by a newer Lumière. Update the app to open it."),
-            parse("""{"format":"lumiere-backup","version":2,"items":[]}""").reasons(),
+            parse("""{"format":"lumiere-backup","version":3,"items":[]}""").reasons(),
         )
         assertEquals(listOf(notAList), parse("""{"format":"lumiere-backup","version":1}""").reasons())
     }

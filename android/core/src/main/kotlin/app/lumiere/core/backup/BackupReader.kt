@@ -6,14 +6,17 @@ import app.lumiere.core.media.isPictureName
 import app.lumiere.core.model.ItemDraft
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.Watch
 import app.lumiere.core.rules.cleaned
 import app.lumiere.core.rules.metadataMissing
 import app.lumiere.core.settings.ThemeMode
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.longOrNull
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
@@ -120,15 +123,36 @@ private fun item(
     val fields = element as? JsonObject ?: JsonObject(emptyMap())
 
     fun said(key: String) = fields[key] as? JsonPrimitive
+
+    fun numbers(key: String) = (fields[key] as? JsonArray).orEmpty().mapNotNull(::number)
     return BackupItem(
-        draft = draft,
+        draft =
+            draft.copy(
+                tvmazeId = said("tvmazeId")?.longOrNull,
+                malId = said("malId")?.longOrNull,
+                seasons = numbers("seasons").map { it.toInt() }.filter { it in 0..EPISODES_MOST },
+            ),
         createdAt = said("createdAt")?.let { time(it.content) },
         updatedAt = said("updatedAt")?.let { time(it.content) },
         needsEnrich = said("needsEnrich")?.booleanOrNull ?: draft.metadataMissing(),
         poster = said("poster")?.let { pictureName(it.content) },
         backdrop = said("backdrop")?.let { pictureName(it.content) },
+        episodes = (fields["episodes"] as? JsonArray)?.let(::ticksFrom),
+        watches = numbers("watchedAt"),
     )
 }
+
+private const val EPISODES_MOST = 5_000
+
+private fun number(element: JsonElement): Long? = (element as? JsonPrimitive)?.longOrNull
+
+/** The ticks in `[season, number, plays, lastAt]` rows, leaving out any that are not that. */
+internal fun ticksFrom(rows: JsonArray): List<Watch> =
+    rows.mapNotNull { row ->
+        val said = (row as? JsonArray).orEmpty().mapNotNull(::number)
+        if (said.size != 4 || said[2] < 1) return@mapNotNull null
+        Watch(said[0].toInt(), said[1].toInt(), said[2].toInt(), said[3])
+    }
 
 // Milliseconds, or a date and time as the server writes one.
 private fun time(said: String): Long? = said.toLongOrNull() ?: runCatching { Instant.parse(said).toEpochMilli() }.getOrNull()

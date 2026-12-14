@@ -22,6 +22,8 @@ internal fun titleFrom(
         overview = body.text("overview"),
         genres = body.strings("genres"),
         rating = body.double("voteAverage"),
+        tvmazeId = body.long("tvmazeId"),
+        malId = body.long("malId"),
     )
 
 internal fun titlesFrom(
@@ -82,6 +84,8 @@ private fun CatalogueTitle.fields(): Map<String, JsonElement> =
         "overview" to JsonPrimitive(overview),
         "genres" to texts(genres),
         "voteAverage" to JsonPrimitive(rating),
+        "tvmazeId" to JsonPrimitive(tvmazeId),
+        "malId" to JsonPrimitive(malId),
     )
 
 private fun texts(values: List<String>) = JsonArray(values.map(::JsonPrimitive))

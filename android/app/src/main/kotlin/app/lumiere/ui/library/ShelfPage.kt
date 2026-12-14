@@ -2,6 +2,7 @@ package app.lumiere.ui.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,9 @@ import app.lumiere.core.library.Sort
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
+import app.lumiere.core.progress.Progress
+import app.lumiere.core.progress.ShowState
 import app.lumiere.ui.common.Artwork
 import app.lumiere.ui.common.EmptyState
 import app.lumiere.ui.common.Loaded
@@ -75,6 +79,7 @@ import app.lumiere.ui.common.OfflineBanner
 import app.lumiere.ui.common.PageTitle
 import app.lumiere.ui.common.PosterCard
 import app.lumiere.ui.common.PrimaryButton
+import app.lumiere.ui.common.ProgressNote
 import app.lumiere.ui.common.RoundButton
 import app.lumiere.ui.common.Segments
 import app.lumiere.ui.common.card
@@ -83,6 +88,7 @@ import app.lumiere.ui.theme.PosterShape
 import app.lumiere.ui.theme.lumiere
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import java.time.LocalDate
 
 /** What can be done from a shelf. */
 class ShelfActions(
@@ -90,6 +96,8 @@ class ShelfActions(
     val open: (Item) -> Unit,
     val favorite: (Item) -> Unit,
     val startWatching: (Item) -> Unit,
+    /** Ticks a show's next episode. */
+    val next: (Item, EpisodeRef) -> Unit,
 )
 
 /**
@@ -108,6 +116,8 @@ fun ShelfPage(
     val v = view.value
     val revision by library.changes.collectAsStateWithLifecycle()
     val read by produceState<Shelf?>(null, library, v.query, v.limit, revision) { value = library.shelf(v.query, v.limit) }
+    val shows by produceState(emptyMap<String, ShowState>(), library, revision) { value = library.shows() }
+    val today = LocalDate.now()
     val scroll = rememberLazyGridState()
     var searching by rememberSaveable { mutableStateOf(false) }
     // Words being searched for always have their field on screen.
@@ -165,7 +175,8 @@ fun ShelfPage(
                         wide("none") { NothingMatches { view.value = view.value.widened() } }
                     } else {
                         items(shelf.items, key = { it.id }, contentType = { v.grid }) { item ->
-                            if (v.grid) Tile(item, actions) else Line(item, actions)
+                            val progress = shows[item.id]?.progress(item.draft.running, today)
+                            if (v.grid) Tile(item, progress, actions) else Line(item, progress, actions)
                         }
                     }
                     if (shelf.items.size < shelf.matching) {
@@ -315,8 +326,10 @@ private fun NothingMatches(onShowAll: () -> Unit) {
 @Composable
 private fun Tile(
     item: Item,
+    progress: Progress?,
     actions: ShelfActions,
 ) {
+    var held by remember { mutableStateOf(false) }
     Column {
         PosterCard(
             item.title,
@@ -324,7 +337,10 @@ private fun Tile(
             onClick = { actions.open(item) },
             favorite = item.favorite,
             poster = rememberPicture(item.poster, 120.dp),
+            progress = progress,
+            onHold = { held = true },
         )
+        NextEpisode(item, progress, held, { held = false }, actions)
         if (item.status == Status.WISHLIST) {
             OutlinedButton(
                 onClick = { actions.startWatching(item) },
@@ -339,14 +355,16 @@ private fun Tile(
 @Composable
 private fun Line(
     item: Item,
+    progress: Progress?,
     actions: ShelfActions,
 ) {
+    var held by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.lumiere.glass)
-            .clickable { actions.open(item) }
+            .combinedClickable(onLongClick = { held = true }) { actions.open(item) }
             .padding(start = 10.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -366,6 +384,8 @@ private fun Line(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            ProgressNote(progress, Modifier.padding(top = 4.dp, end = 12.dp))
+            NextEpisode(item, progress, held, { held = false }, actions)
         }
         if (item.status == Status.WISHLIST) {
             IconButton(onClick = { actions.startWatching(item) }) {
@@ -379,5 +399,26 @@ private fun Line(
                 Icon(painterResource(R.drawable.ic_favorite), "Add ${item.title} to favourites")
             }
         }
+    }
+}
+
+/** What holding a show offers: ticking its next episode. */
+@Composable
+private fun NextEpisode(
+    item: Item,
+    progress: Progress?,
+    held: Boolean,
+    close: () -> Unit,
+    actions: ShelfActions,
+) {
+    val next = progress?.next?.ref ?: return
+    DropdownMenu(expanded = held, onDismissRequest = close) {
+        DropdownMenuItem(
+            text = { Text("+1 · ${next.label}") },
+            onClick = {
+                close()
+                actions.next(item, next)
+            },
+        )
     }
 }

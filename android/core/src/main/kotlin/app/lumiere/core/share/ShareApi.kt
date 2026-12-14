@@ -9,8 +9,10 @@ import app.lumiere.core.media.strings
 import app.lumiere.core.media.text
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.EpisodeRef
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
@@ -127,6 +129,11 @@ private fun publicItemOf(json: JsonElement) =
         endYear = json.int("endYear"),
         runtime = json.int("runtime"),
         coverUrl = json.text("coverUrl"),
+        // Null for a film and for a show nothing is ticked on; an older server sends neither.
+        lastEpisode =
+            (json.jsonObject["lastEpisode"] as? JsonObject)?.let(::refOf),
     )
+
+private fun refOf(json: JsonElement) = EpisodeRef(json.required("season").toInt(), json.required("number").toInt())
 
 private fun millis(time: String) = OffsetDateTime.parse(time).toInstant().toEpochMilli()

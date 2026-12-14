@@ -7,6 +7,9 @@ import app.lumiere.core.library.ShelfView
 import app.lumiere.core.model.Item
 import app.lumiere.core.model.MediaType
 import app.lumiere.core.model.Status
+import app.lumiere.core.progress.Progress
+import app.lumiere.core.progress.ShowState
+import app.lumiere.core.progress.minutesWatched
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -42,6 +45,10 @@ data class Dashboard(
     /** Hours of what has been watched, as far as runtimes are known. */
     val hoursWatched: Int,
     val addedThisWeek: Int,
+    /** Episodes ticked, specials aside. */
+    val episodesWatched: Int,
+    /** How far into each show, by title id, for those with a list or a tick. */
+    val progress: Map<String, Progress>,
     /** Every status, in order, even with nothing in it. */
     val statuses: List<Slice<Status>>,
     /** Every kind, in order, even with nothing in it. */
@@ -67,6 +74,7 @@ suspend fun Library.dashboard(
             Status.entries.flatMap { shelf(LibraryQuery(type, it), Int.MAX_VALUE).items }
         }
     val log = recentActivity(Int.MAX_VALUE)
+    val shows = shows()
     return withContext(Dispatchers.Default) {
         val byId = items.associateBy { it.id }
         val today = date(now, zone)
@@ -78,7 +86,9 @@ suspend fun Library.dashboard(
         val favorites = newestFirst.filter { it.favorite }
         Dashboard(
             total = items.size,
-            hoursWatched = ((watched.sumOf { (it.draft.runtime ?: 0).toLong() } + HOUR / 2) / HOUR).toInt(),
+            hoursWatched = ((items.sumOf { minutes(it, shows[it.id]) } + HOUR / 2) / HOUR).toInt(),
+            episodesWatched = items.sumOf { item -> shows[item.id]?.watches.orEmpty().count { it.season > 0 } },
+            progress = items.mapNotNull { item -> shows[item.id]?.let { item.id to it.progress(item.draft.running, today) } }.toMap(),
             addedThisWeek = items.count { it.createdAt > now - WEEK_MS },
             statuses =
                 Status.entries.map { status ->
@@ -110,6 +120,18 @@ suspend fun Library.dashboard(
             heatmap = heatmap(happened.map { date(it.second.at, zone) }, today),
         )
     }
+}
+
+// What has been watched of a title, in minutes: a film each time, a show episode by episode.
+private fun minutes(
+    item: Item,
+    state: ShowState?,
+): Long {
+    val length = item.draft.runtime ?: 0
+    if (item.mediaType == MediaType.MOVIE) return length.toLong() * item.timesWatched
+    val ticked = state?.minutesWatched(length) ?: 0
+    // A show marked watched without every tick still counts whole.
+    return if (item.status == Status.WATCHED) maxOf(ticked, length.toLong()) else ticked
 }
 
 private fun date(

@@ -815,6 +815,7 @@ export default function LibraryPage({
             item={editing}
             onClose={closeEditor}
             onChange={setEditing}
+            onWatched={refreshItems}
             onSave={async (payload) => {
               const saved = await handleUpsert(payload, editingExistingItem ? editing.id : undefined);
               if (saved) closeEditor();

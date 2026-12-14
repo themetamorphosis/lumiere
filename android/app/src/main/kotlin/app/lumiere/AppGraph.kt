@@ -22,6 +22,7 @@ import app.lumiere.core.media.Http
 import app.lumiere.core.media.JikanSource
 import app.lumiere.core.media.PosterStore
 import app.lumiere.core.media.ServerSource
+import app.lumiere.core.media.ShowRefresher
 import app.lumiere.core.media.SourceChain
 import app.lumiere.core.media.TmdbSource
 import app.lumiere.core.media.TvMazeSource
@@ -159,6 +160,12 @@ class AppGraph(
             ),
         )
     val catalogue = Catalogue(sources, local)
+
+    private val phoneShows = ShowRefresher(sources, local)
+    private val accountShows = ShowRefresher(sources, accountCopy)
+
+    /** What keeps [mode]'s lists of episodes. */
+    fun shows(mode: AppMode): ShowRefresher = if (mode == AppMode.Account) accountShows else phoneShows
 
     /** The library's own pictures. */
     val posters = PosterStore(File(context.filesDir, "posters"))

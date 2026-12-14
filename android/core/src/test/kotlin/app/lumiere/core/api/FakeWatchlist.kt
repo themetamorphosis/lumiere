@@ -11,6 +11,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.long
 import kotlinx.serialization.json.put
 import mockwebserver3.MockResponse
 import java.time.Instant
@@ -76,11 +77,23 @@ class FakeWatchlist(
                 .filter { it.isNotEmpty() }
         return when {
             seen.method == "GET" && parts.isEmpty() -> page(seen.query.orEmpty())
+
             seen.method == "POST" && parts.isEmpty() -> created(Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "POST" && parts == listOf("batch") -> batch(Json.parseToJsonElement(seen.body).jsonArray)
+
+            seen.method == "PUT" -> tick(parts[0], parts[2].toInt(), parts[3].toInt())
+
+            seen.method == "POST" && parts.drop(
+                1,
+            ) == listOf("episodes", "mark") -> mark(parts[0], Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "PATCH" && parts.size == 2 -> toggle(parts[0])
+
             seen.method == "PATCH" -> patch(parts[0], Json.parseToJsonElement(seen.body).jsonObject)
+
             seen.method == "DELETE" -> delete(parts[0])
+
             else -> detail(404, "Not Found")
         }
     }
@@ -135,6 +148,46 @@ class FakeWatchlist(
         return json(changed.toString())
     }
 
+    /** Ticks as the server keeps them: `[season, number, plays, lastAt]`. */
+    fun ticks(id: String): List<List<Long>> =
+        items
+            .getValue(id)["episodes"]
+            ?.jsonArray
+            .orEmpty()
+            .map { row -> row.jsonArray.map { it.jsonPrimitive.long } }
+
+    private fun tick(
+        id: String,
+        season: Int,
+        number: Int,
+    ): MockResponse {
+        if (items[id] == null) return detail(404, "Watchlist item not found")
+        val old = ticks(id).firstOrNull { it[0] == season.toLong() && it[1] == number.toLong() }
+        put(id, ticks(id) - listOfNotNull(old).toSet() + listOf(listOf(season.toLong(), number.toLong(), (old?.get(2) ?: 0) + 1, clock++)))
+        return json(items.getValue(id).toString())
+    }
+
+    private fun mark(
+        id: String,
+        body: JsonObject,
+    ): MockResponse {
+        if (items[id] == null) return detail(404, "Watchlist item not found")
+        val named = body.getValue("episodes").jsonArray.map { row -> row.jsonArray.map { it.jsonPrimitive.long } }
+        val rest = ticks(id).filterNot { it.take(2) in named }
+        val added = if (body.getValue("watched").jsonPrimitive.boolean) named.map { it + listOf(1L, clock++) } else emptyList()
+        put(id, rest + added)
+        return json(items.getValue(id).toString())
+    }
+
+    // A tick moves a title on, as the real server's rule does.
+    private fun put(
+        id: String,
+        ticks: List<List<Long>>,
+    ) {
+        change(id, "episodes", JsonArray(ticks.map { row -> JsonArray(row.map(::JsonPrimitive)) }))
+        change(id, "status", JsonPrimitive("pending"))
+    }
+
     private fun delete(id: String): MockResponse {
         items.remove(id) ?: return detail(404, "Watchlist item not found")
         return json("""{"ok":true}""")
@@ -160,6 +213,11 @@ class FakeWatchlist(
                 put("running", body["running"] ?: JsonPrimitive(false))
                 put("coverUrl", body["coverUrl"] ?: JsonNull)
                 put("runtime", body["runtime"] ?: JsonNull)
+                put("tvmazeId", body["tvmazeId"] ?: JsonNull)
+                put("malId", body["malId"] ?: JsonNull)
+                put("seasons", body["seasons"] ?: JsonArray(emptyList()))
+                put("watchedAt", body["watchedAt"] ?: JsonArray(emptyList()))
+                put("episodes", body["episodes"] ?: JsonArray(emptyList()))
                 put("createdAt", at)
                 put("updatedAt", at)
             }

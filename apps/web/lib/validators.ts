@@ -21,6 +21,11 @@ export const WatchlistItemSchema = z.object({
     running: z.boolean().nullish(),
     coverUrl: z.string().nullable().optional(),
     runtime: z.number().nullable().optional(),
+    tvmazeId: z.number().nullish(),
+    malId: z.number().nullish(),
+    seasons: z.array(z.number()).nullish(),
+    watchedAt: z.array(z.number()).nullish(),
+    episodes: z.array(z.tuple([z.number(), z.number(), z.number(), z.number()])).nullish(),
     createdAt: z.string().or(z.number()).nullable().optional(),
     updatedAt: z.string().or(z.number()).nullable().optional(),
 });
@@ -135,6 +140,8 @@ export const PublicWatchlistItemSchema = z.object({
     runtime: z.number().nullable().optional(),
     createdAt: z.string().nullable().optional(),
     updatedAt: z.string().nullable().optional(),
+    episodesWatched: z.number().optional(),
+    lastEpisode: z.object({ season: z.number(), number: z.number() }).nullish(),
 });
 
 export type PublicWatchlistItemPayload = z.infer<typeof PublicWatchlistItemSchema>;

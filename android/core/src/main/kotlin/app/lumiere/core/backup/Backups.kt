@@ -2,6 +2,7 @@ package app.lumiere.core.backup
 
 import app.lumiere.core.media.PosterStore
 import app.lumiere.core.model.Item
+import app.lumiere.core.progress.Watch
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -34,6 +35,9 @@ data class RestorePlan(
 interface Archive {
     suspend fun everything(): List<Item>
 
+    /** Every show's ticks, by title id. */
+    suspend fun ticks(): Map<String, List<Watch>>
+
     suspend fun plan(incoming: List<BackupItem>): RestorePlan
 
     /** Restores entirely or not at all. [saved] says whether a picture is on the phone. */
@@ -61,7 +65,7 @@ class Backups(
     ): Int =
         withContext(io) {
             val items = archive.everything()
-            writeBackup(out, items, posters, settings, kind, app, now())
+            writeBackup(out, items, posters, settings, kind, app, now(), archive.ticks())
             items.size
         }
 
