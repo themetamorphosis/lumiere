@@ -1,17 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Lumière "L", inside the adaptive icon's safe zone. -->
+<!-- The Lumière lens: two quarter circles, inside the adaptive icon's safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="0.05926"
-        android:scaleY="0.05926"
-        android:translateX="16.785"
-        android:translateY="16.015">
-        <path
-            android:fillColor="@color/frost"
-            android:pathData="M875,192 L625,194 C598,194 576,196 556,199 C462,214 396,288 395,388 L394,776 C374,771 354,769 333,769 C241,769 167,839 167,926 C167,1015 251,1090 355,1090 L775,1090 C872,1090 934,1069 975,1025 C1009,988 1027,945 1043,882 C1060,810 1075,725 1089,646 C1038,736 978,820 890,875 C815,922 725,945 620,983 C550,1008 485,1035 427,1059 C392,1073 366,1078 333,1078 C272,1078 225,1031 225,970 C225,908 278,854 348,854 C385,854 422,863 460,877 C518,899 570,930 622,961 C613,950 610,942 610,925 L609,550 L608,436 C608,394 622,367 654,345 Z" />
-    </group>
+    <path
+        android:fillColor="@color/frost"
+        android:pathData="M28,66 A38,38 0,0 1,66 28 L66,66 Z M80,42 A38,38 0,0 1,42 80 L42,42 Z" />
 </vector>
