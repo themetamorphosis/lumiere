@@ -174,8 +174,9 @@ class LibraryTest {
         shows("Heat, 1995", "Ronin, 1998, favourite")
         pick("Favourites")
         ui.onNode(hasText("Favourites") and isSelected()).assertExists()
+        ui.onNode(hasText("Watched") and isSelected()).assertDoesNotExist()
         hides("Heat, 1995")
-        pick("Favourites")
+        pick("Watched")
         shows("Heat, 1995")
         search("ron")
         hides("Heat, 1995")
@@ -372,7 +373,7 @@ class LibraryTest {
         hold("Movies")
         row("Watched").assertIsSelected()
         row("Watching").assertIsNotSelected()
-        row("Favourites").assertIsOff()
+        row("Favourites").assertIsNotSelected()
         lift("Movies")
     }
 

@@ -7,7 +7,7 @@ import app.lumiere.core.model.Status
 /** What a shelf can be narrowed to, offered by holding a kind's tab. */
 enum class ShelfFilter(
     val label: String,
-    /** The shelf it turns to; null for Favourites, which is put on and taken off. */
+    /** The shelf it turns to; null for Favourites. */
     val status: Status?,
 ) {
     WATCHED(Status.WATCHED.label, Status.WATCHED),
@@ -26,7 +26,9 @@ data class ShelfView(
     val grid: Boolean = true,
     val limit: Int = PAGE,
 ) {
-    val query: LibraryQuery get() = LibraryQuery(mediaType, status, search, favoritesOnly, sort)
+    // Favourites in the library are a shelf of their own, watched or still watching.
+    val query: LibraryQuery
+        get() = LibraryQuery(mediaType, status.takeUnless { favoritesOnly && it != Status.WISHLIST }, search, favoritesOnly, sort)
 
     /** Whether a search or filter may be hiding titles. */
     val narrowed: Boolean get() = search.isNotBlank() || favoritesOnly
@@ -35,7 +37,7 @@ data class ShelfView(
     val filters: List<ShelfFilter>
         get() = if (status == Status.WISHLIST) listOf(ShelfFilter.FAVOURITES) else ShelfFilter.entries
 
-    fun has(filter: ShelfFilter): Boolean = if (filter.status == null) favoritesOnly else status == filter.status
+    fun has(filter: ShelfFilter): Boolean = if (filter.status == null) favoritesOnly else !favoritesOnly && status == filter.status
 
     /** Turned to [type]'s shelf with [filter] chosen from its menu. */
     fun picked(
@@ -43,7 +45,9 @@ data class ShelfView(
         filter: ShelfFilter,
     ): ShelfView {
         val turned = copy(mediaType = type)
-        return if (filter.status == null) turned.copy(favoritesOnly = !favoritesOnly) else turned.copy(status = filter.status)
+        if (filter.status != null) return turned.copy(status = filter.status, favoritesOnly = false)
+        // The wishlist's menu has nothing else to go back to, so a second pick takes it off.
+        return turned.copy(favoritesOnly = status != Status.WISHLIST || !favoritesOnly)
     }
 
     fun widened(): ShelfView = copy(search = "", favoritesOnly = false)

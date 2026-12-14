@@ -15,10 +15,13 @@ enum class Sort(
     RUNTIME("Runtime"),
 }
 
-/** One shelf: a kind of title with a status, narrowed by [search] and [favoritesOnly]. */
+/**
+ * One shelf: a kind of title with a status, narrowed by [search] and [favoritesOnly].
+ * With no status it is both of the library's shelves, and never the wishlist.
+ */
 data class LibraryQuery(
     val mediaType: MediaType,
-    val status: Status,
+    val status: Status?,
     val search: String = "",
     val favoritesOnly: Boolean = false,
     val sort: Sort = Sort.RECENT,

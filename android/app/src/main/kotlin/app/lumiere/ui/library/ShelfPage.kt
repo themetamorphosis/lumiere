@@ -51,12 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -279,19 +277,8 @@ private fun FilterNote(view: ShelfView) {
     val ink = MaterialTheme.colorScheme.onPrimary
     val library = view.status != Status.WISHLIST
     if (!library && !view.favoritesOnly) return
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(if (library) view.status.label else "Favourites", style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
-        if (library && view.favoritesOnly) {
-            // Short to fit under the tab's name; read out in full.
-            Text(
-                "· Favs",
-                Modifier.clearAndSetSemantics { text = AnnotatedString("Favourites") },
-                style = MaterialTheme.typography.labelSmall,
-                color = ink,
-                maxLines = 1,
-            )
-        }
-    }
+    val note = if (view.favoritesOnly) "Favourites" else view.status.label
+    Text(note, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1)
 }
 
 @Composable

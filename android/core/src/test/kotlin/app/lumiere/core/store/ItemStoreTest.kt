@@ -198,6 +198,16 @@ class ItemStoreTest {
     }
 
     @Test
+    fun withNoStatusBothLibraryShelvesAreReadAndNotTheWishlist() {
+        add(movie("Seen").copy(favorite = true))
+        add(movie("Halfway").copy(favorite = true, status = Status.WATCHING))
+        add(movie("Someday").copy(favorite = true, status = Status.WISHLIST))
+        val loved = LibraryQuery(MediaType.MOVIE, status = null, favoritesOnly = true, sort = Sort.TITLE)
+        assertEquals(listOf("Halfway", "Seen"), titles(loved))
+        assertEquals(2, store.count(loved))
+    }
+
+    @Test
     fun searchLooksAtTheTitleYearGenresAndNotes() {
         add(movie("Amélie", 2001).copy(genres = listOf("Romance"), notes = "Paris trip"))
         add(movie("100% Wolf", 2020))

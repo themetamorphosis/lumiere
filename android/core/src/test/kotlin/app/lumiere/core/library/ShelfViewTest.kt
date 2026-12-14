@@ -21,7 +21,7 @@ class ShelfViewTest {
     @Test
     fun asksForWhatIsOnScreen() {
         val view = ShelfView(Status.WATCHING, MediaType.TV, search = "dark", favoritesOnly = true, sort = Sort.TITLE)
-        assertEquals(LibraryQuery(MediaType.TV, Status.WATCHING, "dark", true, Sort.TITLE), view.query)
+        assertEquals(LibraryQuery(MediaType.TV, null, "dark", true, Sort.TITLE), view.query)
     }
 
     @Test
@@ -60,6 +60,8 @@ class ShelfViewTest {
         assertFalse(view.has(ShelfFilter.WATCHED))
         assertFalse(view.has(ShelfFilter.FAVOURITES))
         assertTrue(view.copy(favoritesOnly = true).has(ShelfFilter.FAVOURITES))
+        // One thing at a time: with favourites on, no shelf is.
+        assertFalse(view.copy(favoritesOnly = true).has(ShelfFilter.WATCHING))
     }
 
     @Test
@@ -70,7 +72,19 @@ class ShelfViewTest {
     }
 
     @Test
-    fun pickingFavouritesPutsItOnAndTakesItOff() {
+    fun inTheLibraryFavouritesTakesTheShelfsPlace() {
+        val favourites = ShelfView(Status.WATCHING).picked(MediaType.MOVIE, ShelfFilter.FAVOURITES)
+        assertEquals(ShelfView(Status.WATCHING, favoritesOnly = true), favourites)
+        assertEquals(null, favourites.query.status)
+        assertEquals(favourites, favourites.picked(MediaType.MOVIE, ShelfFilter.FAVOURITES))
+        assertEquals(ShelfView(Status.WATCHED), favourites.picked(MediaType.MOVIE, ShelfFilter.WATCHED))
+        // The wishlist's favourites are its own.
+        assertEquals(Status.WISHLIST, ShelfView(Status.WISHLIST, favoritesOnly = true).query.status)
+        assertEquals(Status.WATCHING, ShelfView(Status.WATCHING).query.status)
+    }
+
+    @Test
+    fun pickingFavouritesOnTheWishlistPutsItOnAndTakesItOff() {
         val view = ShelfView(Status.WISHLIST)
         val on = view.picked(MediaType.ANIME, ShelfFilter.FAVOURITES)
         assertEquals(view.copy(mediaType = MediaType.ANIME, favoritesOnly = true), on)

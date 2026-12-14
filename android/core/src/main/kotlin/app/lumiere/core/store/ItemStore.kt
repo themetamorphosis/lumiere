@@ -200,8 +200,10 @@ internal class ItemStore(
     }
 
     private fun where(query: LibraryQuery): Pair<String, Array<Any>> {
-        val conditions = mutableListOf("media_type = ?", "status = ?")
-        val args = mutableListOf<Any>(query.mediaType.wire, query.status.wire)
+        val conditions = mutableListOf("media_type = ?")
+        val args = mutableListOf<Any>(query.mediaType.wire)
+        conditions += if (query.status == null) "status <> ?" else "status = ?"
+        args += (query.status ?: Status.WISHLIST).wire
         if (query.favoritesOnly) conditions += "favorite = 1"
         val words = fold(query.search.trim())
         if (words.isNotEmpty()) {

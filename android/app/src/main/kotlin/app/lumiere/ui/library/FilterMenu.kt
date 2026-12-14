@@ -77,7 +77,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
 
-private val WIDTH = 216.dp
+private val WIDTH = 160.dp
 private val ROW = 52.dp
 private val INSET = 6.dp
 private val GAP = 8.dp
@@ -344,7 +344,8 @@ private fun Choice(
     // The rows beside the finger's make room for its bubble.
     val aside by animateFloatAsState(if (hovered == null) 0f else (row - hovered).sign.toFloat(), bouncy, label = "aside")
     val touch =
-        if (filter.status == null) {
+        // Only the wishlist's one filter is a switch; the library's three are one choice.
+        if (menu.view.value.filters.size == 1) {
             Modifier.toggleable(on, role = Role.Checkbox) { menu.pick(row) }
         } else {
             Modifier.selectable(on, role = Role.RadioButton) { menu.pick(row) }
